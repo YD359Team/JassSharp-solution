@@ -52,7 +52,7 @@ const KEYWORDS = [
 ];
 
 const TYPES = [
-    "List", "Queue", "Stack", "Dictionary", "KeyValuePair",
+    "List", "Queue", "Stack", "Dictionary", "KeyValuePair", "Action", "Func",
     "ability", "abilitybooleanfield", "abilitybooleanlevelarrayfield", "abilitybooleanlevelfield", "abilityintegerfield",
     "abilityintegerlevelarrayfield", "abilityintegerlevelfield", "abilityrealfield", "abilityreallevelarrayfield",
     "abilityreallevelfield", "abilitystringfield", "abilitystringlevelarrayfield", "abilitystringlevelfield", "agent",
@@ -1928,7 +1928,7 @@ export function registerCompletions(context: vscode.ExtensionContext) {
             for (const t of TYPES) {
                 const i = new vscode.CompletionItem(t, vscode.CompletionItemKind.Class);
                 i.range = range;
-                i.detail = ["List", "Queue", "Stack", "Dictionary", "KeyValuePair"].includes(t)
+                i.detail = ["List", "Queue", "Stack", "Dictionary", "KeyValuePair", "Action", "Func"].includes(t)
                     ? "generic collection type"
                     : "Warcraft III handle type";
                 items.push(i);
