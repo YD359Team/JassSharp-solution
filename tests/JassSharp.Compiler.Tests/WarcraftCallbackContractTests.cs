@@ -10,9 +10,9 @@ public sealed class WarcraftCallbackContractTests
     public void ConditionAndFilter_RequireBooleanZeroArgumentCallbacks()
     {
         var unit = Parse("""
-            using Warcraft3;
             namespace WarcraftCallbackContractTests
             {
+                using Warcraft3;
                 bool IsEligible() { return true; }
 
                 void OnStart()
@@ -46,8 +46,7 @@ public sealed class WarcraftCallbackContractTests
             """);
 
         var errors = Checker.Check(unit).Where(d => d.Severity == "error").ToArray();
-        Assert.Contains(errors, error => error.Message.Contains("возвращаемый тип bool"));
-        Assert.Contains(errors, error => error.Message.Contains("возвращаемый тип bool"));
+        Assert.Equal(2, errors.Count(error => error.Message.Contains("возвращаемый тип bool")));
     }
 
     [Fact]
