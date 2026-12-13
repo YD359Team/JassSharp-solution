@@ -54,7 +54,8 @@ Lambda parameter count and types are checked against the expected callback type.
 - Lambdas must use a block body enclosed in braces.
 - \`var\` does not infer a delegate type from a lambda; declare \`Action<T>\` or \`Func<T, TResult>\` explicitly.
 - \`Action\` and \`Func\` support up to 16 parameters (\`Func\` also specifies a result type).
-- User-defined \`delegate\` declarations are not implemented yet. Method groups support global functions, static methods, and instance methods; an instance method is bound to its receiver through a closure.
+- User-defined `delegate` declarations provide named callback signatures and work with lambdas, global functions, and method groups. Example: `delegate int DamageCalculator(unit target, int amount);`. Delegate types are erased during code generation; no runtime object is created.
+- Method groups support global functions, static methods, and instance methods; an instance method is bound to its receiver through a closure.
 - A lambda can be passed to a Warcraft native \`code\` parameter as a void callback. Native \`code\` has no signature metadata, so its parameter list cannot be validated strictly.
 
 ## Dictionary foreach
