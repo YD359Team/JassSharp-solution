@@ -1,0 +1,70 @@
+# Delegates and callbacks
+
+JASS# supports typed callbacks through the built-in \`Action\` and \`Func\` types. They compile to ordinary Lua functions; no separate delegate runtime object is created.
+
+## Action
+
+\`Action\` represents a callback with no parameters and no return value. \`Action<T1, ...>\` accepts one to sixteen parameters and returns \`void\`.
+
+~~~csharp
+Action<unit> onUnit = (unit target) =>
+{
+    Print(GetUnitName(target));
+};
+
+onUnit(myUnit);
+~~~
+
+Callbacks can be passed to regular functions:
+
+~~~csharp
+void VisitUnit(Action<unit> callback)
+{
+    callback(GetEnumUnit());
+}
+
+VisitUnit((unit target) =>
+{
+    Print(GetUnitName(target));
+});
+~~~
+
+## Func
+
+\`Func<T1, ..., TResult>\` describes a function with one or more parameters and a return value. The last type argument is the result type.
+
+~~~csharp
+Func<int, int> increment = (int value) =>
+{
+    return value + 1;
+};
+
+int next = increment(41);
+~~~
+
+Lambda parameter count and types are checked against the expected callback type. Return statements inside the lambda are checked as well.
+
+## Current implementation limits
+
+- Lambda parameters must have explicit types.
+- Lambdas must use a block body enclosed in braces.
+- \`var\` does not infer a delegate type from a lambda; declare \`Action<T>\` or \`Func<T, TResult>\` explicitly.
+- \`Action\` and \`Func\` support up to 16 parameters (\`Func\` also specifies a result type).
+- User-defined \`delegate\` declarations, method-group conversions, and automatic binding of instance methods are not implemented yet.
+- A lambda can be passed to a Warcraft native \`code\` parameter as a void callback. Native \`code\` has no signature metadata, so its parameter list cannot be validated strictly.
+
+## Dictionary foreach
+
+\`Dictionary<TKey, TValue>\` already supports \`foreach\`. A \`var\` iteration variable is inferred as \`KeyValuePair<TKey, TValue>\`:
+
+~~~csharp
+Dictionary<int, string> names = new Dictionary<int, string>();
+names.Add(1, "Footman");
+
+foreach (var pair in names)
+{
+    Print(pair.Key, pair.Value);
+}
+~~~
+
+You can also declare \`KeyValuePair<TKey, TValue>\` explicitly. \`Key\` and \`Value\` are read-only. Iteration order is unspecified. Lua code generation uses \`pairs()\` over the dictionary's internal table.
