@@ -31,9 +31,9 @@ public sealed class WarcraftCallbackContractTests
     public void ConditionAndFilter_RejectVoidOrNonBooleanCallbacks()
     {
         var unit = Parse("""
-            using Warcraft3;
             namespace WarcraftCallbackContractTests
             {
+                using Warcraft3;
                 void NoResult() { }
                 int WrongResult() { return 1; }
 
