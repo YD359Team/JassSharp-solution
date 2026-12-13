@@ -13,18 +13,14 @@
 
 ```csharp
 using Warcraft3;
-using Warcraft3.Units;
-using Warcraft3.Abilities;
 
-int unitType = Footman;
-int abilityType = Bloodlust;
-
-// Также допустимы полные имена:
+int unitType = Warcraft3.Units.Footman;
+int abilityType = Warcraft3.Abilities.Bloodlust;
 int heroType = Warcraft3.Units.Paladin;
 int skillType = Warcraft3.Abilities.Bladestorm;
 ```
 
-Rawcode-литералы в объявлениях `const int` сворачиваются компилятором в целочисленные значения. Импортированные константы подставляются в месте использования, поэтому каталог не создаёт runtime-таблиц, не требует Lua lookup и не зависит от порядка инициализации.
+Rawcode-литералы в объявлениях `const int` сворачиваются компилятором в целочисленные значения. Полностью квалифицированные ссылки на импортированные rawcode-константы подставляются непосредственно в месте использования. Каталог не создаёт runtime-таблиц и не требует Lua lookup.
 
 ## Текущие ограничения
 
