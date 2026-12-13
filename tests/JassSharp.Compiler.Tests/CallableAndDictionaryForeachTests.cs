@@ -107,6 +107,118 @@ public sealed class CallableTests
         new Parser(new Lexer(source).Lex()).ParseNamespace();
 }
 
+public sealed class NamedDelegateTests
+{
+    [Fact]
+    public void NamedDelegates_SupportLambdasMethodGroupsAndInvocation()
+    {
+        var unit = Parse("""
+            namespace NamedDelegateTests
+            {
+                delegate void UnitAction(int amount);
+                delegate int DamageCalculator(int amount);
+
+                void ApplyDamage(int amount)
+                {
+                    Print(amount);
+                }
+
+                void OnStart()
+                {
+                    UnitAction action = ApplyDamage;
+                    action(25);
+
+                    DamageCalculator calculate = (int amount) =>
+                    {
+                        return amount + 10;
+                    };
+                    int damage = calculate(50);
+                }
+            }
+            """);
+
+        var errors = Checker.Check(unit).Where(d => d.Severity == "error").ToArray();
+        Assert.Empty(errors);
+
+        var lua = new Codegen().Emit(unit);
+        Assert.Contains("action = ApplyDamage", lua);
+        Assert.Contains("action(25)", lua);
+        Assert.Contains("calculate(50)", lua);
+        Assert.DoesNotContain("NamedDelegateTests_UnitAction", lua);
+    }
+
+    [Fact]
+    public void NamedDelegates_RejectIncompatibleLambdaAndMethodGroupSignatures()
+    {
+        var unit = Parse("""
+            namespace NamedDelegateTests
+            {
+                delegate void UnitAction(int amount);
+                delegate int DamageCalculator(int amount);
+
+                void WrongParameter(string amount) { }
+                void WrongReturn(int amount) { }
+
+                void OnStart()
+                {
+                    UnitAction wrongParameter = (string amount) => { };
+                    UnitAction wrongMethod = WrongParameter;
+                    DamageCalculator wrongReturn = WrongReturn;
+                }
+            }
+            """);
+
+        var errors = Checker.Check(unit).Where(d => d.Severity == "error").ToArray();
+        Assert.True(errors.Length >= 3, string.Join(Environment.NewLine, errors.Select(error => error.Message)));
+    }
+
+    [Fact]
+    public void NamedDelegates_AreResolvedThroughNamespaceImports()
+    {
+        var contracts = Parse("""
+            namespace Contracts
+            {
+                delegate int DamageCalculator(int amount);
+            }
+            """);
+        var consumer = Parse("""
+            namespace Consumer
+            {
+                using Contracts;
+
+                int Double(int amount) { return amount * 2; }
+
+                void OnStart()
+                {
+                    DamageCalculator calculator = Double;
+                    int result = calculator(10);
+                }
+            }
+            """);
+
+        var errors = Checker.Check(consumer, imports: [contracts]).Where(d => d.Severity == "error").ToArray();
+        Assert.Empty(errors);
+    }
+
+    [Fact]
+    public void NamedDelegates_CannotCollideWithOtherTypeDeclarations()
+    {
+        var unit = Parse("""
+            namespace NamedDelegateTests
+            {
+                class Handler { }
+                delegate void Handler();
+            }
+            """);
+
+        var errors = Checker.Check(unit).Where(d => d.Severity == "error").ToArray();
+        Assert.Contains(errors, error => error.Message.Contains("повторное объявление типа"));
+    }
+
+    private static NsUnit Parse(string source) =>
+        new Parser(new Lexer(source).Lex()).ParseNamespace();
+}
+
 public sealed class DictionaryForeachTests
 {
     [Fact]
