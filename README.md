@@ -2,7 +2,7 @@
 
 [Русский](README.md) | [English](README.en.md)
 
-[Wiki / Wiki](docs/wiki/README.md)
+[Документация / Wiki](docs/wiki/README.md)
 
 JASS# — язык с C#-подобным синтаксисом для разработки логики Warcraft III Reforged и автономной трансляции исходников `.w3js` в Lua.
 
