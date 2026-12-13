@@ -679,7 +679,10 @@ public static class Checker
 
             PushScope();
             foreach (var parameter in lambda.Params)
+            {
+                ValidateDeclaredType(parameter.Type, lambda.Line, lambda.Col, allowVoid: false);
                 Declare(parameter.Name, parameter.Type, lambda.Line, lambda.Col, reportDuplicate: false);
+            }
             var previousReturn = _expectedReturnType;
             var previousLoopDepth = _loopDepth;
             _expectedReturnType = expectedReturn ?? "?";
