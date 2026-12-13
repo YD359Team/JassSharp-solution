@@ -20,6 +20,7 @@ JASS# is a statically checked, C#-style language with a single Lua code-generati
 
 ## Detailed references
 
+- [Warcraft III static data](../../warcraft-static-data.en.md)
 - [Warcraft III 3.0.0](../../warcraft-3-0-0.md) and [3.0.1](../../warcraft-3-0-1.md).
 - [Classes and interfaces](../../classes-and-interfaces.md).
 - [Function Hooks](../../function-hooks.md).
