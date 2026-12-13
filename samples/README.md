@@ -26,7 +26,7 @@ A small unit-target spell example:
 - `EVENT_PLAYER_UNIT_SPELL_EFFECT` is registered through the Warcraft `TriggerRegisterAnyUnitEventBJ` helper.
 - The spell uses `GetSpellTargetUnit`, `UnitDamageTarget`, and the Warcraft magic/fire damage constants.
 - The visual effect is retained in a hashtable keyed by its cleanup timer, then destroyed after two seconds. This keeps simultaneous casts independent and avoids leaking effect handles.
-- The model path is a map asset dependency. Ensure `Abilities\\Spells\\Other\\Fireball.mdx` exists in the target map/archive or replace it with an imported model path.
+- The model path is a map asset dependency. Ensure `Abilities\\Spells\\Other\\Incinerate\\FireLordDeathExplode.mdl` exists in the target map/archive or replace it with an imported model path.
 
 The sample intentionally creates a demonstration hero at map initialization. Remove that block when integrating the spell into an existing map.
 
