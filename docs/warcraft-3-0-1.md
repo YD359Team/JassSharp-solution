@@ -1,6 +1,6 @@
 # Warcraft III 3.0.1 API
 
-This page records the Warcraft III 3.0.1 native/API additions and compatibility rules represented by JASS#.
+Warcraft III Reforged 3.0.1 (build 24342) was released on 7 October 2026. This page records the Warcraft III 3.0.1 native/API additions and compatibility rules represented by JASS#.
 
 ## Native functions added in 3.0.1
 
@@ -56,6 +56,7 @@ Do not infer signatures from function names. In particular, `BlzUnitHeal` return
 
 ## Sources
 
+- [Official Blizzard 3.0.0 / 3.0.1 Forsaken Kingdom patch notes](https://us.forums.blizzard.com/en/warcraft3/t/warcraft-iii-reforged-forsaken-kingdom-patch-notes/38400)
 - [Warcraft III 3.0.1 patch notes (wc3.dev)](https://wc3.dev/patch-notes/)
 - [XGM: Warcraft III Reforged 3.0.1 — список изменений](https://xgm.guru/p/wc3/Warcraft-3-Reforged-301-spisok-izmeneniy-RQE)
 
