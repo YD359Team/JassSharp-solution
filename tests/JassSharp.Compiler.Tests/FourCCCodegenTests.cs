@@ -10,7 +10,7 @@ public sealed class FourCCCodegenTests
 {
     [Theory]
     [InlineData("hfoo", 1751543663)]
-    [InlineData("Hpal", 1215326572)]
+    [InlineData("Hpal", 1215324524)]
     public void LiteralFourCC_IsEmittedAsIntegerConstant(string rawcode, int expected)
     {
         var unit = Parse($$"""
@@ -80,7 +80,7 @@ public sealed class FourCCCodegenTests
     public void RawcodePack_UsesBigEndianFourCharacterEncoding()
     {
         Assert.Equal(1751543663, Rawcode.Pack("hfoo"));
-        Assert.Equal(1215326572, Rawcode.Pack("Hpal"));
+        Assert.Equal(1215324524, Rawcode.Pack("Hpal"));
     }
 
     private static NsUnit Parse(string source) =>
