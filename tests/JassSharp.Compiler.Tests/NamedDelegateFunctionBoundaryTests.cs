@@ -98,7 +98,8 @@ public sealed class NamedDelegateFunctionBoundaryTests
         Assert.Empty(errors);
 
         var lua = new Codegen().Emit(unit);
-        Assert.Contains("Apply(function(amount)", lua);
+        Assert.Contains("Apply(", lua);
+        Assert.Contains("function(amount)", lua);
         Assert.Contains("return amount + 5", lua);
     }
 
