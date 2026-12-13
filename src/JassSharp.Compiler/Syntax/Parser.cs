@@ -14,7 +14,8 @@ public sealed class Parser(List<Token> tokens)
         var usings = new List<string>();
         var fields = new List<FieldDecl>();
         var interfaces = new List<InterfaceDecl>();
-        var ns = new NsUnit(name, usings, [], [], [], fields, [], interfaces);
+        var delegates = new List<DelegateDecl>();
+        var ns = new NsUnit(name, usings, [], [], [], fields, [], interfaces, delegates);
         while (!Accept("}"))
         {
             if (Peek.Kind == TokKind.Eof) throw new ParseException("незакрытый namespace", Peek.Line, Peek.Col);
@@ -30,9 +31,20 @@ public sealed class Parser(List<Token> tokens)
             var attrs = ParseAttributes();
             SkipVis();
             bool isHook = AcceptId("hook");
-            if (isHook && (CheckId("const") || CheckId("class") || CheckId("interface") || CheckId("enum")))
+            if (isHook && (CheckId("const") || CheckId("class") || CheckId("interface") || CheckId("enum") || CheckId("delegate")))
                 throw new ParseException("модификатор hook применим только к глобальным функциям", Peek.Line, Peek.Col);
-            if (CheckId("const"))
+            if (CheckId("delegate"))
+            {
+                Eat(TokKind.Id);
+                string returnType = ParseTypeName();
+                string delegateName = Eat(TokKind.Id).Text;
+                Expect("(");
+                var parameters = ParseParams();
+                Expect(")");
+                Expect(";");
+                delegates.Add(new DelegateDecl(returnType, delegateName, parameters));
+            }
+            else if (CheckId("const"))
             {
                 Eat(TokKind.Id);
                 ns.Consts.Add(new ConstDecl(Eat(TokKind.Id).Text, Eat(TokKind.Id).Text, AfterEq()));
