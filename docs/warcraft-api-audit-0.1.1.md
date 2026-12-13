@@ -8,7 +8,7 @@
 
 Основные источники:
 
-- [Официальные patch notes Forsaken Kingdom / 3.0.0 и 3.0.1](https://us.forums.blizzard.com/en/warcraft3/t/warcraft-iii-reforged-forsaken-kingdom-patch-notes/38400)
+- [Официальные patch notes Forsaken Kingdom / 3.0.0 и 3.0.1](https://us.forums.blizzard.com/en/warcraft3/t/warcraft-iii-reforged-forsaken-kingdom-patch-notes/38400) — 3.0.0 от 12 сентября 2026 года, 3.0.1 от 7 октября 2026 года; раздел World Editor содержит перечень native-добавлений и переименований.
 - [Warcraft III patch information](https://warcraft.wiki.gg/wiki/Warcraft_III_patch_information)
 - [JassDoc Reforged](https://www.wc3jass.com/login/jassdoc.php) — версия common.j в базе на дату последней ревизии, указанную сайтом.
 - [W3CE common.j](https://github.com/Warcraft-III-Community-Edition/W3CE/blob/main/Scripts/common.j) — полезен для сверки, но включает расширения Warcraft III Community Edition.
@@ -67,7 +67,7 @@ Lua получает числовой rawcode ID, а не runtime-вызов Fou
 int objectId = FourCC(configuredRawcode);
 ~~~
 
-Также остаются доступны rawcode-литералы вида 'hfoo' и именованные константы J.Units / J.Skills.
+Также доступны rawcode-литералы вида 'hfoo' и именованные константы стандартной библиотеки Warcraft3.Units / Warcraft3.Abilities. Старые специальные выражения J.Units / J.Skills удалены.
 
 ## Где поддерживать API
 
