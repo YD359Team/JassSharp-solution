@@ -1050,6 +1050,23 @@ end
         return null;
     }
 
+    private string EmitBoundMethodGroup(Expr receiverExpression, FnDecl method)
+    {
+        string receiverName = "__delegateReceiver";
+        string[] parameters = Enumerable.Range(1, method.Params.Count)
+            .Select(index => "__delegateArg" + index.ToString(System.Globalization.CultureInfo.InvariantCulture))
+            .ToArray();
+        string arguments = string.Join(", ", parameters);
+        string invocation = $"{receiverName}:{method.Name}({arguments})";
+        string body = method.ReturnType == "void"
+            ? invocation
+            : "return " + invocation;
+
+        // Capture the receiver once. This preserves bound-method semantics even when
+        // the receiver expression has side effects or the callback outlives the scope.
+        return $"(function({receiverName}) return function({arguments}) {body} end end)({EmitExpr(receiverExpression)})";
+    }
+
     private bool TryGetClassField(string className, string fieldName, out string type)
     {
         string? current = className;
