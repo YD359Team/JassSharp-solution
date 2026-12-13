@@ -243,7 +243,7 @@ public sealed class NamedDelegateTests
         var lua = new Codegen().Emit(unit);
         Assert.Contains("Calculator", lua);
         Assert.Contains("GetCalculator", lua);
-        Assert.Contains("delegateName = \\"DamageCalculator\\"", lua);
+        Assert.Contains("delegateName = \"DamageCalculator\"", lua);
     }
 
     [Fact]
