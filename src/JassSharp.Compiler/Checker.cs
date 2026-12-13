@@ -747,6 +747,11 @@ public static class Checker
                 parameterTypes = arguments;
                 return true;
             }
+            if (genericName == "Func" && arguments.Count == 1)
+            {
+                returnType = arguments[0];
+                return true;
+            }
             if (genericName == "Func" && arguments.Count is >= 2 and <= 17)
             {
                 parameterTypes = arguments.Take(arguments.Count - 1).ToList();
