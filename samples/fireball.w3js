@@ -18,7 +18,9 @@ namespace MyMap.Spells
         public void Cast(float targetX, float targetY)
         {
             effect sfx = new effect("Abilities\\Spells\\Other\\Fireball.mdx", targetX, targetY);
-            sfx.Destroy();
+            // Keep the effect alive long enough to render. Production spells should
+            // schedule cleanup with a timer rather than destroy it in the same tick.
+
         }
     }
 
@@ -41,6 +43,6 @@ namespace MyMap.Spells
         unit hero = new unit(Player(0), 'Hpal', 0.0, 0.0, 270.0);
         hero.Name = "Arthas";
         hero.Life = 500.0;
-        hero.SetPosition(100.0, 200.0).Kill();
+        hero.SetPosition(100.0, 200.0);
     }
 }
