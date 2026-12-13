@@ -8,33 +8,35 @@ The comparison targets Lua 5.3 specifically: this is the version used by JASS# r
 
 - Functions, methods, static methods, classes, and interfaces.
 - Lambda expressions with explicitly typed parameters and block bodies.
+- Built-in callable types Action and Func: lambda arity and parameter-type checks, Func return-type checks, callback-variable invocation, and callback passing.
 - Closures at the generated Lua level: Lua functions can capture local values.
 - Operator overloading, arrays, and built-in generic collections.
+- foreach for arrays, Warcraft group values, List<T>, Queue<T>, Stack<T>, and Dictionary<TKey, TValue>; dictionary iteration exposes KeyValuePair<TKey, TValue>.
 - Function Hooks and original(...) calls.
 - Lua.Raw as an escape hatch for arbitrary Lua statements.
 
-The main limitation of current lambdas is not missing function syntax. It is the absence of a complete function type and callback-signature validation model. The AST and code generator understand LambdaExpr, but the checker does not have a complete delegate/function type system.
+The callable model is still limited: Action and Func are built-in forms, not full user-defined delegate types. User-defined delegate declarations and method-group conversions are not implemented. Lambda parameters must be explicitly typed, bodies must use block syntax, and var does not infer a callable type from a lambda yet.
 
 ## Lua 5.3 capabilities not yet modeled by JASS#
 
 | Lua 5.3 capability | Current JASS# state | Possible support |
 |---|---|---|
-| Functions as values and closures | Lambdas exist; function typing is incomplete | Delegate/function types, method groups, callback validation |
-| Varargs (...) | No syntax | params T[] or a dedicated vararg parameter |
+| Functions as values and closures | Action/Func and typed lambdas; no user-defined delegates or method groups | Named delegate types, method groups, target-typed lambdas, and inference |
+| Varargs (...) | No syntax | params T[] or a dedicated vararg parameter with constraints |
 | Multiple return values | Not supported | Tuple/record or restricted multi-return |
 | Table constructors | No general literal | Array and dictionary initializers |
 | local function | No nested function declarations | Local functions with lexical scope |
-| pairs/ipairs | foreach is limited to arrays and Warcraft groups | foreach for Dictionary and KeyValuePair |
+| pairs/ipairs | foreach supports arrays, groups, and standard collections | A foreach protocol for user-defined types (if generics/interfaces are added) |
 | pcall/xpcall | No language-level try/catch | try/catch/finally with defined Lua-error semantics |
 | Coroutines | Not supported | Managed cooperative model integrated with timers/event loop |
-| Metatables | Used internally by class codegen | Do not expose arbitrary metatable mutation as a core language feature |
+| Metatables | Used internally by class and collection codegen | Do not expose arbitrary metatable mutation as a core language feature |
 | Dynamic load/debug/io/os | Not supported | Keep outside the standard Warcraft project language |
 
 ## Proposed priorities
 
-### P0 — typed functions and callbacks
+### P0 — complete the callable model
 
-Add a complete callable type system:
+The first step is already implemented through Action and Func. The next step is user-defined named delegates and method-group conversion:
 
 ~~~csharp
 delegate void UnitCallback(unit target);
@@ -44,43 +46,43 @@ void VisitUnits(group units, UnitCallback callback)
     // Invoke callback for each unit.
 }
 
-VisitUnits(myGroup, (unit target) =>
+void OnUnit(unit target)
 {
     Print(GetUnitName(target));
-});
+}
+
+VisitUnits(myGroup, OnUnit);
 ~~~
 
-This illustrates the desired model; it is not current JASS# syntax.
+This illustrates the desired syntax; it is not current JASS# syntax.
 
-Required capabilities:
+Required design and implementation work:
 
-- Declare delegate types with parameters and a return type.
-- Assign a lambda to a delegate-typed variable.
-- Pass callbacks as arguments and return them from functions.
-- Validate callback arity, parameter types, and return type.
-- Capture local variables.
-- Convert compatible method groups to delegates.
-- Interoperate with Warcraft native parameters such as code, boolexpr, conditionfunc, and callback APIs.
+- Delegate declarations with parameter and return types.
+- Delegate-signature compatibility and lambda assignment.
+- Conversion of global and static method references.
+- Conversion of instance method groups with correct receiver capture.
+- Passing callbacks as arguments, returning them from functions, and storing them in fields/collections.
+- Overload resolution rules for method-group conversion.
+- Interoperation with Warcraft native parameters such as code, boolexpr, conditionfunc, and callback APIs.
 
-This is the most direct way to reduce Lua.Raw usage around Warcraft callbacks.
+A Warcraft code parameter does not itself carry a signature. The compiler should use NativeSigs metadata where it is reliable. Where no signature is available, it must report the limitation rather than invent one.
 
-### P1 — dictionary iteration and initializers
+### P1 — initializers and data ergonomics
 
-Dictionary already exists, but iteration should be natural:
+Dictionary foreach is already implemented. The next natural collection feature is compact initializers:
 
 ~~~csharp
-Dictionary<int, string> names = new Dictionary<int, string>();
-names.Add(0, "Human");
+int[] levels = { 1, 2, 3 };
 
-foreach (var pair in names)
+Dictionary<int, string> names =
 {
-    Print(pair.Key, pair.Value);
-}
+    { 0, "Human" },
+    { 1, "Orc" }
+};
 ~~~
 
-The Lua backend could use pairs(), while the language exposes typed KeyValuePair<TKey, TValue> and deterministic rules for modifying a collection during iteration.
-
-Array and dictionary initializers would also remove repetitive table setup.
+The syntax must be aligned across the parser, type checker, and Lua code generator. Duplicate-key and null behavior must be defined separately.
 
 ### P2 — local functions, varargs, and expression ergonomics
 
@@ -98,7 +100,7 @@ Each feature must be implemented consistently across parser, AST, checker, codeg
 
 Lua provides pcall/xpcall and coroutines, but they should not be copied literally.
 
-For try/catch/finally, define which errors can be caught, how error messages propagate, and whether finally is guaranteed to run after early return.
+For try/catch/finally, define which errors can be caught, how error messages propagate, and whether finally is guaranteed to run after early return. Also distinguish language/library errors from Warcraft native API failures.
 
 For coroutines, use a managed model: Warcraft III is an event-driven game environment, not a multithreaded platform. A controlled scheduler built on timer/event APIs is more practical than promising arbitrary async/await.
 
@@ -114,8 +116,8 @@ JASS# should provide stronger guarantees than Lua. Lua is the target runtime, no
 
 ## Decisions to discuss
 
-1. Should delegate/function types be the primary language feature for 0.1.1?
-2. Are method groups required, or are lambdas sufficient for the first iteration?
-3. Should Dictionary foreach be included in 0.1.1?
+1. Should user-defined delegates and method groups be the next priority after Action/Func?
+2. Should lambdas be target-typed, and should var infer callable types?
+3. Do collection initializers belong in 0.1.1, or should the callable model be completed first?
 4. Should try/catch be a language construct, or should errors be handled through a separate library?
 5. Do we need a coroutine scheduler on top of Warcraft timers, or should asynchronous behavior remain event-driven for now?
