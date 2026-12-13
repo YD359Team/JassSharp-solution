@@ -25,7 +25,7 @@ namespace MyMap.Spells
             // This model must exist in the target map/archive; replace the path
             // if your map uses a different imported Fireball model.
             effect visual = new effect(
-                "Abilities\\Spells\\Other\\Fireball.mdx",
+                "Abilities\\Spells\\Other\\Incinerate\\FireLordDeathExplode.mdl",
                 target.X,
                 target.Y);
 
