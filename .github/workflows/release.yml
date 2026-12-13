@@ -28,6 +28,9 @@ jobs:
         with:
           dotnet-version: 11.0.x
 
+      - name: Run compiler unit tests
+        run: dotnet test tests/JassSharp.Compiler.Tests/JassSharp.Compiler.Tests.csproj --configuration Release
+
       - name: Run compiler smoke tests
         shell: pwsh
         run: ./tests/run-smoke.ps1
