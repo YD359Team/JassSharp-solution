@@ -8,6 +8,10 @@ Versions follow Semantic Versioning.
 ## [Unreleased]
 
 ### Added
+- Validate known Warcraft callback contracts for method groups, lambdas, and named-delegate values while preserving raw `code` pass-through compatibility.
+
+
+### Added
 - Compile-time folding of `FourCC("ABCD")` literals into integer rawcode IDs; dynamic arguments continue to use the runtime helper.
 - Moved the initial built-in unit and ability rawcode catalogs into `Warcraft3.Units` and `Warcraft3.Abilities` standard-library modules; qualified imported rawcode constants are folded at compile time, replacing the compiler-specific `J.Units` / `J.Skills` special case.
 - Added a dedicated xUnit test project for compiler and Lua code-generation behavior, executed by CI.
