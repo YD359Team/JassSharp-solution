@@ -67,3 +67,6 @@ A new declaration must be kept consistent across several layers:
 5. Documentation — game version, source, limitations, and examples.
 
 Do not guess a signature from a function name. Verify it against the current common.j and official patch notes. Disputed or hidden functions require confirmation in the target game client.
+
+
+Full audit report: [Warcraft API audit 0.1.1](../../warcraft-api-audit-0.1.1.en.md).
