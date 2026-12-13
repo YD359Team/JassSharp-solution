@@ -24,6 +24,7 @@ JASS# is a statically checked, C#-style language with a single Lua code-generati
 - [Classes and interfaces](../../classes-and-interfaces.md).
 - [Function Hooks](../../function-hooks.md).
 - [Collections](../../collections.md).
+- [Delegates and callbacks](../../callables.en.md) — Action, Func, typed lambdas, and current limitations.
 - [Strings](../../strings.md), [math and operators](../../operators-and-math.md), and [geometry](../../geometry.md).
 - [Timers](../../timers.md), [groups](../../groups.md), and [abilities](../../abilities.md).
 - [Frame API](../../frames.md), [colors](../../colors.md), and [inventory/talents](../../inventory-rpg.md).
