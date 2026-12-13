@@ -6,6 +6,8 @@
 
 [Публикация расширения VS Code](docs/publishing-vscode-marketplace.md)
 
+[Статические данные Warcraft III](docs/warcraft-static-data.md)
+
 JASS# — язык с C#-подобным синтаксисом для разработки логики Warcraft III Reforged и автономной трансляции исходников `.w3js` в Lua.
 
 Репозиторий содержит компилятор/CLI на .NET и расширение VS Code с подсветкой синтаксиса, IntelliSense и диагностикой.
