@@ -2,7 +2,10 @@ namespace MyMap.Spells
 {
     using Warcraft3;
 
+    // Create a unit-target ability with this rawcode in the Object Editor.
     const int FireballId = 'A000';
+
+    hashtable FireballEffects;
 
     class Fireball
     {
@@ -15,34 +18,73 @@ namespace MyMap.Spells
             this.Damage = 100.0 + caster.Level * 25.0;
         }
 
-        public void Cast(float targetX, float targetY)
+        public void Cast(unit target)
         {
-            effect sfx = new effect("Abilities\\Spells\\Other\\Fireball.mdx", targetX, targetY);
-            // Release the native effect handle. For a visible spell, defer this call
-            // with a timer after the effect has had time to play.
-            sfx.Destroy();
+            if (target == null) { return; }
+
+            effect visual = new effect(
+                "Abilities\\Spells\\Other\\Fireball.mdx",
+                target.X,
+                target.Y);
+
+            // Warcraft effect handles must be retained until the visual finishes.
+            // A timer-keyed hashtable entry keeps simultaneous casts independent.
+            timer cleanup = CreateTimer();
+            int timerId = GetHandleId(cleanup);
+            SaveEffectHandle(FireballEffects, timerId, 0, visual);
+            TimerStart(cleanup, 2.0, false, CleanupFireballEffect);
+
+            UnitDamageTarget(
+                this.Caster,
+                target,
+                this.Damage,
+                false,
+                false,
+                ATTACK_TYPE_MAGIC,
+                DAMAGE_TYPE_FIRE,
+                WEAPON_TYPE_WHOKNOWS);
         }
+    }
+
+    void CleanupFireballEffect()
+    {
+        timer expired = GetExpiredTimer();
+        int timerId = GetHandleId(expired);
+        effect visual = LoadEffectHandle(FireballEffects, timerId, 0);
+
+        if (visual != null)
+        {
+            visual.Destroy();
+        }
+
+        FlushChildHashtable(FireballEffects, timerId);
+        DestroyTimer(expired);
     }
 
     void OnSpellEffect()
     {
         unit caster = GetTriggerUnit();
-        if (GetSpellAbilityId() == FireballId)
+        unit target = GetSpellTargetUnit();
+
+        if (GetSpellAbilityId() == FireballId && target != null)
         {
             Fireball spell = new Fireball(caster);
-            spell.Cast(GetSpellTargetX(), GetSpellTargetY());
+            spell.Cast(target);
         }
     }
 
     void OnInit()
     {
-        trigger t = new trigger();
-        t.RegisterAnyUnitEvent(EVENT_PLAYER_UNIT_SPELL_EFFECT);
-        t.AddAction(OnSpellEffect);
+        FireballEffects = InitHashtable();
+
+        trigger spellTrigger = new trigger();
+        spellTrigger.RegisterAnyUnitEvent(EVENT_PLAYER_UNIT_SPELL_EFFECT);
+        spellTrigger.AddAction(OnSpellEffect);
 
         unit hero = new unit(Player(0), 'Hpal', 0.0, 0.0, 270.0);
         hero.Name = "Arthas";
         hero.Life = 500.0;
         hero.SetPosition(100.0, 200.0);
+        UnitAddAbility(hero, FireballId);
     }
 }
