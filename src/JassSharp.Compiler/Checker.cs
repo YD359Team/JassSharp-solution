@@ -27,6 +27,9 @@ public static class Checker
         private readonly bool _strictUnknownCalls;
         private readonly HashSet<string> _classes = new(StringComparer.Ordinal);
         private readonly HashSet<string> _interfaces = new(StringComparer.Ordinal);
+        private readonly HashSet<string> _delegates = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, DelegateDecl> _delegateDeclarations = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, string> _delegateNamespaces = new(StringComparer.Ordinal);
         private readonly List<(string Identity, string Namespace, string Name, string Kind)> _typeSymbols = [];
         private readonly Dictionary<string, string> _qualifiedClasses = new(StringComparer.Ordinal);
         private readonly Dictionary<string, string> _qualifiedInterfaces = new(StringComparer.Ordinal);
@@ -83,6 +86,15 @@ public static class Checker
         private void AddUnit(NsUnit unit)
         {
             _namespaceUsings[unit.Name] = unit.Usings.Select(name => name.Replace('.', '_')).ToArray();
+            foreach (var declaration in unit.Delegates ?? [])
+            {
+                string identity = GetTypeIdentity(unit.Name, declaration.Name);
+                _typeSymbols.Add((identity, unit.Name, declaration.Name, "delegate"));
+                _delegates.Add(identity);
+                _delegateDeclarations[identity] = declaration;
+                _delegateNamespaces[identity] = unit.Name;
+            }
+
             foreach (var contract in unit.Interfaces ?? [])
             {
                 string identity = GetTypeIdentity(unit.Name, contract.Name);
@@ -182,6 +194,13 @@ public static class Checker
                         Add(member.Value.Line, member.Value.Col, "error",
                             $"значение элемента enum {enumeration.Name}.{member.Name} должно иметь тип int, получен {actual}");
                 }
+            }
+
+            foreach (var declaration in _unit.Delegates ?? [])
+            {
+                ValidateDeclaredType(declaration.ReturnType, 1, 1, allowVoid: true);
+                foreach (var parameter in declaration.Params)
+                    ValidateDeclaredType(parameter.Type, 1, 1, allowVoid: false);
             }
 
             foreach (var contract in _unit.Interfaces ?? [])
@@ -698,7 +717,7 @@ public static class Checker
             PopScope();
         }
 
-        private static bool TryGetCallableSignature(
+        private bool TryGetCallableSignature(
             string? type,
             out List<string> parameterTypes,
             out string returnType)
@@ -709,6 +728,18 @@ public static class Checker
                 return false;
             if (type == "Action")
                 return true;
+
+            string resolvedType = ResolveQualifiedUserType(type);
+            if (_delegateDeclarations.TryGetValue(resolvedType, out var declaration))
+            {
+                string ownerNamespace = _delegateNamespaces[resolvedType];
+                parameterTypes = declaration.Params
+                    .Select(parameter => ResolveQualifiedUserType(parameter.Type, ownerNamespace))
+                    .ToList();
+                returnType = ResolveQualifiedUserType(declaration.ReturnType, ownerNamespace);
+                return true;
+            }
+
             if (!TryGetGenericArguments(type, out var genericName, out var arguments))
                 return false;
             if (genericName == "Action" && arguments.Count is >= 1 and <= 16)
@@ -1950,18 +1981,19 @@ public static class Checker
             {
                 if (_qualifiedClasses.TryGetValue(type, out var classIdentity)) return classIdentity;
                 if (_qualifiedInterfaces.TryGetValue(type, out var interfaceIdentity)) return interfaceIdentity;
+                if (_delegates.Contains(type)) return type;
                 return type;
             }
             string owner = (declaringNamespace ?? _unit.Name).Replace('.', '_');
             string local = GetTypeIdentity(owner, type);
-            if (_classes.Contains(local) || _interfaces.Contains(local)) return local;
+            if (_classes.Contains(local) || _interfaces.Contains(local) || _delegates.Contains(local)) return local;
             var imported = (_namespaceUsings.GetValueOrDefault(owner) ?? [])
                 .Select(ns => GetTypeIdentity(ns, type))
-                .Where(identity => _classes.Contains(identity) || _interfaces.Contains(identity))
+                .Where(identity => _classes.Contains(identity) || _interfaces.Contains(identity) || _delegates.Contains(identity))
                 .Distinct(StringComparer.Ordinal).ToList();
             if (imported.Count == 1) return imported[0];
             if (imported.Count > 1) return "?ambiguous:" + type;
-            var matches = _classes.Concat(_interfaces).Where(identity => identity.EndsWith("." + type, StringComparison.Ordinal)).Distinct(StringComparer.Ordinal).ToList();
+            var matches = _classes.Concat(_interfaces).Concat(_delegates).Where(identity => identity.EndsWith("." + type, StringComparison.Ordinal)).Distinct(StringComparer.Ordinal).ToList();
             return matches.Count == 1 ? matches[0] : type;
         }
 
@@ -1988,7 +2020,7 @@ public static class Checker
             if (allowVoid && baseType == "void")
                 return true;
             string resolvedUserType = ResolveQualifiedUserType(baseType);
-            if (_classes.Contains(resolvedUserType) || _interfaces.Contains(resolvedUserType))
+            if (_classes.Contains(resolvedUserType) || _interfaces.Contains(resolvedUserType) || _delegates.Contains(resolvedUserType))
                 return true;
             return _hasWarcraft3 &&
                 (NativeCatalog.Types.Contains(baseType) || baseType is "integer" or "real" or "nothing" or "code");
