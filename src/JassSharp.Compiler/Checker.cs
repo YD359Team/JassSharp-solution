@@ -732,7 +732,7 @@ public static class Checker
             {
                 if (_currentClass is not null &&
                     TryGetClassMethod(_currentClass, name.Name, out var currentMethod) &&
-                    (!currentMethod.IsStatic || _currentMethodIsStatic))
+                    (currentMethod.IsStatic || !_currentMethodIsStatic))
                 {
                     method = currentMethod;
                     return true;
