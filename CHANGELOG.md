@@ -7,6 +7,10 @@ Versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+### Added
+- Compile-time folding of `FourCC("ABCD")` literals into integer rawcode IDs; dynamic arguments continue to use the runtime helper.
+- Added a dedicated xUnit test project for compiler and Lua code-generation behavior, executed by CI.
+
 ## [0.1.0] - 2026-11-18
 
 - CLI check/build commands and map builds now reject collisions among emitted Lua identifiers (functions, classes, global fields, top-level constants, enum members, and generated enum helpers) instead of silently allowing later chunks to overwrite earlier ones. Namespace runtime isolation remains a separate future change.
