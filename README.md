@@ -1,5 +1,7 @@
 # JASS#
 
+[Русский](README.md) | [English](README.en.md)
+
 JASS# — язык с C#-подобным синтаксисом для разработки логики Warcraft III Reforged и автономной трансляции исходников `.w3js` в Lua.
 
 Репозиторий содержит компилятор/CLI на .NET и расширение VS Code с подсветкой синтаксиса, IntelliSense и диагностикой.
@@ -31,6 +33,7 @@ GitHub Release должен использовать тег `v<Version>`, сов
 - Перегрузка арифметических, сравнительных и пользовательских операторов.
 - Function Hooks для глобальных функций и нативных функций Warcraft III с типизированным `original(...)` и детерминированной цепочкой перехватчиков.
 - Массивы и jagged arrays (`T[][]`) с нулевой индексацией в исходном коде.
+- Compile-time преобразование `FourCC("hfoo")` в целочисленный rawcode ID; динамические значения продолжают обрабатываться runtime-функцией.
 - Циклы `while`, `do while`, `for` и `foreach` (Lua backend).
 - Пространства имён, `using` и разрешение зависимостей между исходными файлами.
 
@@ -59,7 +62,7 @@ Lua — единственный backend JASS#. Условная компиля�
 - `src/jasssharp-vscode` — расширение VS Code.
 - `standard-library` — исходники стандартной библиотеки, включая `Math`, `Strings` и обёртки над Warcraft III Frame API. Документация по строкам: `docs/strings.md`; по математике и векторам: `docs/operators-and-math.md`; по 2D-геометрии: `docs/geometry.md`; по таймерам Warcraft III: `docs/timers.md`; по группам юнитов: `docs/groups.md`; по способностям: `docs/abilities.md`; по Frame API: `docs/frames.md`; по цветам: `docs/colors.md`; по плавающему тексту: `docs/floating-text.md`; по молниям: `docs/lightning.md`; по инвентарю и талантам: `docs/inventory-rpg.md`; по боевым и RPG-характеристикам: `docs/rpg-stats.md`; по спецэффектам: `docs/effects.md`; по камере и аудио: `docs/camera-audio.md`.
 - `samples` — демонстрационные проекты.
-- `tests` — smoke fixtures и сценарии проверки компилятора.
+- `tests` — smoke fixtures, unit-тесты компилятора и сценарии runtime-проверок.
 - `docs` — дополнительные заметки по языку, включая [строковые операции](docs/strings.md) и [встраивание Lua](docs/lua-interop.md). Поддерживаются циклы `while`, `do while`, `for` и `foreach`; Lua-specific блоки описаны в [Lua interop](docs/lua-interop.md).
 
 ## Сборка компилятора
@@ -274,6 +277,12 @@ Smoke-сценарии компилятора запускаются из кор
 
 ```powershell
 ./tests/run-smoke.ps1
+```
+
+Unit-тесты компилятора запускаются отдельно:
+
+```powershell
+dotnet test tests/JassSharp.Compiler.Tests/JassSharp.Compiler.Tests.csproj -c Release
 ```
 
 Сценарий собирает компилятор и проверяет семантические ошибки, операторы, headless-режим без Warcraft entry point, массивы, `foreach`, expression-bodied методы и игровые модули стандартной библиотеки. Расширение проверяется командами `npm test` и `npm run package`.
