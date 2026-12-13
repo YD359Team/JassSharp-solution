@@ -73,3 +73,13 @@ foreach (var pair in names)
 ~~~
 
 You can also declare \`KeyValuePair<TKey, TValue>\` explicitly. \`Key\` and \`Value\` are read-only. Iteration order is unspecified. Lua code generation uses \`pairs()\` over the dictionary's internal table.
+
+
+## Warcraft callback contracts
+
+For native functions that accept Warcraft `code`, the compiler validates known callback signatures:
+
+- `Condition` and `Filter` require a parameterless function returning `bool`.
+- `TriggerAddAction`, `TimerStart`, `ForGroup`, `ForForce`, `EnumDestructablesInRect`, and `EnumItemsInRect` require a parameterless function returning `void`.
+
+A compatible method group, lambda, or named-delegate variable can be passed. A raw Warcraft `code` variable remains pass-through compatible because its signature is unavailable to the compiler.
