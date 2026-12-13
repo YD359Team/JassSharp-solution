@@ -4,9 +4,15 @@
 
 [Documentation wiki](docs/wiki/README.md)
 
+[Publishing the VS Code extension](docs/publishing-vscode-marketplace.en.md)
+
 JASS# is a C#-style language for Warcraft III Reforged scripting and standalone compilation of <code>.w3js</code> source files to Lua.
 
-The repository contains a .NET compiler/CLI and a Visual Studio Code extension with syntax highlighting, IntelliSense, diagnostics, formatting, and build commands.
+The repository contains a .NET 11 compiler/CLI and a Visual Studio Code extension with syntax highlighting, IntelliSense, diagnostics, formatting, and build commands.
+
+## Requirements
+
+Building the compiler requires the .NET 11 SDK. The repository pins the current servicing SDK in the root <code>global.json</code> and allows newer patches in the same feature band.
 
 ## Version and changelog
 
@@ -14,7 +20,7 @@ The root [Version.props](Version.props) file is the single source of version inf
 
 All changes are tracked in [CHANGELOG.md](CHANGELOG.md).
 
-Pushing a <code>v&lt;Version&gt;</code> Git tag starts CI. CI verifies the tag against <code>Version.props</code>, runs compiler and Lua runtime tests, extracts the matching section from <code>CHANGELOG.md</code>, and creates a GitHub Release. A missing or empty changelog section blocks publication. The release includes a Windows x64 compiler archive (framework-dependent; requires the .NET 11 Runtime) and a VS Code <code>.vsix</code> package.
+Pushing a <code>v&lt;Version&gt;</code> Git tag starts CI. CI verifies the tag against <code>Version.props</code>, runs compiler and Lua runtime tests, extracts the matching section from <code>CHANGELOG.md</code>, and creates a GitHub Release. A missing or empty changelog section blocks publication. The release includes a Windows x64 compiler archive (framework-dependent; requires the .NET 11 Runtime) and a VS Code <code>.vsix</code> package. Stable tags also publish the extension to the Visual Studio Code Marketplace through GitHub Actions OIDC Trusted Publishing.
 
 ## Features
 
