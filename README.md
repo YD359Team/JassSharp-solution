@@ -71,7 +71,7 @@ Lua — единственный backend JASS#. Условная компиля�
 
 ## Сборка компилятора
 
-Требуется .NET SDK, соответствующий целевому фреймворку проекта.
+Требуется .NET 11 SDK. Версия SDK фиксируется в корневом `global.json` (с разрешённым переходом на более свежий patch в той же feature band).
 
 ```powershell
 dotnet build "JassSharp solution.slnx" -c Release
