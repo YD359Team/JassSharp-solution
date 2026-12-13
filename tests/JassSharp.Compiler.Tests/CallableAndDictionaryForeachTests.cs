@@ -235,3 +235,62 @@ public sealed class NameOfTests
     private static NsUnit Parse(string source) =>
         new Parser(new Lexer(source).Lex()).ParseNamespace();
 }
+
+public sealed class MethodGroupTests
+{
+    [Fact]
+    public void MethodGroups_ConvertGlobalStaticAndInstanceMethodsToCallbacks()
+    {
+        var unit = new Parser(new Lexer("""
+            namespace MethodGroupTests
+            {
+                public class Unit
+                {
+                    void ApplyDamage(int amount) { }
+                    static void Reset(int amount) { }
+                }
+
+                void Heal(int amount) { }
+
+                void OnStart()
+                {
+                    Unit unit = new Unit();
+                    Action<int> globalCallback = Heal;
+                    Action<int> staticCallback = Unit.Reset;
+                    Action<int> instanceCallback = unit.ApplyDamage;
+                    globalCallback(1);
+                    staticCallback(2);
+                    instanceCallback(3);
+                }
+            }
+            """).Lex()).ParseNamespace();
+
+        var errors = Checker.Check(unit).Where(d => d.Severity == "error").ToArray();
+        Assert.Empty(errors);
+
+        var lua = new Codegen().Emit(unit);
+        Assert.Contains("globalCallback = Heal", lua);
+        Assert.Contains("staticCallback = ", lua);
+        Assert.Contains("__delegateReceiver:ApplyDamage(__delegateArg1)", lua);
+        Assert.Contains("instanceCallback(3)", lua);
+    }
+
+    [Fact]
+    public void MethodGroups_RejectIncompatibleSignatures()
+    {
+        var unit = new Parser(new Lexer("""
+            namespace MethodGroupTests
+            {
+                void Heal(string amount) { }
+
+                void OnStart()
+                {
+                    Action<int> callback = Heal;
+                }
+            }
+            """).Lex()).ParseNamespace();
+
+        var errors = Checker.Check(unit).Where(d => d.Severity == "error").ToArray();
+        Assert.Contains(errors, d => d.Message.Contains("method group Heal: параметр 1"));
+    }
+}
