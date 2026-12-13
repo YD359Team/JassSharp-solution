@@ -37,8 +37,8 @@ if (-not $qualifiedLua.Contains("return Add(2, 3)")) {
 if (-not $qualifiedLua.Contains("(Colors_Red == Colors_Blue)")) {
     throw "Namespace-qualified enum members must resolve to the imported enum without changing its Lua ABI. Generated Lua: $qualifiedLua"
 }
-if (-not $qualifiedLua.Contains("return (5 + Offset)")) {
-    throw "Namespace-qualified mutable globals retain their Lua names and imported constants are folded at compile time. Generated Lua: $qualifiedLua"
+if (-not $qualifiedLua.Contains("return (BaseValue + Offset)")) {
+    throw "Namespace-qualified mutable globals and ordinary constants retain their existing Lua names. Generated Lua: $qualifiedLua"
 }
 if (-not $qualifiedLua.Contains("__jasssharp_type_9_MathTools_7_Counter.new(5)")) {
     throw "Namespace-qualified construction must resolve to the existing Lua class identifier. Generated Lua: $qualifiedLua"
