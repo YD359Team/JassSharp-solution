@@ -676,6 +676,11 @@ public static class Checker
                 // Warcraft's raw code type carries no signature metadata.
                 expectedReturn = "void";
             }
+            else if (expectedType is not null)
+            {
+                Add(lambda.Line, lambda.Col, "error",
+                    $"лямбда требует целевой тип callback (Action/Func/code), получен {expectedType}");
+            }
 
             PushScope();
             foreach (var parameter in lambda.Params)
