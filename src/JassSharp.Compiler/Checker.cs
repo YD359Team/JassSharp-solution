@@ -463,7 +463,7 @@ public static class Checker
                     string declaredType = variable.Type;
                     if (variable.Init is not null)
                     {
-                        CheckExpression(variable.Init);
+                        CheckExpression(variable.Init, declaredType == "var" ? null : declaredType);
                         var actual = InferType(variable.Init);
                         if (declaredType == "var")
                         {
@@ -509,9 +509,8 @@ public static class Checker
                 case AssignStmt assignment:
                 {
                     CheckExpression(assignment.Target);
-                    CheckExpression(assignment.Value);
-
                     var targetType = InferType(assignment.Target);
+                    CheckExpression(assignment.Value, targetType);
                     var valueType = InferType(assignment.Value);
                     if (targetType is not null && valueType is not null &&
                         !IsCompatible(valueType, targetType))
@@ -537,7 +536,7 @@ public static class Checker
                     }
                     else
                     {
-                        CheckExpression(result.Expr);
+                        CheckExpression(result.Expr, _expectedReturnType == "?" ? null : _expectedReturnType);
                         var actual = InferType(result.Expr);
                         if (_expectedReturnType == "void")
                             Add(result.Expr.Line, result.Expr.Col, "error", "функция с типом void не должна возвращать значение");
@@ -654,6 +653,70 @@ public static class Checker
             return null;
         }
 
+        private void CheckLambda(LambdaExpr lambda, string? expectedType)
+        {
+            string? expectedReturn = null;
+            if (expectedType is not null && TryGetCallableSignature(expectedType, out var signatureParameters, out var signatureReturn))
+            {
+                expectedReturn = signatureReturn;
+                if (lambda.Params.Count != signatureParameters.Count)
+                    Add(lambda.Line, lambda.Col, "error",
+                        $"callback: ожидалось {signatureParameters.Count} параметров, получено {lambda.Params.Count}");
+                for (int i = 0; i < Math.Min(lambda.Params.Count, signatureParameters.Count); i++)
+                {
+                    string actualParameter = ResolveQualifiedUserType(lambda.Params[i].Type);
+                    string expectedParameter = ResolveQualifiedUserType(signatureParameters[i]);
+                    if (!IsCompatible(actualParameter, expectedParameter))
+                        Add(lambda.Line, lambda.Col, "error",
+                            $"callback: параметр {i + 1}: ожидался тип {expectedParameter}, получен {actualParameter}");
+                }
+            }
+            else if (expectedType == "code")
+            {
+                // Warcraft's raw code type carries no signature metadata.
+                expectedReturn = "void";
+            }
+
+            PushScope();
+            foreach (var parameter in lambda.Params)
+                Declare(parameter.Name, parameter.Type, lambda.Line, lambda.Col, reportDuplicate: false);
+            var previousReturn = _expectedReturnType;
+            var previousLoopDepth = _loopDepth;
+            _expectedReturnType = expectedReturn ?? "?";
+            _loopDepth = 0;
+            CheckStatements(lambda.Body);
+            _expectedReturnType = previousReturn;
+            _loopDepth = previousLoopDepth;
+            PopScope();
+        }
+
+        private static bool TryGetCallableSignature(
+            string? type,
+            out List<string> parameterTypes,
+            out string returnType)
+        {
+            parameterTypes = [];
+            returnType = "void";
+            if (type is null)
+                return false;
+            if (type == "Action")
+                return true;
+            if (!TryGetGenericArguments(type, out var genericName, out var arguments))
+                return false;
+            if (genericName == "Action" && arguments.Count is >= 1 and <= 16)
+            {
+                parameterTypes = arguments;
+                return true;
+            }
+            if (genericName == "Func" && arguments.Count is >= 2 and <= 17)
+            {
+                parameterTypes = arguments[..^1];
+                returnType = arguments[^1];
+                return true;
+            }
+            return false;
+        }
+
         private void CheckCondition(Expr condition)
         {
             CheckExpression(condition);
@@ -662,7 +725,7 @@ public static class Checker
                 Add(condition.Line, condition.Col, "error", $"условие должно иметь тип bool, получен {type}");
         }
 
-        private void CheckExpression(Expr expression)
+        private void CheckExpression(Expr expression, string? expectedType = null)
         {
             switch (expression)
             {
@@ -671,17 +734,7 @@ public static class Checker
                     break;
 
                 case LambdaExpr lambda:
-                    PushScope();
-                    foreach (var parameter in lambda.Params)
-                        Declare(parameter.Name, parameter.Type, lambda.Line, lambda.Col, reportDuplicate: false);
-                    var previousReturn = _expectedReturnType;
-                    var previousLoopDepth = _loopDepth;
-                    _expectedReturnType = "?";
-                    _loopDepth = 0;
-                    CheckStatements(lambda.Body);
-                    _expectedReturnType = previousReturn;
-                    _loopDepth = previousLoopDepth;
-                    PopScope();
+                    CheckLambda(lambda, expectedType);
                     break;
 
                 case NameExpr name:
@@ -914,6 +967,13 @@ public static class Checker
                 return;
             }
 
+            string? callableType = InferType(call.Callee);
+            if (TryGetCallableSignature(callableType, out var callbackParameters, out _))
+            {
+                CheckArguments(call.Callee, call.Args, callbackParameters);
+                return;
+            }
+
             if (call.Callee is NameExpr name)
             {
                 if (name.Name == "original")
@@ -1058,9 +1118,9 @@ public static class Checker
             var count = Math.Min(arguments.Count, parameters.Count);
             for (var i = 0; i < count; i++)
             {
-                CheckExpression(arguments[i]);
-                var actual = InferType(arguments[i]);
                 var expected = parameters[i];
+                CheckExpression(arguments[i], expected);
+                var actual = InferType(arguments[i]);
                 if (actual is not null && !IsCompatible(actual, expected))
                     Add(arguments[i].Line, arguments[i].Col, "error",
                         $"аргумент {i + 1}: ожидался тип {expected}, получен {actual}");
@@ -1108,6 +1168,9 @@ public static class Checker
                     return originalSignature.ReturnType;
 
                 case CallExpr { Callee: NameExpr name }:
+                    if (TryLookup(name.Name, out var callableLocalType) &&
+                        TryGetCallableSignature(callableLocalType, out _, out var callableReturnType))
+                        return callableReturnType;
                     if (TryResolveFunction(name.Name, name.Line, name.Col, out var function, reportAmbiguity: false) &&
                         function is not null)
                         return ResolveQualifiedUserType(function.ReturnType, _declarationNamespaces.GetValueOrDefault(function, _unit.Name));
@@ -1115,6 +1178,8 @@ public static class Checker
 
                 case CallExpr { Callee: MemberExpr member }:
                 {
+                    if (TryGetCallableSignature(InferType(member), out _, out var callableReturnType))
+                        return callableReturnType;
                     if (TryGetQualifiedName(member, out var qualifiedName) &&
                         qualifiedName.Contains('.') &&
                         TryResolveFunction(qualifiedName, member.Line, member.Col, out var qualifiedFunction, reportAmbiguity: false) &&
@@ -1356,6 +1421,8 @@ public static class Checker
             actual = ResolveQualifiedUserType(actual);
             expected = ResolveQualifiedUserType(expected);
             if (actual == expected || actual == "null")
+                return true;
+            if (expected == "code" && TryGetCallableSignature(actual, out _, out _))
                 return true;
             if (expected == "float" && actual == "int")
                 return true;
@@ -1723,12 +1790,14 @@ public static class Checker
                 {
                     "List" or "Queue" or "Stack" => 1,
                     "Dictionary" or "KeyValuePair" => 2,
+                    "Action" => genericArguments.Count is >= 1 and <= 16 ? genericArguments.Count : -1,
+                    "Func" => genericArguments.Count is >= 2 and <= 17 ? genericArguments.Count : -1,
                     _ => -1
                 };
                 return expectedArity == genericArguments.Count &&
                        genericArguments.All(argument => IsKnownType(argument, allowVoid: false));
             }
-            if (baseType is "int" or "float" or "bool" or "string")
+            if (baseType is "int" or "float" or "bool" or "string" or "Action")
                 return true;
             if (allowVoid && baseType == "void")
                 return true;
