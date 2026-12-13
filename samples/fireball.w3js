@@ -18,9 +18,9 @@ namespace MyMap.Spells
         public void Cast(float targetX, float targetY)
         {
             effect sfx = new effect("Abilities\\Spells\\Other\\Fireball.mdx", targetX, targetY);
-            // Keep the effect alive long enough to render. Production spells should
-            // schedule cleanup with a timer rather than destroy it in the same tick.
-
+            // Release the native effect handle. For a visible spell, defer this call
+            // with a timer after the effect has had time to play.
+            sfx.Destroy();
         }
     }
 
