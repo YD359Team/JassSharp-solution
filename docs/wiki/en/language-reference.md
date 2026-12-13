@@ -74,7 +74,7 @@ Func<int, int> increment = (int value) =>
 };
 ~~~
 
-A callback can be invoked like a function and passed to another function. The compiler checks lambda parameter count and types, as well as Func return types. User-defined delegate declarations and method-group conversions are not implemented yet.
+A callback can be invoked like a function and passed to another function. The compiler checks lambda parameter count and types, as well as Func return types. User-defined `delegate` declarations are supported, for example `delegate void UnitAction(unit target);`. These declarations provide a compile-time callback signature and do not create a separate runtime object. Lambdas and method groups are checked against the declared signature.
 
 See [Delegates and callbacks](../../callables.en.md) for details and limitations.
 
