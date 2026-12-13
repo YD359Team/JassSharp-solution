@@ -22,6 +22,8 @@ namespace MyMap.Spells
         {
             if (target == null) { return; }
 
+            // This model must exist in the target map/archive; replace the path
+            // if your map uses a different imported Fireball model.
             effect visual = new effect(
                 "Abilities\\Spells\\Other\\Fireball.mdx",
                 target.X,
