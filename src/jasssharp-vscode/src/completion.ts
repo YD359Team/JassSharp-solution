@@ -363,6 +363,7 @@ export const NATIVES: { name: string; sig: string; doc: string }[] = [
     { name: "Condition", sig: "Condition(code)", doc: "" },
     { name: "DestroyCondition", sig: "DestroyCondition(conditionfunc)", doc: "" },
     { name: "Filter", sig: "Filter(code)", doc: "" },
+    { name: "FourCC", sig: "FourCC(string)", doc: "Converts a four-character rawcode string to its integer ID. Literal arguments are folded by the compiler." },
     { name: "DestroyFilter", sig: "DestroyFilter(filterfunc)", doc: "" },
     { name: "DestroyBoolExpr", sig: "DestroyBoolExpr(boolexpr)", doc: "" },
     { name: "TriggerRegisterVariableEvent", sig: "TriggerRegisterVariableEvent(trigger, string, limitop, float)", doc: "" },
