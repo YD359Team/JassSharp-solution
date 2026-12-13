@@ -160,3 +160,78 @@ public sealed class DictionaryForeachTests
     private static NsUnit Parse(string source) =>
         new Parser(new Lexer(source).Lex()).ParseNamespace();
 }
+
+
+public sealed class NameOfTests
+{
+    [Fact]
+    public void NameOf_FoldsIdentifiersAndMembersToStringLiterals()
+    {
+        var unit = Parse("""
+            namespace NameOfTests
+            {
+                public class Unit
+                {
+                    int Life;
+                    void TakeDamage(int amount) { }
+                    static void Reset() { }
+                }
+
+                void Heal(Unit unit) { }
+
+                void OnStart()
+                {
+                    Unit unit = new Unit();
+                    string typeName = nameof(Unit);
+                    string fieldName = nameof(Unit.Life);
+                    string methodName = nameof(Unit.TakeDamage);
+                    string staticMethodName = nameof(Unit.Reset);
+                    string instanceFieldName = nameof(unit.Life);
+                    string functionName = nameof(Heal);
+                    string qualifiedTypeName = nameof(NameOfTests.Unit);
+                }
+            }
+            """);
+
+        var errors = Checker.Check(unit).Where(d => d.Severity == "error").ToArray();
+        Assert.Empty(errors);
+
+        var lua = new Codegen().Emit(unit);
+        Assert.Contains("typeName = \"Unit\"", lua);
+        Assert.Contains("fieldName = \"Life\"", lua);
+        Assert.Contains("methodName = \"TakeDamage\"", lua);
+        Assert.Contains("staticMethodName = \"Reset\"", lua);
+        Assert.Contains("instanceFieldName = \"Life\"", lua);
+        Assert.Contains("functionName = \"Heal\"", lua);
+        Assert.Contains("qualifiedTypeName = \"Unit\"", lua);
+        Assert.DoesNotContain("nameof(", lua);
+    }
+
+    [Fact]
+    public void NameOf_RejectsUnknownMembersAndArbitraryExpressions()
+    {
+        var unit = Parse("""
+            namespace NameOfTests
+            {
+                public class Unit
+                {
+                    int Life;
+                }
+
+                void OnStart()
+                {
+                    Unit unit = new Unit();
+                    string missing = nameof(unit.Missing);
+                    string expression = nameof(unit.Life + 1);
+                }
+            }
+            """);
+
+        var errors = Checker.Check(unit).Where(d => d.Severity == "error").ToArray();
+        Assert.Contains(errors, d => d.Message.Contains("nameof: тип"));
+        Assert.Contains(errors, d => d.Message.Contains("nameof принимает только имя символа"));
+    }
+
+    private static NsUnit Parse(string source) =>
+        new Parser(new Lexer(source).Lex()).ParseNamespace();
+}

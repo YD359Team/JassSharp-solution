@@ -1266,6 +1266,7 @@ end
     {
         NumExpr n => EmitNumber(n.Text),
         StrExpr s => $"\"{Esc(s.Text)}\"",
+        NameOfExpr n => $"\"{Esc(GetNameOfIdentifier(n.Target))}\"",
         InterpolatedExpr interpolated => EmitInterpolated(interpolated),
         RawExpr r => Rawcode.Pack(r.Id).ToString(),
         BoolExpr b => b.Value ? "true" : "false",
@@ -1314,6 +1315,13 @@ end
 
         _ => throw new NotSupportedException(
             $"Unsupported expression node: {e.GetType().Name}")
+    };
+
+    private static string GetNameOfIdentifier(Expr target) => target switch
+    {
+        NameExpr name => name.Name,
+        MemberExpr member => member.Name,
+        _ => throw new NotSupportedException("nameof target must be an identifier or member access")
     };
 
     private string EmitLambda(LambdaExpr l)

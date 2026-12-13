@@ -864,6 +864,14 @@ public sealed class Parser(List<Token> tokens)
             var interpolated = tokens[_i++];
             return ParseInterpolatedString(interpolated);
         }
+        if (CheckId("nameof"))
+        {
+            var nameOfToken = Eat(TokKind.Id);
+            Expect("(");
+            var target = ParseExpr();
+            Expect(")");
+            return new NameOfExpr(target, nameOfToken.Line, nameOfToken.Col);
+        }
         if (CheckId("new")) 
         { 
             var newTok = Eat(TokKind.Id);

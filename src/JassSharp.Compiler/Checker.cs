@@ -737,6 +737,10 @@ public static class Checker
         {
             switch (expression)
             {
+                case NameOfExpr nameOf:
+                    CheckNameOf(nameOf);
+                    break;
+
                 case CallExpr call:
                     CheckCall(call);
                     break;
@@ -947,6 +951,75 @@ public static class Checker
                 }
             }
         }
+
+        private void CheckNameOf(NameOfExpr expression)
+        {
+            if (!IsNameOfTarget(expression.Target))
+            {
+                Add(expression.Line, expression.Col, "error",
+                    "nameof принимает только имя символа или доступ к члену через точку");
+                return;
+            }
+
+            if (expression.Target is NameExpr name)
+            {
+                bool known = TryLookup(name.Name, out _) ||
+                    TryGetCurrentField(name.Name, out _) ||
+                    IsKnownSymbol(name.Name) ||
+                    _enumSymbols.Any(symbol => symbol.Enumeration.Name == name.Name);
+                if (!known)
+                    Add(name.Line, name.Col, "error", $"nameof: неизвестный символ {name.Name}");
+                else if (_currentMethodIsStatic && !TryLookup(name.Name, out _) &&
+                         TryGetCurrentField(name.Name, out _))
+                    Add(name.Line, name.Col, "error",
+                        $"nameof: поле экземпляра {name.Name} недоступно внутри static-метода");
+                return;
+            }
+
+            var member = (MemberExpr)expression.Target;
+            if (TryGetQualifiedName(member, out var qualifiedName))
+            {
+                if (TryResolveQualifiedEnumMember(qualifiedName, out _) ||
+                    TryResolveQualifiedGlobal(qualifiedName, out _) ||
+                    TryResolveFunction(qualifiedName, member.Line, member.Col, out _, reportAmbiguity: false) ||
+                    TryResolveQualifiedClassMethod(qualifiedName, out _, out _))
+                    return;
+
+                string qualifiedType = ResolveQualifiedUserType(qualifiedName);
+                if (_classes.Contains(qualifiedType) || _interfaces.Contains(qualifiedType) ||
+                    _enumSymbols.Any(symbol =>
+                        GetTypeIdentity(symbol.Namespace, symbol.Enumeration.Name) == qualifiedType))
+                    return;
+
+                if (member.Object is NameExpr ownerName)
+                {
+                    string ownerType = ResolveQualifiedUserType(ownerName.Name);
+                    if ((_classes.Contains(ownerType) || _interfaces.Contains(ownerType)) &&
+                        HasMember(ownerType, member.Name))
+                        return;
+
+                    if (_enumSymbols.Any(symbol =>
+                        symbol.Enumeration.Name == ownerName.Name &&
+                        symbol.Enumeration.Members.Any(value => value.Name == member.Name)))
+                        return;
+                }
+            }
+
+            CheckExpression(member.Object);
+            string? receiverType = InferType(member.Object);
+            if (receiverType is not null && HasMember(receiverType, member.Name))
+                return;
+
+            Add(member.Line, member.Col, "error",
+                $"nameof: тип {receiverType ?? "?"} не содержит члена {member.Name}");
+        }
+
+        private static bool IsNameOfTarget(Expr expression) => expression switch
+        {
+            NameExpr => true,
+            MemberExpr member => member.Object is ThisExpr || IsNameOfTarget(member.Object),
+            _ => false
+        };
 
         private void CheckCall(CallExpr call)
         {
@@ -1164,6 +1237,7 @@ public static class Checker
                     return "bool";
                 case StrExpr:
                 case InterpolatedExpr:
+                case NameOfExpr:
                     return "string";
                 case RawExpr:
                     return "int";

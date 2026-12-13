@@ -48,6 +48,16 @@ int Multiply(int left, int right) => left * right;
 
 The language supports free functions, instance methods, static methods, constructors, and expression-bodied methods. User-defined operators can be overloaded.
 
+## The nameof operator
+
+`nameof` returns the name of a validated symbol as a string literal at compile time. It supports variable, function, and type names, as well as member access to fields and methods. Arbitrary expressions and unknown members are rejected. No runtime reflection is used.
+
+~~~csharp
+string typeName = nameof(Unit);
+string methodName = nameof(Unit.TakeDamage);
+string fieldName = nameof(unit.Life);
+~~~
+
 ## Delegates and callbacks
 
 Typed callbacks are supported through the built-in Action and Func types. Action describes a void-returning function; Func describes a function with a result. Generic signatures are specified through type arguments. Lambda parameters must be explicitly typed, and lambda bodies must use block syntax.
