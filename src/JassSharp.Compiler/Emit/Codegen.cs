@@ -1772,7 +1772,7 @@ end
         }
         if (genericName == "Func" && arguments.Count is >= 2 and <= 17)
         {
-            parameterTypes = arguments[..^1];
+            parameterTypes = arguments.Take(arguments.Count - 1).ToList();
             returnType = arguments[^1];
             return true;
         }
