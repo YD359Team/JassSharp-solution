@@ -20,6 +20,19 @@ if ($LASTEXITCODE -ne 0) {
     throw "Compiler build failed with exit code $LASTEXITCODE"
 }
 
+Write-Host "[1f] Compiling the published Warcraft III samples..."
+foreach ($sampleName in @("features.w3js", "fireball.w3js")) {
+    $samplePath = Join-Path $repoRoot ("samples/" + $sampleName)
+    $sampleOutput = dotnet run --configuration Release --no-build --project $project -- build $samplePath
+    if ($LASTEXITCODE -ne 0) {
+        throw "Warcraft III sample '$sampleName' failed to compile: $($sampleOutput -join [Environment]::NewLine)"
+    }
+    $sampleLuaPath = Join-Path $repoRoot ("samples/bin/" + [IO.Path]::GetFileNameWithoutExtension($sampleName) + ".lua")
+    if (-not (Test-Path $sampleLuaPath)) {
+        throw "Warcraft III sample '$sampleName' did not produce Lua output at '$sampleLuaPath'."
+    }
+}
+
 Write-Host "[1d] Verifying namespace-qualified functions, enums and ambiguous imports..."
 $qualifiedProject = Join-Path $PSScriptRoot "fixtures/NamespaceQualifiedFunctions"
 $qualifiedBuildOutput = dotnet run --configuration Release --no-build --project $project -- map --project $qualifiedProject
