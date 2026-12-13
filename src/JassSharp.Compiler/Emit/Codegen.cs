@@ -1462,6 +1462,10 @@ end
                 return EmitExpr(constantValue);
             if (_qualifiedGlobals.TryGetValue(normalizedGlobal, out var resolvedGlobal))
                 return resolvedGlobal;
+            if (_qualifiedFunctions.TryGetValue(qualifiedGlobal, out var resolvedFunction))
+                return resolvedFunction;
+            if (_qualifiedFunctions.TryGetValue(normalizedGlobal, out resolvedFunction))
+                return resolvedFunction;
         }
 
         if (TryGetQualifiedName(m, out var qualifiedEnumMember))
@@ -1511,6 +1515,9 @@ end
         }
 
         var rt = RecvType(m.Object);
+        if (rt is not null && FindClassMethod(rt, m.Name) is { IsStatic: false } instanceMethod)
+            return EmitBoundMethodGroup(m.Object, instanceMethod);
+
         var prop = rt is null ? null : NativeTable.Find(rt, m.Name);
         var recv = EmitExpr(m.Object);
         if (prop?.Kind is MemberKind.GetSet or MemberKind.GetOnly)
