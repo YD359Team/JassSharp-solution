@@ -4,6 +4,20 @@ public sealed record NativeSig(string Name, string ReturnType, string[] Params, 
 
 public static class NativeSigs
 {
+    // The Warcraft "code" type is intentionally untyped in the native signature table.
+    // These contracts restore the callback shape at APIs whose semantics are known.
+    public static readonly Dictionary<(string NativeName, int ParameterIndex), string> CallbackParameterTypes = new()
+    {
+        [("Condition", 0)] = "Func<bool>",
+        [("Filter", 0)] = "Func<bool>",
+        [("TriggerAddAction", 1)] = "Action",
+        [("TimerStart", 3)] = "Action",
+        [("ForGroup", 1)] = "Action",
+        [("ForForce", 1)] = "Action",
+        [("EnumDestructablesInRect", 2)] = "Action",
+        [("EnumItemsInRect", 2)] = "Action",
+    };
+
     public static readonly Dictionary<string, NativeSig> Map = new(StringComparer.Ordinal)
     {
         ["ConvertRace"] = new("ConvertRace", "race", ["int"], ""),
