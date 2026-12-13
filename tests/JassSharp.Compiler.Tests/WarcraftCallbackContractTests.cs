@@ -1,5 +1,6 @@
 using Xunit;
 using JassSharp;
+using JassSharp.Syntax;
 
 namespace JassSharp.Compiler.Tests;
 
