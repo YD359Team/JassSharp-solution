@@ -53,9 +53,9 @@ public sealed class WarcraftCallbackContractTests
     public void WarcraftActionCallbacks_RequireVoidZeroArgumentMethods()
     {
         var unit = Parse("""
-            using Warcraft3;
             namespace WarcraftCallbackContractTests
             {
+                using Warcraft3;
                 void OnAction() { }
                 void WrongParameters(int value) { }
                 int WrongReturn() { return 1; }
