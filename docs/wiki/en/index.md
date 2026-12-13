@@ -8,6 +8,7 @@ JASS# is a statically checked, C#-style language with a single Lua code-generati
 2. [Language reference](language-reference.md) — types, functions, classes, arrays, loops, operators, hooks, and raw Lua.
 3. [Warcraft API and libraries](warcraft-api-and-libraries.md) — supported API, standard libraries, and rawcodes.
 4. [Tooling and tests](tooling-and-tests.md) — CLI, VS Code, project configuration, builds, and validation.
+5. [Language design proposals](language-design-proposals.md) — Lua capabilities not yet modeled by JASS# and candidates for future releases.
 
 ## Project principles
 
