@@ -1346,6 +1346,21 @@ public static class Checker
                 // against the richer contract above.
                 if (hasCallbackContract && actual == "code")
                     continue;
+                if (hasCallbackContract &&
+                    actual is not null &&
+                    TryGetCallableSignature(actual, out var actualCallbackParameters, out var actualCallbackReturn) &&
+                    TryGetCallableSignature(expected, out var expectedCallbackParameters, out var expectedCallbackReturn))
+                {
+                    CheckCallableValueSignature(
+                        arguments[i],
+                        actual,
+                        actualCallbackParameters,
+                        actualCallbackReturn,
+                        expected,
+                        expectedCallbackParameters,
+                        expectedCallbackReturn);
+                    continue;
+                }
                 if (actual is not null && !IsCompatible(actual, expected))
                     Add(arguments[i].Line, arguments[i].Col, "error",
                         $"аргумент {i + 1}: ожидался тип {expected}, получен {actual}");
@@ -1353,6 +1368,37 @@ public static class Checker
 
             for (var i = count; i < arguments.Count; i++)
                 CheckExpression(arguments[i]);
+        }
+
+        private void CheckCallableValueSignature(
+            Expr expression,
+            string actualType,
+            IReadOnlyList<string> actualParameters,
+            string actualReturn,
+            string expectedType,
+            IReadOnlyList<string> expectedParameters,
+            string expectedReturn)
+        {
+            if (actualParameters.Count != expectedParameters.Count)
+                Add(expression.Line, expression.Col, "error",
+                    $"callback {actualType}: ожидалось {expectedParameters.Count} параметров, получено {actualParameters.Count}");
+
+            for (int parameterIndex = 0;
+                 parameterIndex < Math.Min(actualParameters.Count, expectedParameters.Count);
+                 parameterIndex++)
+            {
+                string actualParameter = ResolveQualifiedUserType(actualParameters[parameterIndex]);
+                string expectedParameter = ResolveQualifiedUserType(expectedParameters[parameterIndex]);
+                if (!IsCompatible(actualParameter, expectedParameter))
+                    Add(expression.Line, expression.Col, "error",
+                        $"callback {actualType}: параметр {parameterIndex + 1}: ожидался тип {expectedParameter}, получен {actualParameter}");
+            }
+
+            string normalizedActualReturn = ResolveQualifiedUserType(actualReturn);
+            string normalizedExpectedReturn = ResolveQualifiedUserType(expectedReturn);
+            if (!IsCompatible(normalizedActualReturn, normalizedExpectedReturn))
+                Add(expression.Line, expression.Col, "error",
+                    $"callback {actualType}: ожидался возвращаемый тип {normalizedExpectedReturn}, получен {normalizedActualReturn}");
         }
 
         private string? InferType(Expr expression)
