@@ -1,6 +1,8 @@
 namespace FourCCCompileTimeSmoke
 {
     using Warcraft3;
+    using Warcraft3.Units;
+    using Warcraft3.Abilities;
 
     public void OnInit()
     {
