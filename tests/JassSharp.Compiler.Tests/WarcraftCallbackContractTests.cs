@@ -115,6 +115,46 @@ public sealed class WarcraftCallbackContractTests
         Assert.Contains(errors, error => error.Message.Contains("ожидалось 0 параметров"));
     }
 
+    [Fact]
+    public void WarcraftCallbacks_AcceptZeroArgumentBlockLambdas()
+    {
+        var unit = Parse("""
+            namespace WarcraftCallbackContractTests
+            {
+                using Warcraft3;
+                void OnStart()
+                {
+                    Condition(() => { return true; });
+                    Filter(() => { return false; });
+                    TriggerAddAction(CreateTrigger(), () => { });
+                    TimerStart(CreateTimer(), 1.0, false, () => { });
+                }
+            }
+            """);
+
+        var errors = Checker.Check(unit).Where(d => d.Severity == "error").ToArray();
+        Assert.Empty(errors);
+    }
+
+    [Fact]
+    public void WarcraftCallbacks_RejectBlockLambdasWithWrongReturnType()
+    {
+        var unit = Parse("""
+            namespace WarcraftCallbackContractTests
+            {
+                using Warcraft3;
+                void OnStart()
+                {
+                    Condition(() => { });
+                    TriggerAddAction(CreateTrigger(), () => { return true; });
+                }
+            }
+            """);
+
+        var errors = Checker.Check(unit).Where(d => d.Severity == "error").ToArray();
+        Assert.Equal(2, errors.Length);
+    }
+
     private static NsUnit Parse(string source) =>
         new Parser(new Lexer(source.Trim()).Lex()).ParseNamespace();
 }
