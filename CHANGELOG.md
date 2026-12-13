@@ -14,7 +14,7 @@ Versions follow Semantic Versioning.
 - Added signature/catalog coverage tests for the Warcraft III 3.0.0/3.0.1 native additions and explicit exclusion tests for unverified hidden/third-party natives.
 - Added bilingual Russian/English wiki guides and a Warcraft API audit documenting retail API coverage and exclusions.
 - Added a complete English README alongside the Russian README.
-- Added typed `Action` and `Func` callback signatures, lambda compatibility checks, callback invocation checks, global/static/instance method-group conversions, and compiler tests.
+- Added typed `Action` and `Func` callbacks plus user-defined named `delegate` declarations, including lambda and method-group signature checking, namespace/import resolution, and compiler regression tests.
 - Added compile-time `nameof` for validated identifiers, types, fields, and methods; the compiler emits string literals without runtime reflection.
 - Added dedicated regression tests for existing inferred and explicitly typed `Dictionary<TKey, TValue>` foreach support.
 - Added a repository-level .NET SDK pin for the latest .NET 11 servicing SDK and aligned CI with the .NET 11 SDK channel.
