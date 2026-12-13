@@ -13,6 +13,8 @@ Versions follow Semantic Versioning.
 - Added signature/catalog coverage tests for the Warcraft III 3.0.0/3.0.1 native additions and explicit exclusion tests for unverified hidden/third-party natives.
 - Added bilingual Russian/English wiki guides and a Warcraft API audit documenting retail API coverage and exclusions.
 - Added a complete English README alongside the Russian README.
+- Added typed `Action` and `Func` callback signatures, lambda compatibility checks, callback invocation checks, and compiler tests.
+- Added dedicated regression tests for existing inferred and explicitly typed `Dictionary<TKey, TValue>` foreach support.
 
 ## [0.1.0] - 2026-11-18
 
