@@ -2,7 +2,7 @@
 
 [Русский](README.md) | **English**
 
-[Wiki / Wiki](docs/wiki/README.md)
+[Documentation wiki](docs/wiki/README.md)
 
 JASS# is a C#-style language for Warcraft III Reforged scripting and standalone compilation of <code>.w3js</code> source files to Lua.
 
