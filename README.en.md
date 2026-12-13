@@ -36,6 +36,7 @@ Pushing a <code>v&lt;Version&gt;</code> Git tag starts CI. CI verifies the tag a
 - Function Hooks for global and Warcraft III native functions, with typed <code>original(...)</code> calls and deterministic hook ordering.
 - Arrays and jagged arrays (<code>T[][]</code>) with zero-based indexing in source code.
 - Compile-time folding of literal <code>FourCC("hfoo")</code> calls into integer rawcode IDs; dynamic values remain runtime calls.
+- Built-in unit and ability rawcode catalogs in the `Warcraft3.Units` and `Warcraft3.Abilities` modules; constants are folded at compile time.
 - <code>while</code>, <code>do while</code>, <code>for</code>, and <code>foreach</code> loops (Lua backend), including <code>Dictionary&lt;TKey, TValue&gt;</code> iteration with inferred <code>KeyValuePair&lt;TKey, TValue&gt;</code> values.
 - Typed callbacks through <code>Action</code> and <code>Func</code>, with lambda parameter and return-type validation.
 - Namespaces, <code>using</code> directives, and cross-file dependency resolution.
