@@ -1290,6 +1290,9 @@ end
         NullExpr => "nil",
         ThisExpr => "self",
         NameExpr n when ShouldEmitCurrentField(n.Name) => $"self.{n.Name}",
+        NameExpr n when !_locals.ContainsKey(n.Name) && _classIdentity is not null &&
+                        FindClassMethod(_classIdentity, n.Name) is { IsStatic: true } staticMethod =>
+            $"{_classLuaSymbol ?? _className}.{staticMethod.Name}",
         NameExpr n when _classIdentity is not null &&
                         FindClassMethod(_classIdentity, n.Name) is { IsStatic: false } instanceMethod =>
             EmitBoundMethodGroup(new ThisExpr(), instanceMethod),
@@ -1537,6 +1540,8 @@ end
         var rt = RecvType(m.Object);
         if (rt is not null && FindClassMethod(rt, m.Name) is { IsStatic: false } instanceMethod)
             return EmitBoundMethodGroup(m.Object, instanceMethod);
+        if (rt is not null && FindInterfaceMethod(rt, m.Name) is { } interfaceMethod)
+            return EmitBoundMethodGroup(m.Object, interfaceMethod);
 
         var prop = rt is null ? null : NativeTable.Find(rt, m.Name);
         var recv = EmitExpr(m.Object);
