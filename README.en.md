@@ -38,6 +38,7 @@ Lua is the only JASS# backend. vJASS/JASS generation and conditional compilation
 
 - [Warcraft III 3.0.0 API](docs/warcraft-3-0-0.md) — attack control, auras, ability cooldowns, and special-effect animations.
 - [Warcraft III 3.0.1 API](docs/warcraft-3-0-1.md) — healing, talents, equipment, effects, and camera controls.
+- [Warcraft API audit for 0.1.1](docs/warcraft-api-audit-0.1.1.en.md) — coverage verification and unconfirmed natives.
 - [Object-data field constants](docs/object-data-fields.md) — ability, item, and unit field constants for generic field natives.
 - [Reforged gameplay stats](docs/reforged-gameplay-stats.md) — Ability Amp, Ability Vamp, Ability Speed, Mana Efficiency, critical stats, and Resolve; unconfirmed native APIs are intentionally excluded.
 - [Warcraft III handle types and control flow](docs/handle-types-and-control-flow.md) — handle hierarchy, <code>HandleId</code>, <code>break</code>, <code>continue</code>, and <code>return;</code>.
