@@ -1,0 +1,14 @@
+namespace FourCCCompileTimeSmoke
+{
+    using Warcraft3;
+
+    public void OnInit()
+    {
+        int footman = FourCC("hfoo");
+        int paladin = FourCC("Hpal");
+        string dynamicRawcode = "hfoo";
+        int dynamicId = FourCC(dynamicRawcode);
+        int literalRawcode = 'hfoo';
+        int namedRawcode = J.Units.Footman;
+    }
+}
