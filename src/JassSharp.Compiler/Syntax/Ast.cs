@@ -9,12 +9,14 @@ public sealed record NsUnit(
     List<FnDecl> Functions,
     List<FieldDecl> Fields,
     List<EnumDecl> Enums,
-    List<InterfaceDecl>? Interfaces = null) : Node;
+    List<InterfaceDecl>? Interfaces = null,
+    List<DelegateDecl>? Delegates = null) : Node;
 public sealed record ConstDecl(string Type, string Name, Expr Value);
 public sealed record FieldDecl(string Type, string Name, bool IsArray = false);
 public sealed record ParamDecl(string Type, string Name);
 public sealed record ClassDecl(string Name, List<FieldDecl> Fields, FnDecl? Ctor, List<FnDecl> Methods, List<string>? BaseTypes = null);
 public sealed record InterfaceDecl(string Name, List<string> BaseInterfaces, List<FnDecl> Methods);
+public sealed record DelegateDecl(string ReturnType, string Name, List<ParamDecl> Params);
 public sealed record EnumMember(string Name, Expr? Value);
 public sealed record EnumDecl(string Name, List<EnumMember> Members);
 public sealed record FnDecl(string ReturnType, string Name, List<ParamDecl> Params, List<Stmt> Body, HashSet<string> Attributes = null!, bool IsStatic = false, string? Operator = null, bool IsHook = false);
