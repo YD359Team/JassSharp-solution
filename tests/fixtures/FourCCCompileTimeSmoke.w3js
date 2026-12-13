@@ -9,6 +9,7 @@ namespace FourCCCompileTimeSmoke
         string dynamicRawcode = "hfoo";
         int dynamicId = FourCC(dynamicRawcode);
         int literalRawcode = 'hfoo';
-        int namedRawcode = J.Units.Footman;
+        int namedRawcode = Warcraft3.Units.Footman;
+        int namedAbility = Warcraft3.Abilities.Bloodlust;
     }
 }
