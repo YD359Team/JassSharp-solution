@@ -48,6 +48,26 @@ int Multiply(int left, int right) => left * right;
 
 The language supports free functions, instance methods, static methods, constructors, and expression-bodied methods. User-defined operators can be overloaded.
 
+## Delegates and callbacks
+
+Typed callbacks are supported through the built-in Action and Func types. Action describes a void-returning function; Func describes a function with a result. Generic signatures are specified through type arguments. Lambda parameters must be explicitly typed, and lambda bodies must use block syntax.
+
+~~~csharp
+Action<unit> onUnit = (unit target) =>
+{
+    Print(GetUnitName(target));
+};
+
+Func<int, int> increment = (int value) =>
+{
+    return value + 1;
+};
+~~~
+
+A callback can be invoked like a function and passed to another function. The compiler checks lambda parameter count and types, as well as Func return types. User-defined delegate declarations and method-group conversions are not implemented yet.
+
+See [Delegates and callbacks](../../callables.en.md) for details and limitations.
+
 ## Classes and interfaces
 
 Fields, methods, constructors, single class inheritance, and multiple interface inheritance/implementation are supported. The compiler validates implemented contracts.
@@ -99,7 +119,7 @@ for (int i = 0; i < 10; i++)
 }
 ~~~
 
-The foreach construct supports arrays and Warcraft group values. For group, it uses the Warcraft ForGroup/GetEnumUnit() mechanism.
+The foreach construct supports arrays, Warcraft group values, List<T>, Queue<T>, Stack<T>, and Dictionary<TKey, TValue>. For a Dictionary, var infers KeyValuePair<TKey, TValue>; the pair exposes read-only Key and Value properties. Dictionary iteration uses Lua pairs(), so element order is not guaranteed.
 
 ## Collections
 
@@ -109,7 +129,7 @@ Built-in generic collections:
 - Queue<T> — FIFO queue.
 - Stack<T> — LIFO stack.
 - Dictionary<TKey, TValue> — key/value dictionary.
-- KeyValuePair<TKey, TValue> — key/value pair.
+- KeyValuePair<TKey, TValue> — key/value pair used when iterating a Dictionary.
 
 These are built-in compiler and standard-library implementations; user-defined generic classes are not currently supported. See [Collections](../../collections.md).
 
@@ -138,7 +158,9 @@ int footmanId = 'hfoo';
 Named constants for standard objects:
 
 ~~~csharp
-int footmanId = J.Units.Footman;
+int footmanId = Warcraft3.Units.Footman;
+int paladinId = Warcraft3.Units.Paladin;
+int bloodlustId = Warcraft3.Abilities.Bloodlust;
 ~~~
 
 A string literal passed to FourCC is folded by the compiler into an integer ID:
@@ -154,7 +176,9 @@ string rawcode = GetConfiguredRawcode();
 int objectId = FourCC(rawcode);
 ~~~
 
-The compiler folds only literals containing exactly four ASCII characters. Other forms are left unchanged.
+The compiler folds only literals containing exactly four ASCII characters. Other forms are left unchanged. The built-in catalogs contain the original limited rawcode set, not a complete map Object Data database.
+
+See [Warcraft III static data](../../warcraft-static-data.en.md).
 
 ## Function Hooks
 
