@@ -712,9 +712,34 @@ public static class Checker
             _expectedReturnType = expectedReturn ?? "?";
             _loopDepth = 0;
             CheckStatements(lambda.Body);
+            if (expectedReturn is not null &&
+                expectedReturn != "void" &&
+                !DefinitelyReturns(lambda.Body))
+            {
+                Add(lambda.Line, lambda.Col, "error",
+                    $"callback: лямбда должна возвращать значение типа {expectedReturn} на всех путях выполнения");
+            }
             _expectedReturnType = previousReturn;
             _loopDepth = previousLoopDepth;
             PopScope();
+        }
+
+        private static bool DefinitelyReturns(IReadOnlyList<Stmt> statements)
+        {
+            foreach (var statement in statements)
+            {
+                if (statement is ReturnStmt)
+                    return true;
+
+                if (statement is IfStmt { Else: not null } conditional &&
+                    DefinitelyReturns(conditional.Then) &&
+                    DefinitelyReturns(conditional.Else))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private bool TryGetCallableSignature(
