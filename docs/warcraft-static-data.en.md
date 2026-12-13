@@ -13,18 +13,14 @@ Usage:
 
 ```csharp
 using Warcraft3;
-using Warcraft3.Units;
-using Warcraft3.Abilities;
 
-int unitType = Footman;
-int abilityType = Bloodlust;
-
-// Fully qualified names are also supported:
+int unitType = Warcraft3.Units.Footman;
+int abilityType = Warcraft3.Abilities.Bloodlust;
 int heroType = Warcraft3.Units.Paladin;
 int skillType = Warcraft3.Abilities.Bladestorm;
 ```
 
-Rawcode literals in `const int` declarations are folded into integer values by the compiler. Imported constants are substituted at their use sites, so the catalog creates no runtime tables, requires no Lua lookup, and has no initialization-order dependency.
+Rawcode literals in `const int` declarations are folded into integer values by the compiler. Fully qualified references to imported rawcode constants are substituted at their use sites. The catalog creates no runtime tables and requires no Lua lookup.
 
 ## Current limitations
 
