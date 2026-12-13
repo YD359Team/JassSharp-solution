@@ -730,6 +730,10 @@ public static class Checker
             method = null!;
             if (expression is NameExpr name)
             {
+                // A local variable shadows methods and global functions with the same name.
+                if (TryLookup(name.Name, out _))
+                    return false;
+
                 if (_currentClass is not null &&
                     TryGetClassMethod(_currentClass, name.Name, out var currentMethod) &&
                     (currentMethod.IsStatic || !_currentMethodIsStatic))
@@ -771,6 +775,11 @@ public static class Checker
             if (receiverType is not null &&
                 TryGetClassMethod(receiverType, member.Name, out var instanceMethod))
             {
+                if (instanceMethod.IsStatic)
+                {
+                    Add(member.Line, member.Col, "error",
+                        $"static method {member.Name} must be referenced through its declaring type, not an instance");
+                }
                 method = instanceMethod;
                 return true;
             }
