@@ -1273,6 +1273,9 @@ end
         NullExpr => "nil",
         ThisExpr => "self",
         NameExpr n when ShouldEmitCurrentField(n.Name) => $"self.{n.Name}",
+        NameExpr n when _classIdentity is not null &&
+                        FindClassMethod(_classIdentity, n.Name) is { IsStatic: false } instanceMethod =>
+            EmitBoundMethodGroup(new ThisExpr(), instanceMethod),
         NameExpr n when !_locals.ContainsKey(n.Name) && n.Name == _className => _classLuaSymbol ?? n.Name,
         NameExpr n => n.Name,
 
