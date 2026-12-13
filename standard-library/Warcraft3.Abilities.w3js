@@ -1,0 +1,43 @@
+namespace Warcraft3.Abilities
+{
+    // Standard Warcraft III ability rawcodes.
+    // Custom map abilities belong in project-specific object-data catalogs.
+
+    const int Locust = 'Aloc';
+    const int Defend = 'Adef';
+    const int InnerFire = 'Ainf';
+    const int Heal = 'Ahea';
+    const int Slow = 'Aslo';
+    const int Polymorph = 'Aply';
+    const int DispelMagic = 'Adis';
+    const int Flare = 'Afla';
+    const int CallToArms = 'Amil';
+    const int Bloodlust = 'Ablo';
+    const int LightningShield = 'Alsh';
+    const int ChainLightning = 'AOcl';
+    const int HealingWave = 'AOhw';
+    const int Hex = 'AOhx';
+    const int SerpentWard = 'AOsw';
+    const int Purge = 'Aprg';
+    const int WarStomp = 'AOws';
+    const int WindWalk = 'AOww';
+    const int MirrorImage = 'AOmi';
+    const int CriticalStrike = 'AOcr';
+    const int Bladestorm = 'AOwk';
+    const int Shockwave = 'AOsh';
+    const int FarSight = 'AOfs';
+    const int Earthquake = 'AOeq';
+    const int EnduranceAura = 'AOae';
+    const int Reincarnation = 'AOre';
+    const int Voodoo = 'AOvd';
+    const int CommandAura = 'AOac';
+    const int Devour = 'Adev';
+    const int Invisibility = 'Aivs';
+    const int ControlMagic = 'Acmg';
+    const int SpellSteal = 'Asps';
+    const int AerialShackles = 'Amls';
+    const int Cloud = 'Aclf';
+    const int Move = 'Amov';
+    const int Attack = 'Aatk';
+    const int Build = 'AHbu';
+}
