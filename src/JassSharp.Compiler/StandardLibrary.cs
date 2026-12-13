@@ -42,7 +42,9 @@ internal static class StandardLibrary
             units.SelectMany(unit => unit.Classes).ToList(),
             units.SelectMany(unit => unit.Functions).ToList(),
             units.SelectMany(unit => unit.Fields).ToList(),
-            units.SelectMany(unit => unit.Enums).ToList());
+            units.SelectMany(unit => unit.Enums).ToList(),
+            units.SelectMany(unit => unit.Interfaces ?? []).ToList(),
+            units.SelectMany(unit => unit.Delegates ?? []).ToList());
     }
 
     public static IEnumerable<NsUnit> LoadUnits()
