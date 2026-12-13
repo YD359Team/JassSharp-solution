@@ -1180,6 +1180,9 @@ end
 
     private string? InferCallType(CallExpr expression)
     {
+        if (TryGetCallableSignature(InferType(expression.Callee), out _, out var callableReturnType))
+            return callableReturnType;
+
         if (expression.Callee is NameExpr name)
         {
             if (_methods.TryGetValue(name.Name, out var function))
@@ -1747,6 +1750,33 @@ end
         }
 
         return $"{tpl}({string.Join(", ", new[] { recv }.Concat(args))})";
+    }
+
+    private static bool TryGetCallableSignature(
+        string? type,
+        out List<string> parameterTypes,
+        out string returnType)
+    {
+        parameterTypes = [];
+        returnType = "void";
+        if (type is null)
+            return false;
+        if (type == "Action")
+            return true;
+        if (!TryGetGenericArguments(type, out var genericName, out var arguments))
+            return false;
+        if (genericName == "Action" && arguments.Count is >= 1 and <= 16)
+        {
+            parameterTypes = arguments;
+            return true;
+        }
+        if (genericName == "Func" && arguments.Count is >= 2 and <= 17)
+        {
+            parameterTypes = arguments[..^1];
+            returnType = arguments[^1];
+            return true;
+        }
+        return false;
     }
 
     private static bool IsGenericType(string type, string name) =>
