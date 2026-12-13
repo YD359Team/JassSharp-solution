@@ -14,7 +14,7 @@ The repository contains a .NET 11 compiler/CLI and a Visual Studio Code extensio
 
 ## Requirements
 
-Building the compiler requires the .NET 11 SDK. The repository pins the current servicing SDK in the root <code>global.json</code> and allows newer patches in the same feature band.
+Building the compiler requires the .NET 11 SDK. The repository pins the current servicing SDK in the root <code>global.json</code> and allows newer .NET 11 feature bands and patch releases.
 
 ## Version and changelog
 
