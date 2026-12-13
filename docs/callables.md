@@ -54,7 +54,8 @@ Action<int> bound = unit.ApplyDamage;
 - Лямбда должна иметь блочное тело в фигурных скобках.
 - \`var\` не выводит тип делегата из лямбды автоматически: объявляйте \`Action<T>\` или \`Func<T, TResult>\` явно.
 - \`Action\` и \`Func\` поддерживают до 16 параметров (у \`Func\` дополнительно указывается тип результата).
-- Пользовательские объявления \`delegate\` пока не реализованы. Method group поддерживает глобальные функции, static-методы и instance-методы; instance-метод связывается с конкретным receiver через closure.
+- Пользовательские `delegate` задают именованные сигнатуры callback и работают с лямбдами, глобальными функциями и method group. Пример: `delegate int DamageCalculator(unit target, int amount);`. Тип делегата стирается при генерации: runtime-объект не создаётся.
+- Method group поддерживает глобальные функции, static-методы и instance-методы; instance-метод связывается с конкретным receiver через closure.
 - Для Warcraft native-параметра \`code\` лямбда принимается как void callback, но native \`code\` не содержит метаданных сигнатуры, поэтому строгая проверка его параметров невозможна.
 
 ## Dictionary foreach
