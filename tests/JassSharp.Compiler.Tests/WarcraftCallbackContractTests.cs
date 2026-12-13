@@ -75,6 +75,46 @@ public sealed class WarcraftCallbackContractTests
         Assert.Contains(errors, error => error.Message.Contains("возвращаемый тип void"));
     }
 
+    [Fact]
+    public void NamedDelegateValues_AreValidatedAgainstWarcraftCallbackContracts()
+    {
+        var unit = Parse("""
+            namespace WarcraftCallbackContractTests
+            {
+                using Warcraft3;
+                delegate bool EligibilityPredicate();
+                delegate void UnitAction();
+                delegate int InvalidPredicate();
+                delegate void InvalidAction(int value);
+
+                bool IsEligible() { return true; }
+                void OnAction() { }
+
+                void OnStart()
+                {
+                    EligibilityPredicate predicate = IsEligible;
+                    UnitAction action = OnAction;
+                    InvalidPredicate invalidPredicate = InvalidPredicateMethod;
+                    InvalidAction invalidAction = InvalidActionMethod;
+
+                    Condition(predicate);
+                    Filter(predicate);
+                    TriggerAddAction(CreateTrigger(), action);
+                    Condition(invalidPredicate);
+                    TriggerAddAction(CreateTrigger(), invalidAction);
+                }
+
+                int InvalidPredicateMethod() { return 1; }
+                void InvalidActionMethod(int value) { }
+            }
+            """);
+
+        var errors = Checker.Check(unit).Where(d => d.Severity == "error").ToArray();
+        Assert.Equal(2, errors.Length);
+        Assert.Contains(errors, error => error.Message.Contains("возвращаемый тип bool"));
+        Assert.Contains(errors, error => error.Message.Contains("ожидалось 0 параметров"));
+    }
+
     private static NsUnit Parse(string source) =>
         new Parser(new Lexer(source.Trim()).Lex()).ParseNamespace();
 }
