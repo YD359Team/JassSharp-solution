@@ -294,6 +294,7 @@ public static class NativeSigs
         ["Condition"] = new("Condition", "conditionfunc", ["code"], ""),
         ["DestroyCondition"] = new("DestroyCondition", "void", ["conditionfunc"], ""),
         ["Filter"] = new("Filter", "filterfunc", ["code"], ""),
+        ["FourCC"] = new("FourCC", "int", ["string"], "Converts a four-character rawcode string to its integer ID. Literal arguments are folded by the compiler."),
         ["DestroyFilter"] = new("DestroyFilter", "void", ["filterfunc"], ""),
         ["DestroyBoolExpr"] = new("DestroyBoolExpr", "void", ["boolexpr"], ""),
         ["TriggerRegisterVariableEvent"] = new("TriggerRegisterVariableEvent", "event", ["trigger", "string", "limitop", "float"], ""),
