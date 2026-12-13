@@ -103,6 +103,82 @@ public sealed class CallableTests
         Assert.Contains(errors, d => d.Message.Contains("callback: ожидалось 1 параметров"));
     }
 
+    [Fact]
+    public void NamedDelegates_WorkInArrays()
+    {
+        var unit = Parse("""
+            namespace NamedDelegateTests
+            {
+                delegate int DamageCalculator(int amount);
+
+                int Double(int amount) { return amount * 2; }
+
+                void OnStart()
+                {
+                    DamageCalculator[] calculators;
+                    calculators[0] = Double;
+                    int result = calculators[0](21);
+                }
+            }
+            """);
+
+        var errors = Checker.Check(unit).Where(d => d.Severity == "error").ToArray();
+        Assert.Empty(errors);
+
+        var lua = new Codegen().Emit(unit);
+        Assert.Contains("calculators[0] = Double", lua);
+        Assert.Contains("calculators[0](21)", lua);
+    }
+
+    [Fact]
+    public void NamedDelegates_WorkInGenericCollections()
+    {
+        var unit = Parse("""
+            namespace NamedDelegateTests
+            {
+                delegate int DamageCalculator(int amount);
+
+                int Double(int amount) { return amount * 2; }
+
+                void OnStart()
+                {
+                    List<DamageCalculator> calculators = new List<DamageCalculator>();
+                    calculators.Add(Double);
+                    DamageCalculator calculator = calculators[0];
+                    int result = calculator(21);
+                }
+            }
+            """);
+
+        var errors = Checker.Check(unit).Where(d => d.Severity == "error").ToArray();
+        Assert.Empty(errors);
+
+        var lua = new Codegen().Emit(unit);
+        Assert.Contains("calculators:Add(Double)", lua);
+        Assert.Contains("calculators[1]", lua);
+        Assert.Contains("calculator(21)", lua);
+    }
+
+    [Fact]
+    public void NamedDelegates_RejectIncompatibleValuesInCollections()
+    {
+        var unit = Parse("""
+            namespace NamedDelegateTests
+            {
+                delegate int DamageCalculator(int amount);
+
+                void OnStart()
+                {
+                    List<DamageCalculator> calculators = new List<DamageCalculator>();
+                    calculators.Add(42);
+                }
+            }
+            """);
+
+        var errors = Checker.Check(unit).Where(d => d.Severity == "error").ToArray();
+        Assert.Contains(errors, error => error.Message.Contains("ожидался тип"));
+    }
+
     private static NsUnit Parse(string source) =>
         new Parser(new Lexer(source).Lex()).ParseNamespace();
 }
