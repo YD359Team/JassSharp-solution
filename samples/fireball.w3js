@@ -80,7 +80,7 @@ namespace MyMap.Spells
         FireballEffects = InitHashtable();
 
         trigger spellTrigger = new trigger();
-        TriggerRegisterAnyUnitEventBJ(spellTrigger, EVENT_PLAYER_UNIT_SPELL_EFFECT);
+        TriggerRegisterPlayerUnitEvent(spellTrigger, Player(0), EVENT_PLAYER_UNIT_SPELL_EFFECT, null);
         TriggerAddAction(spellTrigger, OnSpellEffect);
 
         unit hero = new unit(Player(0), 'Hpal', 0.0, 0.0, 270.0);
