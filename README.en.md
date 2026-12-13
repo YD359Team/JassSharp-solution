@@ -27,6 +27,7 @@ Pushing a <code>v&lt;Version&gt;</code> Git tag starts CI. CI verifies the tag a
 - Overloaded arithmetic, comparison, and user-defined operators.
 - Function Hooks for global and Warcraft III native functions, with typed <code>original(...)</code> calls and deterministic hook ordering.
 - Arrays and jagged arrays (<code>T[][]</code>) with zero-based indexing in source code.
+- Compile-time folding of literal <code>FourCC("hfoo")</code> calls into integer rawcode IDs; dynamic values remain runtime calls.
 - <code>while</code>, <code>do while</code>, <code>for</code>, and <code>foreach</code> loops (Lua backend).
 - Namespaces, <code>using</code> directives, and cross-file dependency resolution.
 - <code>check</code> and <code>build</code> validate conflicts in the current namespace and its imports; map builds validate all included namespaces. The compiler detects collisions between identifiers in generated Lua. Functions, classes, global fields, and generated enum names are emitted without namespace qualification; top-level constants are Lua <code>local</code> variables and can shadow later chunks. Such conflicts are reported instead of silently overwriting or shadowing symbols. <code>OnInit</code> receives a namespace prefix, while hooks are intentionally grouped by target function name. This prevents collisions but does not yet provide separate runtime tables for namespaces.
