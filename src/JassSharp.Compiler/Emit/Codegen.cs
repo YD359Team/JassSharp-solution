@@ -21,7 +21,7 @@ public sealed class Codegen
     private readonly Dictionary<string, string> _qualifiedFunctions = new(StringComparer.Ordinal);
     private readonly Dictionary<string, EnumDecl> _qualifiedEnums = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _qualifiedGlobals = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, Expr> _qualifiedConstants = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Expr> _qualifiedRawcodeConstants = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _qualifiedClasses = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _qualifiedInterfaces = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _interfaceNamespaces = new(StringComparer.Ordinal);
@@ -85,7 +85,12 @@ public sealed class Codegen
                 foreach (var field in imported.Fields)
                     _qualifiedGlobals[imported.Name + "." + field.Name] = field.Name;
                 foreach (var constant in imported.Consts)
-                    _qualifiedConstants[NormalizeQualifiedTypeName(imported.Name + "." + constant.Name)] = constant.Value;
+                {
+                    string key = NormalizeQualifiedTypeName(imported.Name + "." + constant.Name);
+                    _qualifiedGlobals[key] = constant.Name;
+                    if (constant.Value is RawExpr)
+                        _qualifiedRawcodeConstants[key] = constant.Value;
+                }
                 foreach (var fn in imported.Functions.Where(function => !function.IsHook))
                 {
                     _methods[fn.Name] = fn;
@@ -148,7 +153,12 @@ public sealed class Codegen
         foreach (var field in unit.Fields)
             _qualifiedGlobals[unit.Name + "." + field.Name] = field.Name;
         foreach (var constant in unit.Consts)
-            _qualifiedConstants[NormalizeQualifiedTypeName(unit.Name + "." + constant.Name)] = constant.Value;
+        {
+            string key = NormalizeQualifiedTypeName(unit.Name + "." + constant.Name);
+            _qualifiedGlobals[key] = constant.Name;
+            if (constant.Value is RawExpr)
+                _qualifiedRawcodeConstants[key] = constant.Value;
+        }
         foreach (var fn in unit.Functions.Where(function => !function.IsHook))
         {
             _methods[fn.Name] = fn;
@@ -1440,7 +1450,7 @@ end
         if (TryGetQualifiedName(m, out var qualifiedGlobal))
         {
             string normalizedGlobal = NormalizeQualifiedTypeName(qualifiedGlobal);
-            if (_qualifiedConstants.TryGetValue(normalizedGlobal, out var constantValue))
+            if (_qualifiedRawcodeConstants.TryGetValue(normalizedGlobal, out var constantValue))
                 return EmitExpr(constantValue);
             if (_qualifiedGlobals.TryGetValue(normalizedGlobal, out var resolvedGlobal))
                 return resolvedGlobal;
