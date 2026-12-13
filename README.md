@@ -24,7 +24,8 @@ GitHub Release должен использовать тег `v<Version>`, сов
 одноимённую секцию из `CHANGELOG.md` и автоматически создаёт GitHub Release с этим
 описанием. Отсутствующая или пустая секция блокирует публикацию. В релиз
 прикладываются Windows x64 архив компилятора (framework-dependent, требует .NET 11 Runtime)
-и VS Code `.vsix`.
+и VS Code `.vsix`. Стабильные теги также публикуют расширение в Visual Studio Code Marketplace
+через GitHub Actions OIDC Trusted Publishing; prerelease-теги пропускают эту публикацию.
 
 ## Возможности
 
