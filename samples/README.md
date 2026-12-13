@@ -23,7 +23,7 @@ A small unit-target spell example:
 
 - Create a custom unit-target ability in the Object Editor with rawcode `A000`.
 - The sample grants that ability to its demonstration Paladin.
-- `EVENT_PLAYER_UNIT_SPELL_EFFECT` is registered through the Warcraft `TriggerRegisterAnyUnitEventBJ` helper.
+- `EVENT_PLAYER_UNIT_SPELL_EFFECT` is registered for Player 0 through the native `TriggerRegisterPlayerUnitEvent` (the demonstration hero also belongs to Player 0).
 - The spell uses `GetSpellTargetUnit`, `UnitDamageTarget`, and the Warcraft magic/fire damage constants.
 - The visual effect is retained in a hashtable keyed by its cleanup timer, then destroyed after two seconds. This keeps simultaneous casts independent and avoids leaking effect handles.
 - The model path is a map asset dependency. Ensure `Abilities\\Spells\\Other\\Incinerate\\FireLordDeathExplode.mdl` exists in the target map/archive or replace it with an imported model path.
