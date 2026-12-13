@@ -64,6 +64,10 @@ public sealed class WarcraftCallbackContractTests
                 {
                     TriggerAddAction(CreateTrigger(), OnAction);
                     TimerStart(CreateTimer(), 1.0, false, OnAction);
+                    ForGroup(CreateGroup(), OnAction);
+                    ForForce(CreateForce(), OnAction);
+                    EnumDestructablesInRect(Rect(0.0, 0.0, 100.0, 100.0), null, OnAction);
+                    EnumItemsInRect(Rect(0.0, 0.0, 100.0, 100.0), null, OnAction);
                     TriggerAddAction(CreateTrigger(), WrongParameters);
                     TriggerAddAction(CreateTrigger(), WrongReturn);
                 }
