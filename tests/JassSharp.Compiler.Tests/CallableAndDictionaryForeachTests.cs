@@ -282,6 +282,55 @@ public sealed class MethodGroupTests
     }
 
     [Fact]
+    public void MethodGroups_RespectLocalShadowing()
+    {
+        var unit = new Parser(new Lexer("""
+            namespace MethodGroupTests
+            {
+                void Heal(int amount) { }
+                void Other(int amount) { }
+
+                void OnStart()
+                {
+                    Action<int> Heal = Other;
+                    Action<int> callback = Heal;
+                    callback(1);
+                }
+            }
+            """).Lex()).ParseNamespace();
+
+        var errors = Checker.Check(unit).Where(d => d.Severity == "error").ToArray();
+        Assert.Empty(errors);
+
+        var lua = new Codegen().Emit(unit);
+        Assert.Contains("callback = Heal", lua);
+    }
+
+    [Fact]
+    public void MethodGroups_RejectStaticMethodThroughInstance()
+    {
+        var unit = new Parser(new Lexer("""
+            namespace MethodGroupTests
+            {
+                public class Unit
+                {
+                    static void Reset(int amount) { }
+                }
+
+                void OnStart()
+                {
+                    Unit unit = new Unit();
+                    Action<int> callback = unit.Reset;
+                }
+            }
+            """).Lex()).ParseNamespace();
+
+        var errors = Checker.Check(unit).Where(d => d.Severity == "error").ToArray();
+        Assert.Contains(errors, diagnostic => diagnostic.Message.Contains(
+            "must be referenced through its declaring type", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void MethodGroups_RejectIncompatibleSignatures()
     {
         var unit = new Parser(new Lexer("""
