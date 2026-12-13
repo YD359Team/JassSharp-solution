@@ -24,6 +24,7 @@ JASS# — статически проверяемый язык с C#-подоб�
 - [Классы и интерфейсы](../../classes-and-interfaces.md).
 - [Function Hooks](../../function-hooks.md).
 - [Коллекции](../../collections.md).
+- [Делегаты и callbacks](../../callables.md) — Action, Func, типизированные лямбды и ограничения.
 - [Строки](../../strings.md), [математика и операторы](../../operators-and-math.md), [геометрия](../../geometry.md).
 - [Таймеры](../../timers.md), [группы](../../groups.md), [способности](../../abilities.md).
 - [Frame API](../../frames.md), [цвета](../../colors.md), [инвентарь и таланты](../../inventory-rpg.md).
