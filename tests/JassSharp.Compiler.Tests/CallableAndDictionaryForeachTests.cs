@@ -126,8 +126,8 @@ public sealed class CallableTests
         Assert.Empty(errors);
 
         var lua = new Codegen().Emit(unit);
-        Assert.Contains("calculators[0] = Double", lua);
-        Assert.Contains("calculators[0](21)", lua);
+        Assert.Contains("calculators[0 + 1] = Double", lua);
+        Assert.Contains("calculators[0 + 1](21)", lua);
     }
 
     [Fact]
@@ -154,8 +154,8 @@ public sealed class CallableTests
         Assert.Empty(errors);
 
         var lua = new Codegen().Emit(unit);
-        Assert.Contains("calculators:Add(Double)", lua);
-        Assert.Contains("calculators[1]", lua);
+        Assert.Contains("table.insert(calculators, __collection_store(Double))", lua);
+        Assert.Contains("__collection_load(calculators[0 + 1])", lua);
         Assert.Contains("calculator(21)", lua);
     }
 
