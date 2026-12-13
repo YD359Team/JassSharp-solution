@@ -1335,12 +1335,16 @@ public static class Checker
             var count = Math.Min(arguments.Count, parameters.Count);
             for (var i = 0; i < count; i++)
             {
-                var expected = nativeName is not null &&
-                    NativeSigs.CallbackParameterTypes.TryGetValue((nativeName, i), out var callbackType)
-                        ? callbackType
-                        : parameters[i];
+                bool hasCallbackContract = nativeName is not null &&
+                    NativeSigs.CallbackParameterTypes.TryGetValue((nativeName, i), out var callbackType);
+                var expected = hasCallbackContract ? callbackType! : parameters[i];
                 CheckExpression(arguments[i], expected);
                 var actual = InferType(arguments[i]);
+                // Existing raw Warcraft code values have no recoverable signature metadata.
+                // Preserve their pass-through semantics; method groups and lambdas are checked
+                // against the richer contract above.
+                if (hasCallbackContract && actual == "code")
+                    continue;
                 if (actual is not null && !IsCompatible(actual, expected))
                     Add(arguments[i].Line, arguments[i].Col, "error",
                         $"аргумент {i + 1}: ожидался тип {expected}, получен {actual}");
