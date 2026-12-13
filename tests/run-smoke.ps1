@@ -1659,7 +1659,9 @@ $fourCcLua = Get-Content -LiteralPath $fourCcLuaPath -Raw
 if (-not $fourCcLua.Contains("1751543663") -or
     -not $fourCcLua.Contains("1215324524") -or
     -not $fourCcLua.Contains("1096969327") -or
-    -not $fourCcLua.Contains("1096969327")) {
+    -not $fourCcLua.Contains("FourCC(dynamicRawcode)") -or
+    $fourCcLua.Contains('FourCC("hfoo")') -or
+    $fourCcLua.Contains('FourCC("Hpal")')) {
     throw "FourCC literals must become integer IDs while dynamic values remain runtime calls. Generated Lua: $fourCcLua"
 }
 
