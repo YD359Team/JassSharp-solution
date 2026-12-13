@@ -6,6 +6,8 @@
 
 [Publishing the VS Code extension](docs/publishing-vscode-marketplace.en.md)
 
+[Warcraft III static data](docs/warcraft-static-data.en.md)
+
 JASS# is a C#-style language for Warcraft III Reforged scripting and standalone compilation of <code>.w3js</code> source files to Lua.
 
 The repository contains a .NET 11 compiler/CLI and a Visual Studio Code extension with syntax highlighting, IntelliSense, diagnostics, formatting, and build commands.
