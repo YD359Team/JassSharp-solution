@@ -73,3 +73,13 @@ foreach (var pair in names)
 ~~~
 
 Можно указать \`KeyValuePair<TKey, TValue>\` явно. \`Key\` и \`Value\` доступны только для чтения. Порядок обхода не гарантируется. Генератор Lua использует \`pairs()\` по внутренней таблице словаря.
+
+
+## Контракты callback-функций Warcraft
+
+Для native-функций, принимающих Warcraft `code`, компилятор проверяет известную семантическую сигнатуру callback:
+
+- `Condition` и `Filter` принимают функцию без параметров с результатом `bool`.
+- `TriggerAddAction`, `TimerStart`, `ForGroup`, `ForForce`, `EnumDestructablesInRect` и `EnumItemsInRect` принимают функцию без параметров с результатом `void`.
+
+В качестве callback можно передать method group, lambda или переменную именованного делегата с совместимой сигнатурой. Обычная переменная типа Warcraft `code` сохраняет совместимость, поскольку её сигнатура неизвестна компилятору.
