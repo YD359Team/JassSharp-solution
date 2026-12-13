@@ -1657,7 +1657,7 @@ if (-not (Test-Path $fourCcLuaPath)) {
 }
 $fourCcLua = Get-Content -LiteralPath $fourCcLuaPath -Raw
 if (-not $fourCcLua.Contains("1751543663") -or
-    -not $fourCcLua.Contains("1215326572") -or
+    -not $fourCcLua.Contains("1215324524") -or
     -not $fourCcLua.Contains("FourCC(dynamicRawcode)") -or
     $fourCcLua.Contains('FourCC("hfoo")') -or
     $fourCcLua.Contains('FourCC("Hpal")')) {
