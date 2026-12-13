@@ -53,9 +53,10 @@ public sealed class Warcraft301NativeTests
     {
         Assert.True(NativeSigs.Map.TryGetValue(name, out var signature));
         Assert.Equal(returnType, signature!.ReturnType);
-        Assert.Equal(
-            parameterTypes.Length == 0 ? [] : parameterTypes.Split(','),
-            signature.Params);
+        string[] expectedParameters = parameterTypes.Length == 0
+            ? Array.Empty<string>()
+            : parameterTypes.Split(',');
+        Assert.Equal(expectedParameters, signature.Params);
         Assert.Contains(name, NativeCatalog.Natives);
     }
 
