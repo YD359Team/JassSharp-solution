@@ -738,8 +738,13 @@ public static class Checker
                     return true;
                 }
 
-                return TryResolveFunction(name.Name, name.Line, name.Col, out var function, reportAmbiguity: false) &&
-                    function is not null && (method = function) is not null;
+                if (TryResolveFunction(name.Name, name.Line, name.Col, out var function, reportAmbiguity: false) &&
+                    function is not null)
+                {
+                    method = function;
+                    return true;
+                }
+                return false;
             }
 
             if (expression is not MemberExpr member)
