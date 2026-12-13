@@ -20,6 +20,7 @@ JASS# — статически проверяемый язык с C#-подоб�
 
 ## Подробные справочники
 
+- [Статические данные Warcraft III](../../warcraft-static-data.md)
 - [Warcraft III 3.0.0](../../warcraft-3-0-0.md) и [3.0.1](../../warcraft-3-0-1.md).
 - [Классы и интерфейсы](../../classes-and-interfaces.md).
 - [Function Hooks](../../function-hooks.md).
