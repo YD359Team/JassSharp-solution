@@ -15,6 +15,8 @@ Versions follow Semantic Versioning.
 - Added a complete English README alongside the Russian README.
 - Added typed `Action` and `Func` callback signatures, lambda compatibility checks, callback invocation checks, and compiler tests.
 - Added dedicated regression tests for existing inferred and explicitly typed `Dictionary<TKey, TValue>` foreach support.
+- Added a repository-level .NET SDK pin for the latest .NET 11 servicing SDK and aligned CI with the .NET 11 SDK channel.
+- Added stable-release publishing to the Visual Studio Code Marketplace using Marketplace Trusted Publishing (GitHub Actions OIDC), without a long-lived publishing PAT.
 
 ## [0.1.0] - 2026-11-18
 
