@@ -35,6 +35,38 @@ public sealed class FourCCCodegenTests
     }
 
     [Fact]
+    public void ImportedRawcodeConstant_IsFoldedAtUseSite()
+    {
+        var catalog = Parse("""
+            namespace Warcraft3.Units
+            {
+                const int Footman = 'hfoo';
+            }
+            """);
+        var unit = Parse("""
+            namespace RawcodeCatalogTests
+            {
+                using Warcraft3.Units;
+
+                public void OnInit()
+                {
+                    int unitType = Warcraft3.Units.Footman;
+                }
+            }
+            """);
+
+        var errors = Checker.Check(unit, imports: [catalog])
+            .Where(diagnostic => diagnostic.Severity == "error")
+            .ToArray();
+        Assert.Empty(errors);
+
+        var lua = new Codegen().Emit(unit, [catalog]);
+
+        Assert.Contains("1751543663", lua);
+        Assert.DoesNotContain("Warcraft3_Units_Footman", lua);
+    }
+
+    [Fact]
     public void DynamicFourCC_RemainsRuntimeCall()
     {
         var unit = Parse("""
