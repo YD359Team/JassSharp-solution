@@ -76,5 +76,5 @@ public sealed class WarcraftCallbackContractTests
     }
 
     private static NsUnit Parse(string source) =>
-        new Parser(new Lexer(source).Lex()).ParseNamespace();
+        new Parser(new Lexer(source.Trim()).Lex()).ParseNamespace();
 }
