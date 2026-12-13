@@ -1645,5 +1645,24 @@ if ($globalCollisionExitCode -eq 0 -or
     throw "Map build must reject cross-namespace collisions in generated Lua globals, including enum helpers. Exit code: $globalCollisionExitCode. Output: $globalCollisionText"
 }
 
+Write-Host "[31/31] Verifying compile-time FourCC folding..."
+$fourCcFixture = Join-Path $PSScriptRoot "fixtures/FourCCCompileTimeSmoke.w3js"
+$fourCcBuild = dotnet run --configuration Release --no-build --project $project -- build $fourCcFixture --target lua
+if ($LASTEXITCODE -ne 0) {
+    throw "FourCC compile-time fixture failed to compile: $($fourCcBuild -join [Environment]::NewLine)"
+}
+$fourCcLuaPath = Join-Path $PSScriptRoot "fixtures/bin/FourCCCompileTimeSmoke.lua"
+if (-not (Test-Path $fourCcLuaPath)) {
+    throw "Expected generated FourCC Lua file was not created: $fourCcLuaPath"
+}
+$fourCcLua = Get-Content -LiteralPath $fourCcLuaPath -Raw
+if (-not $fourCcLua.Contains("1751543663") -or
+    -not $fourCcLua.Contains("1215326572") -or
+    -not $fourCcLua.Contains("FourCC(dynamicRawcode)") -or
+    $fourCcLua.Contains('FourCC("hfoo")') -or
+    $fourCcLua.Contains('FourCC("Hpal")')) {
+    throw "FourCC literals must become integer IDs while dynamic values remain runtime calls. Generated Lua: $fourCcLua"
+}
+
 $global:LASTEXITCODE = 0
 Write-Host "All JASS# compiler smoke checks passed."
