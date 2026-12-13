@@ -248,6 +248,11 @@ public sealed class MethodGroupTests
                 {
                     void ApplyDamage(int amount) { }
                     static void Reset(int amount) { }
+
+                    void BindOwn()
+                    {
+                        Action<int> ownCallback = ApplyDamage;
+                    }
                 }
 
                 void Heal(int amount) { }
@@ -272,6 +277,7 @@ public sealed class MethodGroupTests
         Assert.Contains("globalCallback = Heal", lua);
         Assert.Contains("staticCallback = ", lua);
         Assert.Contains("__delegateReceiver:ApplyDamage(__delegateArg1)", lua);
+        Assert.Contains("self:ApplyDamage(__delegateArg1)", lua);
         Assert.Contains("instanceCallback(3)", lua);
     }
 
