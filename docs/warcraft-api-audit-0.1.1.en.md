@@ -8,7 +8,7 @@ Among the sources reviewed, Warcraft III Reforged 3.0.1 is the latest published 
 
 Primary references:
 
-- [Official Forsaken Kingdom patch notes / versions 3.0.0 and 3.0.1](https://us.forums.blizzard.com/en/warcraft3/t/warcraft-iii-reforged-forsaken-kingdom-patch-notes/38400)
+- [Official Forsaken Kingdom patch notes / versions 3.0.0 and 3.0.1](https://us.forums.blizzard.com/en/warcraft3/t/warcraft-iii-reforged-forsaken-kingdom-patch-notes/38400) — 3.0.0 was released on 12 September 2026 and 3.0.1 on 7 October 2026; the World Editor section lists native additions and renames.
 - [Warcraft III patch information](https://warcraft.wiki.gg/wiki/Warcraft_III_patch_information)
 - [JassDoc Reforged](https://www.wc3jass.com/login/jassdoc.php) — common.j revision information as reported by the site.
 - [W3CE common.j](https://github.com/Warcraft-III-Community-Edition/W3CE/blob/main/Scripts/common.j) — useful for comparison, but includes Warcraft III Community Edition extensions.
@@ -67,7 +67,7 @@ The generated Lua contains the numeric rawcode ID, not a runtime FourCC call. Fo
 int objectId = FourCC(configuredRawcode);
 ~~~
 
-Rawcode literals such as 'hfoo' and named J.Units / J.Skills constants remain available.
+Rawcode literals such as 'hfoo' and named standard-library constants in Warcraft3.Units / Warcraft3.Abilities are available. The old compiler-specific J.Units / J.Skills expressions have been removed.
 
 ## API maintenance checklist
 
