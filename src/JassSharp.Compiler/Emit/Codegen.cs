@@ -1505,6 +1505,15 @@ end
 
     private string EmitCall(CallExpr c)
     {
+        // Fold literal FourCC values at compile time. Dynamic values keep the Warcraft Lua helper.
+        if (c.Callee is NameExpr { Name: "FourCC" } &&
+            c.Args is [StrExpr rawcode] &&
+            rawcode.Text.Length == 4 &&
+            rawcode.Text.All(char.IsAscii))
+        {
+            return Rawcode.Pack(rawcode.Text).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
         // Built-in generic collection operations.
         if (c.Callee is MemberExpr collectionMember &&
             RecvType(collectionMember.Object) is { } collectionType &&
