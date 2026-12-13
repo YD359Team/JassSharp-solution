@@ -40,9 +40,13 @@ Func<int, int> increment = (int value) =>
 };
 
 int next = increment(41);
+
+Action<int> onDamage = ApplyDamage;
+Action<int> reset = Unit.Reset;
+Action<int> bound = unit.ApplyDamage;
 ~~~
 
-Lambda parameter count and types are checked against the expected callback type. Return statements inside the lambda are checked as well.
+Lambda parameter count and types are checked against the expected callback type. Return statements inside the lambda are checked as well. Global functions and methods can also be passed as method groups without an explicit lambda:
 
 ## Current implementation limits
 
@@ -50,7 +54,7 @@ Lambda parameter count and types are checked against the expected callback type.
 - Lambdas must use a block body enclosed in braces.
 - \`var\` does not infer a delegate type from a lambda; declare \`Action<T>\` or \`Func<T, TResult>\` explicitly.
 - \`Action\` and \`Func\` support up to 16 parameters (\`Func\` also specifies a result type).
-- User-defined \`delegate\` declarations, method-group conversions, and automatic binding of instance methods are not implemented yet.
+- User-defined \`delegate\` declarations are not implemented yet. Method groups support global functions, static methods, and instance methods; an instance method is bound to its receiver through a closure.
 - A lambda can be passed to a Warcraft native \`code\` parameter as a void callback. Native \`code\` has no signature metadata, so its parameter list cannot be validated strictly.
 
 ## Dictionary foreach
