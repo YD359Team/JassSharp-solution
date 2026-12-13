@@ -725,6 +725,88 @@ public static class Checker
             return false;
         }
 
+        private bool TryResolveMethodGroup(Expr expression, out FnDecl method)
+        {
+            method = null!;
+            if (expression is NameExpr name)
+            {
+                if (_currentClass is not null &&
+                    TryGetClassMethod(_currentClass, name.Name, out var currentMethod) &&
+                    (!currentMethod.IsStatic || _currentMethodIsStatic))
+                {
+                    method = currentMethod;
+                    return true;
+                }
+
+                return TryResolveFunction(name.Name, name.Line, name.Col, out var function, reportAmbiguity: false) &&
+                    function is not null && (method = function) is not null;
+            }
+
+            if (expression is not MemberExpr member)
+                return false;
+
+            if (TryGetQualifiedName(member, out var qualifiedName) &&
+                TryResolveQualifiedClassMethod(qualifiedName, out _, out var qualifiedStaticMethod) &&
+                qualifiedStaticMethod.IsStatic)
+            {
+                method = qualifiedStaticMethod;
+                return true;
+            }
+
+            if (member.Object is NameExpr className &&
+                !_scopes.Any(scope => scope.ContainsKey(className.Name)) &&
+                TryGetClassMethod(ResolveQualifiedUserType(className.Name), member.Name, out var staticMethod) &&
+                staticMethod.IsStatic)
+            {
+                method = staticMethod;
+                return true;
+            }
+
+            string? receiverType = InferType(member.Object);
+            if (receiverType is not null &&
+                TryGetClassMethod(receiverType, member.Name, out var instanceMethod))
+            {
+                method = instanceMethod;
+                return true;
+            }
+
+            if (receiverType is not null && _interfaces.Contains(receiverType) &&
+                TryGetInterfaceMethod(receiverType, member.Name, out var interfaceMethod))
+            {
+                method = interfaceMethod;
+                return true;
+            }
+
+            return false;
+        }
+
+        private void CheckMethodGroupSignature(
+            Expr expression,
+            FnDecl method,
+            IReadOnlyList<string> expectedParameters,
+            string expectedReturn)
+        {
+            if (method.Params.Count != expectedParameters.Count)
+                Add(expression.Line, expression.Col, "error",
+                    $"method group: ожидалось {expectedParameters.Count} параметров, метод {method.Name} принимает {method.Params.Count}");
+            for (int i = 0; i < Math.Min(method.Params.Count, expectedParameters.Count); i++)
+            {
+                string actual = ResolveQualifiedUserType(method.Params[i].Type,
+                    _declarationNamespaces.GetValueOrDefault(method, _unit.Name));
+                string expected = ResolveQualifiedUserType(expectedParameters[i]);
+                if (!IsCompatible(actual, expected))
+                    Add(expression.Line, expression.Col, "error",
+                        $"method group {method.Name}: параметр {i + 1}: ожидался тип {expected}, получен {actual}");
+            }
+
+            string actualReturn = ResolveQualifiedUserType(method.ReturnType,
+                _declarationNamespaces.GetValueOrDefault(method, _unit.Name));
+            string normalizedExpectedReturn = ResolveQualifiedUserType(expectedReturn);
+            if (!IsCompatible(actualReturn, normalizedExpectedReturn))
+                Add(expression.Line, expression.Col, "error",
+                    $"method group {method.Name}: ожидался возвращаемый тип {normalizedExpectedReturn}, получен {actualReturn}");
+        }
+
         private void CheckCondition(Expr condition)
         {
             CheckExpression(condition);
@@ -735,6 +817,14 @@ public static class Checker
 
         private void CheckExpression(Expr expression, string? expectedType = null)
         {
+            if (expectedType is not null &&
+                TryGetCallableSignature(expectedType, out var expectedParameters, out var expectedReturn) &&
+                TryResolveMethodGroup(expression, out var methodGroup))
+            {
+                CheckMethodGroupSignature(expression, methodGroup, expectedParameters, expectedReturn);
+                return;
+            }
+
             switch (expression)
             {
                 case NameOfExpr nameOf:
