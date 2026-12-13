@@ -1335,8 +1335,9 @@ public static class Checker
             var count = Math.Min(arguments.Count, parameters.Count);
             for (var i = 0; i < count; i++)
             {
+                string? callbackType = null;
                 bool hasCallbackContract = nativeName is not null &&
-                    NativeSigs.CallbackParameterTypes.TryGetValue((nativeName, i), out var callbackType);
+                    NativeSigs.CallbackParameterTypes.TryGetValue((nativeName, i), out callbackType);
                 var expected = hasCallbackContract ? callbackType! : parameters[i];
                 CheckExpression(arguments[i], expected);
                 var actual = InferType(arguments[i]);
