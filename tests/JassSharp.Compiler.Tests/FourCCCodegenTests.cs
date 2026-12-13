@@ -1,3 +1,4 @@
+using Xunit;
 using JassSharp;
 using JassSharp.Emit;
 using JassSharp.Runtime;
