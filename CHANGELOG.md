@@ -9,6 +9,7 @@ Versions follow Semantic Versioning.
 
 ### Added
 - Compile-time folding of `FourCC("ABCD")` literals into integer rawcode IDs; dynamic arguments continue to use the runtime helper.
+- Moved the initial built-in unit and ability rawcode catalogs into `Warcraft3.Units` and `Warcraft3.Abilities` standard-library modules; imported constants are folded at compile time, replacing the compiler-specific `J.Units` / `J.Skills` special case.
 - Added a dedicated xUnit test project for compiler and Lua code-generation behavior, executed by CI.
 - Added signature/catalog coverage tests for the Warcraft III 3.0.0/3.0.1 native additions and explicit exclusion tests for unverified hidden/third-party natives.
 - Added bilingual Russian/English wiki guides and a Warcraft API audit documenting retail API coverage and exclusions.
