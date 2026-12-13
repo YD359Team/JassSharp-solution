@@ -1225,7 +1225,7 @@ public static class Checker
                 }
                 else if (_hasWarcraft3 && NativeSigs.Map.TryGetValue(name.Name, out var native))
                 {
-                    CheckArguments(name, call.Args, native.Params);
+                    CheckArguments(name, call.Args, native.Params, native.Name);
                 }
                 else
                 {
@@ -1303,7 +1303,7 @@ public static class Checker
                     var nativeName = GetNativeName(nativeMember.Read);
                     if (nativeName is not null && _hasWarcraft3 && NativeSigs.Map.TryGetValue(nativeName, out var nativeMethod))
                     {
-                        CheckArguments(member, call.Args, nativeMethod.Params);
+                        CheckArguments(member, call.Args, nativeMethod.Params, nativeName);
                         return;
                     }
                 }
@@ -1324,7 +1324,7 @@ public static class Checker
             CheckArguments(callee, arguments, method.Params.Select(parameter => ResolveQualifiedUserType(parameter.Type, ownerNamespace)).ToArray());
         }
 
-        private void CheckArguments(Expr callee, IReadOnlyList<Expr> arguments, IReadOnlyList<string> parameters)
+        private void CheckArguments(Expr callee, IReadOnlyList<Expr> arguments, IReadOnlyList<string> parameters, string? nativeName = null)
         {
             if (arguments.Count != parameters.Count)
             {
@@ -1335,7 +1335,10 @@ public static class Checker
             var count = Math.Min(arguments.Count, parameters.Count);
             for (var i = 0; i < count; i++)
             {
-                var expected = parameters[i];
+                var expected = nativeName is not null &&
+                    NativeSigs.CallbackParameterTypes.TryGetValue((nativeName, i), out var callbackType)
+                        ? callbackType
+                        : parameters[i];
                 CheckExpression(arguments[i], expected);
                 var actual = InferType(arguments[i]);
                 if (actual is not null && !IsCompatible(actual, expected))
