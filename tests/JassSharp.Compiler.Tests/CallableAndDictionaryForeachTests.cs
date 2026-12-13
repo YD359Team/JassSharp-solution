@@ -201,6 +201,52 @@ public sealed class NamedDelegateTests
     }
 
     [Fact]
+    public void NamedDelegates_WorkAsClassFieldsAndFunctionReturnTypes()
+    {
+        var unit = Parse("""
+            namespace NamedDelegateTests
+            {
+                delegate int DamageCalculator(int amount);
+
+                class DamageService
+                {
+                    DamageCalculator Calculator;
+
+                    DamageCalculator GetCalculator()
+                    {
+                        return Calculator;
+                    }
+
+                    void Configure()
+                    {
+                        Calculator = (int amount) =>
+                        {
+                            return amount + 5;
+                        };
+                        int result = Calculator(10);
+                    }
+                }
+
+                void OnStart()
+                {
+                    DamageService service = new DamageService();
+                    DamageCalculator calculator = service.GetCalculator();
+                    int result = calculator(20);
+                    string delegateName = nameof(DamageCalculator);
+                }
+            }
+            """);
+
+        var errors = Checker.Check(unit).Where(d => d.Severity == "error").ToArray();
+        Assert.Empty(errors);
+
+        var lua = new Codegen().Emit(unit);
+        Assert.Contains("Calculator", lua);
+        Assert.Contains("GetCalculator", lua);
+        Assert.Contains("delegateName = \\"DamageCalculator\\"", lua);
+    }
+
+    [Fact]
     public void NamedDelegates_CannotCollideWithOtherTypeDeclarations()
     {
         var unit = Parse("""
