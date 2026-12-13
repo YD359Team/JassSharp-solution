@@ -1,0 +1,70 @@
+# Делегаты и callbacks
+
+JASS# поддерживает типизированные callback-функции через встроенные типы \`Action\` и \`Func\`. Они компилируются в обычные Lua-функции; отдельный runtime-объект делегата не создаётся.
+
+## Action
+
+\`Action\` представляет callback без параметров и возвращаемого значения. \`Action<T1, ...>\` принимает от одного до шестнадцати параметров и возвращает \`void\`.
+
+~~~csharp
+Action<unit> onUnit = (unit target) =>
+{
+    Print(GetUnitName(target));
+};
+
+onUnit(myUnit);
+~~~
+
+Callback можно передавать обычной функции:
+
+~~~csharp
+void VisitUnit(Action<unit> callback)
+{
+    callback(GetEnumUnit());
+}
+
+VisitUnit((unit target) =>
+{
+    Print(GetUnitName(target));
+});
+~~~
+
+## Func
+
+\`Func<T1, ..., TResult>\` описывает функцию с одним или несколькими параметрами и возвращаемым значением. Последний параметр типа — тип результата.
+
+~~~csharp
+Func<int, int> increment = (int value) =>
+{
+    return value + 1;
+};
+
+int next = increment(41);
+~~~
+
+Количество и типы параметров лямбды проверяются относительно ожидаемого типа callback. Возвращаемые значения внутри лямбды также проверяются.
+
+## Ограничения текущей реализации
+
+- Параметры лямбды должны иметь явные типы.
+- Лямбда должна иметь блочное тело в фигурных скобках.
+- \`var\` не выводит тип делегата из лямбды автоматически: объявляйте \`Action<T>\` или \`Func<T, TResult>\` явно.
+- \`Action\` и \`Func\` поддерживают до 16 параметров (у \`Func\` дополнительно указывается тип результата).
+- Пользовательские объявления \`delegate\`, преобразование method group и автоматическое связывание instance-методов пока не реализованы.
+- Для Warcraft native-параметра \`code\` лямбда принимается как void callback, но native \`code\` не содержит метаданных сигнатуры, поэтому строгая проверка его параметров невозможна.
+
+## Dictionary foreach
+
+\`Dictionary<TKey, TValue>\` уже поддерживает \`foreach\`. Переменная \`var\` получает тип \`KeyValuePair<TKey, TValue>\`:
+
+~~~csharp
+Dictionary<int, string> names = new Dictionary<int, string>();
+names.Add(1, "Footman");
+
+foreach (var pair in names)
+{
+    Print(pair.Key, pair.Value);
+}
+~~~
+
+Можно указать \`KeyValuePair<TKey, TValue>\` явно. \`Key\` и \`Value\` доступны только для чтения. Порядок обхода не гарантируется. Генератор Lua использует \`pairs()\` по внутренней таблице словаря.
