@@ -1122,6 +1122,7 @@ public static class Checker
 
                 string qualifiedType = ResolveQualifiedUserType(qualifiedName);
                 if (_classes.Contains(qualifiedType) || _interfaces.Contains(qualifiedType) ||
+                    _delegates.Contains(qualifiedType) ||
                     _enumSymbols.Any(symbol =>
                         GetTypeIdentity(symbol.Namespace, symbol.Enumeration.Name) == qualifiedType))
                     return;
@@ -1542,7 +1543,7 @@ public static class Checker
         }
 
         private bool IsUserType(string? type) =>
-            type is not null && (_classes.Contains(type) || _interfaces.Contains(type));
+            type is not null && (_classes.Contains(type) || _interfaces.Contains(type) || _delegates.Contains(type));
 
         private FnDecl? FindOperator(string? leftType, string? rightType, string op, IReadOnlyList<Expr> arguments)
         {
@@ -2138,6 +2139,7 @@ public static class Checker
                    _globals.ContainsKey(name) ||
                    _classes.Contains(ResolveQualifiedUserType(name)) ||
                    _interfaces.Contains(ResolveQualifiedUserType(name)) ||
+                   _delegates.Contains(ResolveQualifiedUserType(name)) ||
                    (_hasWarcraft3 && NativeCatalog.Natives.Contains(name)) ||
                    (_hasWarcraft3 && (NativeCatalog.Constants.Contains(name) || Warcraft3AdditionalConstants.Constants.Contains(name))) ||
                    (_hasWarcraft3 && NativeSigs.Map.ContainsKey(name)) ||
