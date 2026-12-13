@@ -282,10 +282,18 @@ public sealed class Parser(List<Token> tokens)
             {
                 "List" or "Queue" or "Stack" => 1,
                 "Dictionary" or "KeyValuePair" => 2,
+                "Action" => arguments.Count is >= 1 and <= 16 ? arguments.Count : -1,
+                "Func" => arguments.Count is >= 2 and <= 17 ? arguments.Count : -1,
                 _ => -1
             };
             if (expectedArity < 0)
-                throw new ParseException($"тип {typeName} не поддерживает параметры типа", Peek.Line, Peek.Col);
+                throw new ParseException(
+                    typeName switch
+                    {
+                        "Action" => "Action ожидает от 1 до 16 параметров типа",
+                        "Func" => "Func ожидает от 2 до 17 параметров типа",
+                        _ => $"тип {typeName} не поддерживает указанное количество параметров типа"
+                    }, Peek.Line, Peek.Col);
             if (arguments.Count != expectedArity)
                 throw new ParseException($"{typeName} ожидает {expectedArity} параметр(а) типа, получено {arguments.Count}", Peek.Line, Peek.Col);
 
@@ -332,7 +340,7 @@ public sealed class Parser(List<Token> tokens)
         // common types
         "int", "float", "bool", "void", "string", "var",
         // extended types
-        "List", "Queue", "Stack", "Dictionary", "KeyValuePair",
+        "List", "Queue", "Stack", "Dictionary", "KeyValuePair", "Action", "Func",
         // warctaft 3 types
         "ability", "abilitybooleanfield", "abilitybooleanlevelarrayfield", "abilitybooleanlevelfield", "abilityintegerfield",
         "abilityintegerlevelarrayfield", "abilityintegerlevelfield", "abilityrealfield", "abilityreallevelarrayfield",
