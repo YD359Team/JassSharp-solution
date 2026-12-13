@@ -48,6 +48,26 @@ int Multiply(int left, int right) => left * right;
 
 Поддерживаются обычные функции, методы, статические методы, конструкторы и expression-bodied методы. Функции могут использовать перегруженные операторы.
 
+## Делегаты и callbacks
+
+Типизированные callback поддерживаются через встроенные Action и Func. Action описывает void-функцию, Func — функцию с результатом. Для generic-вариантов сигнатура задаётся параметрами типа; лямбда должна явно объявлять типы параметров и использовать блочное тело.
+
+~~~csharp
+Action<unit> onUnit = (unit target) =>
+{
+    Print(GetUnitName(target));
+};
+
+Func<int, int> increment = (int value) =>
+{
+    return value + 1;
+};
+~~~
+
+Callback можно вызывать как функцию и передавать другим функциям. Компилятор проверяет число и типы параметров лямбды, а также тип возвращаемого значения Func. Поддержка пользовательских delegate-объявлений и преобразования method group пока не реализована.
+
+Подробности и ограничения: [Делегаты и callbacks](../../callables.md).
+
 ## Классы и интерфейсы
 
 Поддерживаются поля, методы, конструкторы, одиночное наследование классов и множественное наследование/реализация интерфейсов. Компилятор проверяет реализуемые контракты.
@@ -99,7 +119,7 @@ for (int i = 0; i < 10; i++)
 }
 ~~~
 
-foreach работает с массивами и Warcraft group. Для group используется Warcraft-механизм ForGroup/GetEnumUnit().
+foreach поддерживает массивы, Warcraft group, List<T>, Queue<T>, Stack<T> и Dictionary<TKey, TValue>. Для Dictionary переменная var получает тип KeyValuePair<TKey, TValue>; пара предоставляет доступные только для чтения Key и Value. Обход словаря выполняется через pairs() в Lua, поэтому порядок элементов не гарантируется.
 
 ## Коллекции
 
@@ -109,7 +129,7 @@ foreach работает с массивами и Warcraft group. Для group �
 - Queue<T> — FIFO-очередь.
 - Stack<T> — LIFO-стек.
 - Dictionary<TKey, TValue> — словарь.
-- KeyValuePair<TKey, TValue> — пара ключ/значение.
+- KeyValuePair<TKey, TValue> — пара ключ/значение, используемая при обходе Dictionary.
 
 Это встроенные реализации компилятора и стандартной библиотеки; пользовательские generic-классы пока не поддерживаются. См. [Коллекции](../../collections.md).
 
@@ -138,7 +158,9 @@ int footmanId = 'hfoo';
 Именованные константы стандартных объектов:
 
 ~~~csharp
-int footmanId = J.Units.Footman;
+int footmanId = Warcraft3.Units.Footman;
+int paladinId = Warcraft3.Units.Paladin;
+int bloodlustId = Warcraft3.Abilities.Bloodlust;
 ~~~
 
 Строковый литерал в вызове FourCC сворачивается компилятором в целочисленный ID:
@@ -154,7 +176,9 @@ string rawcode = GetConfiguredRawcode();
 int objectId = FourCC(rawcode);
 ~~~
 
-Компилятор сворачивает только литералы из четырёх ASCII-символов. Другие формы не переписываются.
+Компилятор сворачивает только литералы из четырёх ASCII-символов. Другие формы не переписываются. Стандартные каталоги содержат исходный ограниченный набор rawcode, а не полную базу Object Data карты.
+
+Подробности: [Статические данные Warcraft III](../../warcraft-static-data.md).
 
 ## Function Hooks
 
