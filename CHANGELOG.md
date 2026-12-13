@@ -10,6 +10,9 @@ Versions follow Semantic Versioning.
 ### Added
 - Compile-time folding of `FourCC("ABCD")` literals into integer rawcode IDs; dynamic arguments continue to use the runtime helper.
 - Added a dedicated xUnit test project for compiler and Lua code-generation behavior, executed by CI.
+- Added signature/catalog coverage tests for the Warcraft III 3.0.0/3.0.1 native additions and explicit exclusion tests for unverified hidden/third-party natives.
+- Added bilingual Russian/English wiki guides and a Warcraft API audit documenting retail API coverage and exclusions.
+- Added a complete English README alongside the Russian README.
 
 ## [0.1.0] - 2026-11-18
 
