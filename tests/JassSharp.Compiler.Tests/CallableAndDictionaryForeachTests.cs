@@ -212,7 +212,7 @@ public sealed class NamedDelegateTests
             """);
 
         var errors = Checker.Check(unit).Where(d => d.Severity == "error").ToArray();
-        Assert.Contains(errors, error => error.Message.Contains("повторное объявление типа"));
+        Assert.Contains(errors, error => error.Message.Contains("declared more than once"));
     }
 
     private static NsUnit Parse(string source) =>
