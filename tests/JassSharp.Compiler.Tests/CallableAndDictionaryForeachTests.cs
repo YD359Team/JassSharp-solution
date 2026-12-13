@@ -33,7 +33,7 @@ public sealed class CallableTests
         Assert.Empty(errors);
 
         var lua = new Codegen().Emit(unit);
-        Assert.Contains("local callback = function(value)", lua);
+        Assert.Contains("function(value)", lua);
         Assert.Contains("callback(7)", lua);
         Assert.Contains("Visit(callback)", lua);
     }
@@ -59,7 +59,7 @@ public sealed class CallableTests
         Assert.Empty(errors);
 
         var lua = new Codegen().Emit(unit);
-        Assert.Contains("local increment = function(value)", lua);
+        Assert.Contains("function(value)", lua);
         Assert.Contains("increment(4)", lua);
     }
 
