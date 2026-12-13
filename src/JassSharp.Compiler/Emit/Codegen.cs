@@ -1616,6 +1616,8 @@ end
             var prop = rt is null ? null : NativeTable.Find(rt, mem.Name);
             var recv = EmitExpr(mem.Object);
             var args = c.Args.Select(EmitExpr).ToList();
+            if (TryGetCallableSignature(InferMemberType(mem), out _, out _))
+                return $"{recv}.{mem.Name}({string.Join(", ", args)})";
             if (prop?.Kind == MemberKind.Method) return Apply(prop.Read, recv, args);
 
             bool isDeclaredStaticMethod =
