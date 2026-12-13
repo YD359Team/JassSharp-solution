@@ -1181,8 +1181,8 @@ public static class Checker
 
                 case CallExpr { Callee: MemberExpr member }:
                 {
-                    if (TryGetCallableSignature(InferType(member), out _, out var callableReturnType))
-                        return callableReturnType;
+                    if (TryGetCallableSignature(InferType(member), out _, out var memberCallableReturnType))
+                        return memberCallableReturnType;
                     if (TryGetQualifiedName(member, out var qualifiedName) &&
                         qualifiedName.Contains('.') &&
                         TryResolveFunction(qualifiedName, member.Line, member.Col, out var qualifiedFunction, reportAmbiguity: false) &&
