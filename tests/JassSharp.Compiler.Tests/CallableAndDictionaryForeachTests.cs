@@ -787,3 +787,131 @@ public sealed class MethodGroupTests
         Assert.Contains(errors, d => d.Message.Contains("method group Heal: параметр 1"));
     }
 }
+
+
+public sealed class GenericFuncZeroParameterTests
+{
+    [Fact]
+    public void FuncOfResultType_AcceptsZeroParameterLambdaAndInvocation()
+    {
+        var unit = Parse("""
+            namespace GenericFuncZeroParameterTests
+            {
+                void OnStart()
+                {
+                    Func<int> getValue = () =>
+                    {
+                        return 42;
+                    };
+                    int result = getValue();
+                }
+            }
+            """);
+
+        var errors = Checker.Check(unit).Where(d => d.Severity == "error").ToArray();
+        Assert.Empty(errors);
+
+        var lua = new Codegen().Emit(unit);
+        Assert.Contains("function()", lua);
+        Assert.Contains("getValue()", lua);
+    }
+
+    [Fact]
+    public void FuncOfResultType_RequiresReturnValue()
+    {
+        var unit = Parse("""
+            namespace GenericFuncZeroParameterTests
+            {
+                void OnStart()
+                {
+                    Func<int> getValue = () => { };
+                }
+            }
+            """);
+
+        var errors = Checker.Check(unit).Where(d => d.Severity == "error").ToArray();
+        Assert.Contains(errors, error => error.Message.Contains("должна возвращать значение типа int"));
+    }
+
+    [Fact]
+    public void SameNamedDelegates_FromDifferentNamespaces_KeepDistinctSignatures()
+    {
+        var first = Parse("""
+            namespace First
+            {
+                delegate int Handler(int value);
+            }
+            """);
+        var second = Parse("""
+            namespace Second
+            {
+                delegate string Handler(string value);
+            }
+            """);
+        var consumer = Parse("""
+            namespace Consumer
+            {
+                void OnStart()
+                {
+                    First.Handler first = (int value) =>
+                    {
+                        return value + 1;
+                    };
+                    Second.Handler second = (string value) =>
+                    {
+                        return value + "!";
+                    };
+                    int number = first(1);
+                    string text = second("unit");
+                }
+            }
+            """);
+
+        var errors = Checker.Check(consumer, imports: [first, second])
+            .Where(d => d.Severity == "error").ToArray();
+        Assert.Empty(errors);
+
+        var lua = new Codegen().Emit(consumer, imports: [first, second]);
+        Assert.Contains("first(1)", lua);
+        Assert.Contains("second(\"unit\")", lua);
+    }
+
+    [Fact]
+    public void SameNamedImportedDelegates_RequireQualificationWhenAmbiguous()
+    {
+        var first = Parse("""
+            namespace First
+            {
+                delegate int Handler(int value);
+            }
+            """);
+        var second = Parse("""
+            namespace Second
+            {
+                delegate string Handler(string value);
+            }
+            """);
+        var consumer = Parse("""
+            namespace Consumer
+            {
+                using First;
+                using Second;
+
+                void OnStart()
+                {
+                    Handler callback = (int value) =>
+                    {
+                        return value;
+                    };
+                }
+            }
+            """);
+
+        var errors = Checker.Check(consumer, imports: [first, second])
+            .Where(d => d.Severity == "error").ToArray();
+        Assert.NotEmpty(errors);
+    }
+
+    private static NsUnit Parse(string source) =>
+        new Parser(new Lexer(source).Lex()).ParseNamespace();
+}
