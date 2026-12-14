@@ -543,6 +543,137 @@ public sealed class NameOfTests
         new Parser(new Lexer(source).Lex()).ParseNamespace();
 }
 
+public sealed class NamespaceTypeIdentityTests
+{
+    private static NsUnit Parse(string source) =>
+        new Parser(new Lexer(source).Lex()).ParseNamespace();
+
+    [Fact]
+    public void SameNamedTypes_FromDifferentNamespaces_KeepDistinctIdentity()
+    {
+        var first = Parse("""
+            namespace First
+            {
+                public class Unit
+                {
+                    int FirstValue;
+                    void FirstMethod() { }
+                }
+
+                public class Base
+                {
+                    int BaseValue;
+                }
+            }
+            """);
+        var second = Parse("""
+            namespace Second
+            {
+                public class Unit
+                {
+                    string SecondValue;
+                    void SecondMethod() { }
+                }
+            }
+            """);
+        var consumer = Parse("""
+            namespace Consumer
+            {
+                void OnStart()
+                {
+                    First.Unit first = new First.Unit();
+                    Second.Unit second = new Second.Unit();
+                    First.Base baseValue = new First.Base();
+                    int firstValue = first.FirstValue;
+                    string secondValue = second.SecondValue;
+                }
+            }
+            """);
+
+        var errors = Checker.Check(consumer, imports: [first, second])
+            .Where(d => d.Severity == "error").ToArray();
+        Assert.Empty(errors);
+
+        var lua = new Codegen().Emit(consumer, imports: [first, second]);
+        Assert.Contains("__jasssharp_type_5_First_4_Unit", lua);
+        Assert.Contains("__jasssharp_type_6_Second_4_Unit", lua);
+    }
+
+    [Fact]
+    public void InheritanceAcrossNamespaces_ResolvesQualifiedBaseIdentity()
+    {
+        var baseUnit = Parse("""
+            namespace Domain.Core
+            {
+                public class Entity
+                {
+                    int Id;
+                    void Save() { }
+                }
+            }
+            """);
+        var derivedUnit = Parse("""
+            namespace Domain.Game
+            {
+                public class Player : Domain.Core.Entity
+                {
+                    string Name;
+                }
+
+                void OnStart()
+                {
+                    Player player = new Player();
+                    int id = player.Id;
+                    player.Save();
+                }
+            }
+            """);
+
+        var errors = Checker.Check(derivedUnit, imports: [baseUnit])
+            .Where(d => d.Severity == "error").ToArray();
+        Assert.Empty(errors);
+
+        var lua = new Codegen().Emit(derivedUnit, imports: [baseUnit]);
+        Assert.Contains("__jasssharp_type_11_Domain_Core_6_Entity", lua);
+        Assert.Contains("__jasssharp_type_11_Domain_Game_6_Player", lua);
+    }
+
+    [Fact]
+    public void SameNamedImportedTypes_RequireQualificationWhenAmbiguous()
+    {
+        var first = Parse("""
+            namespace First
+            {
+                public class Unit { }
+            }
+            """);
+        var second = Parse("""
+            namespace Second
+            {
+                public class Unit { }
+            }
+            """);
+        var consumer = Parse("""
+            namespace Consumer
+            {
+                using First;
+                using Second;
+
+                void OnStart()
+                {
+                    Unit ambiguous = new Unit();
+                }
+            }
+            """);
+
+        var errors = Checker.Check(consumer, imports: [first, second])
+            .Where(d => d.Severity == "error").ToArray();
+        Assert.NotEmpty(errors);
+        Assert.Contains(errors, d => d.Message.Contains("ambiguous", StringComparison.OrdinalIgnoreCase) ||
+                                     d.Message.Contains("неоднознач", StringComparison.OrdinalIgnoreCase));
+    }
+}
+
 public sealed class MethodGroupTests
 {
     [Fact]
