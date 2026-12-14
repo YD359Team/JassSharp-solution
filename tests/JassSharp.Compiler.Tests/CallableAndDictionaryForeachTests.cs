@@ -466,6 +466,79 @@ public sealed class NameOfTests
         Assert.Contains(errors, d => d.Message.Contains("nameof принимает только имя символа"));
     }
 
+    [Fact]
+    public void NameOf_ResolvesQualifiedGlobalsEnumsAndOverloadedFunctionsFromImports()
+    {
+        var data = Parse("""
+            namespace Data
+            {
+                int GlobalValue;
+                enum State { Ready = 1, Finished = 2 }
+
+                void Find(int value) { }
+                void Find(string value) { }
+            }
+            """);
+        var consumer = Parse("""
+            namespace NameOfConsumer
+            {
+                using Data;
+
+                void OnStart()
+                {
+                    string globalName = nameof(Data.GlobalValue);
+                    string enumName = nameof(Data.State);
+                    string enumMemberName = nameof(Data.State.Ready);
+                    string overloadedFunctionName = nameof(Data.Find);
+                }
+            }
+            """);
+
+        var errors = Checker.Check(consumer, imports: [data])
+            .Where(d => d.Severity == "error").ToArray();
+        Assert.Empty(errors);
+
+        var lua = new Codegen().Emit(consumer);
+        Assert.Contains("globalName = \"GlobalValue\"", lua);
+        Assert.Contains("enumName = \"State\"", lua);
+        Assert.Contains("enumMemberName = \"Ready\"", lua);
+        Assert.Contains("overloadedFunctionName = \"Find\"", lua);
+    }
+
+    [Fact]
+    public void NameOf_ResolvesInheritedInstanceAndStaticMembers()
+    {
+        var unit = Parse("""
+            namespace NameOfInheritance
+            {
+                class Base
+                {
+                    int Life;
+                    void TakeDamage() { }
+                    static void Reset() { }
+                }
+
+                class Derived : Base { }
+
+                void OnStart()
+                {
+                    Derived unit = new Derived();
+                    string inheritedField = nameof(unit.Life);
+                    string inheritedMethod = nameof(unit.TakeDamage);
+                    string inheritedStaticMethod = nameof(Derived.Reset);
+                }
+            }
+            """);
+
+        var errors = Checker.Check(unit).Where(d => d.Severity == "error").ToArray();
+        Assert.Empty(errors);
+
+        var lua = new Codegen().Emit(unit);
+        Assert.Contains("inheritedField = \"Life\"", lua);
+        Assert.Contains("inheritedMethod = \"TakeDamage\"", lua);
+        Assert.Contains("inheritedStaticMethod = \"Reset\"", lua);
+    }
+
     private static NsUnit Parse(string source) =>
         new Parser(new Lexer(source).Lex()).ParseNamespace();
 }
