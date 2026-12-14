@@ -7,6 +7,23 @@ Versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+### Added
+- Validate known Warcraft callback contracts for method groups, lambdas, and named-delegate values while preserving raw `code` pass-through compatibility.
+
+
+### Added
+- Compile-time folding of `FourCC("ABCD")` literals into integer rawcode IDs; dynamic arguments continue to use the runtime helper.
+- Moved the initial built-in unit and ability rawcode catalogs into `Warcraft3.Units` and `Warcraft3.Abilities` standard-library modules; qualified imported rawcode constants are folded at compile time, replacing the compiler-specific `J.Units` / `J.Skills` special case.
+- Added a dedicated xUnit test project for compiler and Lua code-generation behavior, executed by CI.
+- Added signature/catalog coverage tests for the Warcraft III 3.0.0/3.0.1 native additions and explicit exclusion tests for unverified hidden/third-party natives.
+- Added bilingual Russian/English wiki guides and a Warcraft API audit documenting retail API coverage and exclusions.
+- Added a complete English README alongside the Russian README.
+- Added typed `Action` and `Func` callbacks plus user-defined named `delegate` declarations, including lambda and method-group signature checking, namespace/import resolution, and compiler regression tests.
+- Added compile-time `nameof` for validated identifiers, types, fields, and methods; the compiler emits string literals without runtime reflection.
+- Added dedicated regression tests for existing inferred and explicitly typed `Dictionary<TKey, TValue>` foreach support.
+- Added a repository-level .NET SDK pin for the latest .NET 11 servicing SDK and aligned CI with the .NET 11 SDK channel.
+- Added stable-release publishing to the Visual Studio Code Marketplace using Marketplace Trusted Publishing (GitHub Actions OIDC), without a long-lived publishing PAT.
+
 ## [0.1.0] - 2026-11-18
 
 - CLI check/build commands and map builds now reject collisions among emitted Lua identifiers (functions, classes, global fields, top-level constants, enum members, and generated enum helpers) instead of silently allowing later chunks to overwrite earlier ones. Namespace runtime isolation remains a separate future change.

@@ -1,5 +1,13 @@
 # JASS#
 
+[Русский](README.md) | [English](README.en.md)
+
+[Документация / Wiki](docs/wiki/README.md)
+
+[Публикация расширения VS Code](docs/publishing-vscode-marketplace.md)
+
+[Статические данные Warcraft III](docs/warcraft-static-data.md)
+
 JASS# — язык с C#-подобным синтаксисом для разработки логики Warcraft III Reforged и автономной трансляции исходников `.w3js` в Lua.
 
 Репозиторий содержит компилятор/CLI на .NET и расширение VS Code с подсветкой синтаксиса, IntelliSense и диагностикой.
@@ -18,7 +26,8 @@ GitHub Release должен использовать тег `v<Version>`, сов
 одноимённую секцию из `CHANGELOG.md` и автоматически создаёт GitHub Release с этим
 описанием. Отсутствующая или пустая секция блокирует публикацию. В релиз
 прикладываются Windows x64 архив компилятора (framework-dependent, требует .NET 11 Runtime)
-и VS Code `.vsix`.
+и VS Code `.vsix`. Стабильные теги также публикуют расширение в Visual Studio Code Marketplace
+через GitHub Actions OIDC Trusted Publishing; prerelease-теги пропускают эту публикацию.
 
 ## Возможности
 
@@ -31,7 +40,10 @@ GitHub Release должен использовать тег `v<Version>`, сов
 - Перегрузка арифметических, сравнительных и пользовательских операторов.
 - Function Hooks для глобальных функций и нативных функций Warcraft III с типизированным `original(...)` и детерминированной цепочкой перехватчиков.
 - Массивы и jagged arrays (`T[][]`) с нулевой индексацией в исходном коде.
-- Циклы `while`, `do while`, `for` и `foreach` (Lua backend).
+- Compile-time преобразование `FourCC("hfoo")` в целочисленный rawcode ID; динамические значения продолжают обрабатываться runtime-функцией.
+- Стандартные rawcode-каталоги юнитов и способностей в модулях `Warcraft3.Units` и `Warcraft3.Abilities`; константы сворачиваются на этапе компиляции.
+- Циклы `while`, `do while`, `for` и `foreach` (Lua backend), включая обход `Dictionary<TKey, TValue>` с выводом `KeyValuePair<TKey, TValue>`.
+- Типизированные callback-функции через `Action` и `Func`; проверка сигнатур параметров и возвращаемого значения лямбд.
 - Пространства имён, `using` и разрешение зависимостей между исходными файлами.
 
 - Команды `check` и `build` проверяют конфликты в текущем namespace и его импортах; при сборке проекта (`map`) проверяются все включённые namespace. Компилятор выявляет конфликты идентификаторов в итоговом Lua. Функции, классы, глобальные поля и сгенерированные имена enum создаются без namespace-квалификации; верхнеуровневые константы объявляются как `local` и могут затенять одноимённые символы в следующих фрагментах. Поэтому повторяющиеся имена приводят к ошибке вместо незаметной перезаписи или затенения. `OnInit` имеет namespace-префикс, а hooks намеренно объединяются по имени целевой функции. Эта проверка предотвращает коллизии, но пока не создаёт отдельные runtime-таблицы для namespace.
@@ -43,6 +55,7 @@ Lua — единственный backend JASS#. Условная компиля�
 
 - [Warcraft III 3.0.0 API](docs/warcraft-3-0-0.md) — управление атаками, аурами, перезарядками способностей и анимациями спецэффектов.
 - [Warcraft III 3.0.1 API](docs/warcraft-3-0-1.md) — новые функции лечения, талантов, экипировки, эффектов и управления камерой.
+- [Аудит Warcraft API для 0.1.1](docs/warcraft-api-audit-0.1.1.md) — проверка покрытия и неподтверждённых natives.
 - [Object-data field constants](docs/object-data-fields.md) — константы полей способностей, предметов и юнитов для generic field natives.
 - [Reforged gameplay stats](docs/reforged-gameplay-stats.md) — аудит Ability Amp, Ability Vamp, Ability Speed, Mana Efficiency, критических характеристик и Resolve; неподтверждённые native API намеренно не добавлены.
 - [Warcraft III handle types and control flow](docs/handle-types-and-control-flow.md) — иерархия handle, свойство `HandleId`, `break`, `continue` и `return;`.
@@ -59,12 +72,12 @@ Lua — единственный backend JASS#. Условная компиля�
 - `src/jasssharp-vscode` — расширение VS Code.
 - `standard-library` — исходники стандартной библиотеки, включая `Math`, `Strings` и обёртки над Warcraft III Frame API. Документация по строкам: `docs/strings.md`; по математике и векторам: `docs/operators-and-math.md`; по 2D-геометрии: `docs/geometry.md`; по таймерам Warcraft III: `docs/timers.md`; по группам юнитов: `docs/groups.md`; по способностям: `docs/abilities.md`; по Frame API: `docs/frames.md`; по цветам: `docs/colors.md`; по плавающему тексту: `docs/floating-text.md`; по молниям: `docs/lightning.md`; по инвентарю и талантам: `docs/inventory-rpg.md`; по боевым и RPG-характеристикам: `docs/rpg-stats.md`; по спецэффектам: `docs/effects.md`; по камере и аудио: `docs/camera-audio.md`.
 - `samples` — демонстрационные проекты.
-- `tests` — smoke fixtures и сценарии проверки компилятора.
+- `tests` — smoke fixtures, unit-тесты компилятора и сценарии runtime-проверок.
 - `docs` — дополнительные заметки по языку, включая [строковые операции](docs/strings.md) и [встраивание Lua](docs/lua-interop.md). Поддерживаются циклы `while`, `do while`, `for` и `foreach`; Lua-specific блоки описаны в [Lua interop](docs/lua-interop.md).
 
 ## Сборка компилятора
 
-Требуется .NET SDK, соответствующий целевому фреймворку проекта.
+Требуется .NET 11 SDK. Версия SDK фиксируется в корневом `global.json` (с разрешённым переходом на более новые feature band и patch-версии в пределах .NET 11).
 
 ```powershell
 dotnet build "JassSharp solution.slnx" -c Release
@@ -274,6 +287,12 @@ Smoke-сценарии компилятора запускаются из кор
 
 ```powershell
 ./tests/run-smoke.ps1
+```
+
+Unit-тесты компилятора запускаются отдельно:
+
+```powershell
+dotnet test tests/JassSharp.Compiler.Tests/JassSharp.Compiler.Tests.csproj -c Release
 ```
 
 Сценарий собирает компилятор и проверяет семантические ошибки, операторы, headless-режим без Warcraft entry point, массивы, `foreach`, expression-bodied методы и игровые модули стандартной библиотеки. Расширение проверяется командами `npm test` и `npm run package`.

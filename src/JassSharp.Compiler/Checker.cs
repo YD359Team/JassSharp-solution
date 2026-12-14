@@ -27,6 +27,9 @@ public static class Checker
         private readonly bool _strictUnknownCalls;
         private readonly HashSet<string> _classes = new(StringComparer.Ordinal);
         private readonly HashSet<string> _interfaces = new(StringComparer.Ordinal);
+        private readonly HashSet<string> _delegates = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, DelegateDecl> _delegateDeclarations = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, string> _delegateNamespaces = new(StringComparer.Ordinal);
         private readonly List<(string Identity, string Namespace, string Name, string Kind)> _typeSymbols = [];
         private readonly Dictionary<string, string> _qualifiedClasses = new(StringComparer.Ordinal);
         private readonly Dictionary<string, string> _qualifiedInterfaces = new(StringComparer.Ordinal);
@@ -83,6 +86,15 @@ public static class Checker
         private void AddUnit(NsUnit unit)
         {
             _namespaceUsings[unit.Name] = unit.Usings.Select(name => name.Replace('.', '_')).ToArray();
+            foreach (var declaration in unit.Delegates ?? [])
+            {
+                string identity = GetTypeIdentity(unit.Name, declaration.Name);
+                _typeSymbols.Add((identity, unit.Name, declaration.Name, "delegate"));
+                _delegates.Add(identity);
+                _delegateDeclarations[identity] = declaration;
+                _delegateNamespaces[identity] = unit.Name;
+            }
+
             foreach (var contract in unit.Interfaces ?? [])
             {
                 string identity = GetTypeIdentity(unit.Name, contract.Name);
@@ -182,6 +194,13 @@ public static class Checker
                         Add(member.Value.Line, member.Value.Col, "error",
                             $"значение элемента enum {enumeration.Name}.{member.Name} должно иметь тип int, получен {actual}");
                 }
+            }
+
+            foreach (var declaration in _unit.Delegates ?? [])
+            {
+                ValidateDeclaredType(declaration.ReturnType, 1, 1, allowVoid: true);
+                foreach (var parameter in declaration.Params)
+                    ValidateDeclaredType(parameter.Type, 1, 1, allowVoid: false);
             }
 
             foreach (var contract in _unit.Interfaces ?? [])
@@ -463,7 +482,7 @@ public static class Checker
                     string declaredType = variable.Type;
                     if (variable.Init is not null)
                     {
-                        CheckExpression(variable.Init);
+                        CheckExpression(variable.Init, declaredType == "var" ? null : declaredType);
                         var actual = InferType(variable.Init);
                         if (declaredType == "var")
                         {
@@ -509,9 +528,8 @@ public static class Checker
                 case AssignStmt assignment:
                 {
                     CheckExpression(assignment.Target);
-                    CheckExpression(assignment.Value);
-
                     var targetType = InferType(assignment.Target);
+                    CheckExpression(assignment.Value, targetType);
                     var valueType = InferType(assignment.Value);
                     if (targetType is not null && valueType is not null &&
                         !IsCompatible(valueType, targetType))
@@ -537,7 +555,7 @@ public static class Checker
                     }
                     else
                     {
-                        CheckExpression(result.Expr);
+                        CheckExpression(result.Expr, _expectedReturnType == "?" ? null : _expectedReturnType);
                         var actual = InferType(result.Expr);
                         if (_expectedReturnType == "void")
                             Add(result.Expr.Line, result.Expr.Col, "error", "функция с типом void не должна возвращать значение");
@@ -654,6 +672,216 @@ public static class Checker
             return null;
         }
 
+        private void CheckLambda(LambdaExpr lambda, string? expectedType)
+        {
+            string? expectedReturn = null;
+            if (expectedType is not null && TryGetCallableSignature(expectedType, out var signatureParameters, out var signatureReturn))
+            {
+                expectedReturn = signatureReturn;
+                if (lambda.Params.Count != signatureParameters.Count)
+                    Add(lambda.Line, lambda.Col, "error",
+                        $"callback: ожидалось {signatureParameters.Count} параметров, получено {lambda.Params.Count}");
+                for (int i = 0; i < Math.Min(lambda.Params.Count, signatureParameters.Count); i++)
+                {
+                    string actualParameter = ResolveQualifiedUserType(lambda.Params[i].Type);
+                    string expectedParameter = ResolveQualifiedUserType(signatureParameters[i]);
+                    if (!IsCompatible(actualParameter, expectedParameter))
+                        Add(lambda.Line, lambda.Col, "error",
+                            $"callback: параметр {i + 1}: ожидался тип {expectedParameter}, получен {actualParameter}");
+                }
+            }
+            else if (expectedType == "code")
+            {
+                // Warcraft's raw code type carries no signature metadata.
+                expectedReturn = "void";
+            }
+            else if (expectedType is not null)
+            {
+                Add(lambda.Line, lambda.Col, "error",
+                    $"лямбда требует целевой тип callback (Action/Func/code), получен {expectedType}");
+            }
+
+            PushScope();
+            foreach (var parameter in lambda.Params)
+            {
+                ValidateDeclaredType(parameter.Type, lambda.Line, lambda.Col, allowVoid: false);
+                Declare(parameter.Name, parameter.Type, lambda.Line, lambda.Col, reportDuplicate: false);
+            }
+            var previousReturn = _expectedReturnType;
+            var previousLoopDepth = _loopDepth;
+            _expectedReturnType = expectedReturn ?? "?";
+            _loopDepth = 0;
+            CheckStatements(lambda.Body);
+            if (expectedReturn is not null &&
+                expectedReturn != "void" &&
+                !DefinitelyReturns(lambda.Body))
+            {
+                Add(lambda.Line, lambda.Col, "error",
+                    $"callback: лямбда должна возвращать значение типа {expectedReturn} на всех путях выполнения");
+            }
+            _expectedReturnType = previousReturn;
+            _loopDepth = previousLoopDepth;
+            PopScope();
+        }
+
+        private static bool DefinitelyReturns(IReadOnlyList<Stmt> statements)
+        {
+            foreach (var statement in statements)
+            {
+                if (statement is ReturnStmt)
+                    return true;
+
+                if (statement is IfStmt { Else: not null } conditional &&
+                    DefinitelyReturns(conditional.Then) &&
+                    DefinitelyReturns(conditional.Else))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private bool TryGetCallableSignature(
+            string? type,
+            out List<string> parameterTypes,
+            out string returnType)
+        {
+            parameterTypes = [];
+            returnType = "void";
+            if (type is null)
+                return false;
+            if (type == "Action")
+                return true;
+
+            string resolvedType = ResolveQualifiedUserType(type);
+            if (_delegateDeclarations.TryGetValue(resolvedType, out var declaration))
+            {
+                string ownerNamespace = _delegateNamespaces[resolvedType];
+                parameterTypes = declaration.Params
+                    .Select(parameter => ResolveQualifiedUserType(parameter.Type, ownerNamespace))
+                    .ToList();
+                returnType = ResolveQualifiedUserType(declaration.ReturnType, ownerNamespace);
+                return true;
+            }
+
+            if (!TryGetGenericArguments(type, out var genericName, out var arguments))
+                return false;
+            if (genericName == "Action" && arguments.Count is >= 1 and <= 16)
+            {
+                parameterTypes = arguments;
+                return true;
+            }
+            if (genericName == "Func" && arguments.Count == 1)
+            {
+                returnType = arguments[0];
+                return true;
+            }
+            if (genericName == "Func" && arguments.Count is >= 2 and <= 17)
+            {
+                parameterTypes = arguments.Take(arguments.Count - 1).ToList();
+                returnType = arguments[^1];
+                return true;
+            }
+            return false;
+        }
+
+        private bool TryResolveMethodGroup(Expr expression, out FnDecl method)
+        {
+            method = null!;
+            if (expression is NameExpr name)
+            {
+                // A local variable shadows methods and global functions with the same name.
+                if (TryLookup(name.Name, out _))
+                    return false;
+
+                if (_currentClass is not null &&
+                    TryGetClassMethod(_currentClass, name.Name, out var currentMethod) &&
+                    (currentMethod.IsStatic || !_currentMethodIsStatic))
+                {
+                    method = currentMethod;
+                    return true;
+                }
+
+                if (TryResolveFunction(name.Name, name.Line, name.Col, out var function, reportAmbiguity: false) &&
+                    function is not null)
+                {
+                    method = function;
+                    return true;
+                }
+                return false;
+            }
+
+            if (expression is not MemberExpr member)
+                return false;
+
+            if (TryGetQualifiedName(member, out var qualifiedName) &&
+                TryResolveQualifiedClassMethod(qualifiedName, out _, out var qualifiedStaticMethod) &&
+                qualifiedStaticMethod.IsStatic)
+            {
+                method = qualifiedStaticMethod;
+                return true;
+            }
+
+            if (member.Object is NameExpr className &&
+                !_scopes.Any(scope => scope.ContainsKey(className.Name)) &&
+                TryGetClassMethod(ResolveQualifiedUserType(className.Name), member.Name, out var staticMethod) &&
+                staticMethod.IsStatic)
+            {
+                method = staticMethod;
+                return true;
+            }
+
+            string? receiverType = InferType(member.Object);
+            if (receiverType is not null &&
+                TryGetClassMethod(receiverType, member.Name, out var instanceMethod))
+            {
+                if (instanceMethod.IsStatic)
+                {
+                    Add(member.Line, member.Col, "error",
+                        $"static method {member.Name} must be referenced through its declaring type, not an instance");
+                }
+                method = instanceMethod;
+                return true;
+            }
+
+            if (receiverType is not null && _interfaces.Contains(receiverType) &&
+                TryGetInterfaceMethod(receiverType, member.Name, out var interfaceMethod))
+            {
+                method = interfaceMethod;
+                return true;
+            }
+
+            return false;
+        }
+
+        private void CheckMethodGroupSignature(
+            Expr expression,
+            FnDecl method,
+            IReadOnlyList<string> expectedParameters,
+            string expectedReturn)
+        {
+            if (method.Params.Count != expectedParameters.Count)
+                Add(expression.Line, expression.Col, "error",
+                    $"method group: ожидалось {expectedParameters.Count} параметров, метод {method.Name} принимает {method.Params.Count}");
+            for (int i = 0; i < Math.Min(method.Params.Count, expectedParameters.Count); i++)
+            {
+                string actual = ResolveQualifiedUserType(method.Params[i].Type,
+                    _declarationNamespaces.GetValueOrDefault(method, _unit.Name));
+                string expected = ResolveQualifiedUserType(expectedParameters[i]);
+                if (!IsCompatible(actual, expected))
+                    Add(expression.Line, expression.Col, "error",
+                        $"method group {method.Name}: параметр {i + 1}: ожидался тип {expected}, получен {actual}");
+            }
+
+            string actualReturn = ResolveQualifiedUserType(method.ReturnType,
+                _declarationNamespaces.GetValueOrDefault(method, _unit.Name));
+            string normalizedExpectedReturn = ResolveQualifiedUserType(expectedReturn);
+            if (!IsCompatible(actualReturn, normalizedExpectedReturn))
+                Add(expression.Line, expression.Col, "error",
+                    $"method group {method.Name}: ожидался возвращаемый тип {normalizedExpectedReturn}, получен {actualReturn}");
+        }
+
         private void CheckCondition(Expr condition)
         {
             CheckExpression(condition);
@@ -662,26 +890,28 @@ public static class Checker
                 Add(condition.Line, condition.Col, "error", $"условие должно иметь тип bool, получен {type}");
         }
 
-        private void CheckExpression(Expr expression)
+        private void CheckExpression(Expr expression, string? expectedType = null)
         {
+            if (expectedType is not null &&
+                TryGetCallableSignature(expectedType, out var expectedParameters, out var expectedReturn) &&
+                TryResolveMethodGroup(expression, out var methodGroup))
+            {
+                CheckMethodGroupSignature(expression, methodGroup, expectedParameters, expectedReturn);
+                return;
+            }
+
             switch (expression)
             {
+                case NameOfExpr nameOf:
+                    CheckNameOf(nameOf);
+                    break;
+
                 case CallExpr call:
                     CheckCall(call);
                     break;
 
                 case LambdaExpr lambda:
-                    PushScope();
-                    foreach (var parameter in lambda.Params)
-                        Declare(parameter.Name, parameter.Type, lambda.Line, lambda.Col, reportDuplicate: false);
-                    var previousReturn = _expectedReturnType;
-                    var previousLoopDepth = _loopDepth;
-                    _expectedReturnType = "?";
-                    _loopDepth = 0;
-                    CheckStatements(lambda.Body);
-                    _expectedReturnType = previousReturn;
-                    _loopDepth = previousLoopDepth;
-                    PopScope();
+                    CheckLambda(lambda, expectedType);
                     break;
 
                 case NameExpr name:
@@ -887,6 +1117,76 @@ public static class Checker
             }
         }
 
+        private void CheckNameOf(NameOfExpr expression)
+        {
+            if (!IsNameOfTarget(expression.Target))
+            {
+                Add(expression.Line, expression.Col, "error",
+                    "nameof принимает только имя символа или доступ к члену через точку");
+                return;
+            }
+
+            if (expression.Target is NameExpr name)
+            {
+                bool known = TryLookup(name.Name, out _) ||
+                    TryGetCurrentField(name.Name, out _) ||
+                    IsKnownSymbol(name.Name) ||
+                    _enumSymbols.Any(symbol => symbol.Enumeration.Name == name.Name);
+                if (!known)
+                    Add(name.Line, name.Col, "error", $"nameof: неизвестный символ {name.Name}");
+                else if (_currentMethodIsStatic && !TryLookup(name.Name, out _) &&
+                         TryGetCurrentField(name.Name, out _))
+                    Add(name.Line, name.Col, "error",
+                        $"nameof: поле экземпляра {name.Name} недоступно внутри static-метода");
+                return;
+            }
+
+            var member = (MemberExpr)expression.Target;
+            if (TryGetQualifiedName(member, out var qualifiedName))
+            {
+                if (TryResolveQualifiedEnumMember(qualifiedName, out _) ||
+                    TryResolveQualifiedGlobal(qualifiedName, out _) ||
+                    TryResolveFunction(qualifiedName, member.Line, member.Col, out _, reportAmbiguity: false) ||
+                    TryResolveQualifiedClassMethod(qualifiedName, out _, out _))
+                    return;
+
+                string qualifiedType = ResolveQualifiedUserType(qualifiedName);
+                if (_classes.Contains(qualifiedType) || _interfaces.Contains(qualifiedType) ||
+                    _delegates.Contains(qualifiedType) ||
+                    _enumSymbols.Any(symbol =>
+                        GetTypeIdentity(symbol.Namespace, symbol.Enumeration.Name) == qualifiedType))
+                    return;
+
+                if (member.Object is NameExpr ownerName)
+                {
+                    string ownerType = ResolveQualifiedUserType(ownerName.Name);
+                    if ((_classes.Contains(ownerType) || _interfaces.Contains(ownerType)) &&
+                        HasMember(ownerType, member.Name))
+                        return;
+
+                    if (_enumSymbols.Any(symbol =>
+                        symbol.Enumeration.Name == ownerName.Name &&
+                        symbol.Enumeration.Members.Any(value => value.Name == member.Name)))
+                        return;
+                }
+            }
+
+            CheckExpression(member.Object);
+            string? receiverType = InferType(member.Object);
+            if (receiverType is not null && HasMember(receiverType, member.Name))
+                return;
+
+            Add(member.Line, member.Col, "error",
+                $"nameof: тип {receiverType ?? "?"} не содержит члена {member.Name}");
+        }
+
+        private static bool IsNameOfTarget(Expr expression) => expression switch
+        {
+            NameExpr => true,
+            MemberExpr member => member.Object is ThisExpr || IsNameOfTarget(member.Object),
+            _ => false
+        };
+
         private void CheckCall(CallExpr call)
         {
             if (call.Callee is MemberExpr
@@ -911,6 +1211,13 @@ public static class Checker
                 else
                     foreach (var argument in call.Args)
                         CheckExpression(argument);
+                return;
+            }
+
+            string? callableType = InferType(call.Callee);
+            if (TryGetCallableSignature(callableType, out var callbackParameters, out _))
+            {
+                CheckArguments(call.Callee, call.Args, callbackParameters);
                 return;
             }
 
@@ -948,7 +1255,7 @@ public static class Checker
                 }
                 else if (_hasWarcraft3 && NativeSigs.Map.TryGetValue(name.Name, out var native))
                 {
-                    CheckArguments(name, call.Args, native.Params);
+                    CheckArguments(name, call.Args, native.Params, native.Name);
                 }
                 else
                 {
@@ -1026,7 +1333,7 @@ public static class Checker
                     var nativeName = GetNativeName(nativeMember.Read);
                     if (nativeName is not null && _hasWarcraft3 && NativeSigs.Map.TryGetValue(nativeName, out var nativeMethod))
                     {
-                        CheckArguments(member, call.Args, nativeMethod.Params);
+                        CheckArguments(member, call.Args, nativeMethod.Params, nativeName);
                         return;
                     }
                 }
@@ -1047,7 +1354,7 @@ public static class Checker
             CheckArguments(callee, arguments, method.Params.Select(parameter => ResolveQualifiedUserType(parameter.Type, ownerNamespace)).ToArray());
         }
 
-        private void CheckArguments(Expr callee, IReadOnlyList<Expr> arguments, IReadOnlyList<string> parameters)
+        private void CheckArguments(Expr callee, IReadOnlyList<Expr> arguments, IReadOnlyList<string> parameters, string? nativeName = null)
         {
             if (arguments.Count != parameters.Count)
             {
@@ -1058,9 +1365,32 @@ public static class Checker
             var count = Math.Min(arguments.Count, parameters.Count);
             for (var i = 0; i < count; i++)
             {
-                CheckExpression(arguments[i]);
+                string? callbackType = null;
+                bool hasCallbackContract = nativeName is not null &&
+                    NativeSigs.CallbackParameterTypes.TryGetValue((nativeName, i), out callbackType);
+                var expected = hasCallbackContract ? callbackType! : parameters[i];
+                CheckExpression(arguments[i], expected);
                 var actual = InferType(arguments[i]);
-                var expected = parameters[i];
+                // Existing raw Warcraft code values have no recoverable signature metadata.
+                // Preserve their pass-through semantics; method groups and lambdas are checked
+                // against the richer contract above.
+                if (hasCallbackContract && actual == "code")
+                    continue;
+                if (hasCallbackContract &&
+                    actual is not null &&
+                    TryGetCallableSignature(actual, out var actualCallbackParameters, out var actualCallbackReturn) &&
+                    TryGetCallableSignature(expected, out var expectedCallbackParameters, out var expectedCallbackReturn))
+                {
+                    CheckCallableValueSignature(
+                        arguments[i],
+                        actual,
+                        actualCallbackParameters,
+                        actualCallbackReturn,
+                        expected,
+                        expectedCallbackParameters,
+                        expectedCallbackReturn);
+                    continue;
+                }
                 if (actual is not null && !IsCompatible(actual, expected))
                     Add(arguments[i].Line, arguments[i].Col, "error",
                         $"аргумент {i + 1}: ожидался тип {expected}, получен {actual}");
@@ -1068,6 +1398,37 @@ public static class Checker
 
             for (var i = count; i < arguments.Count; i++)
                 CheckExpression(arguments[i]);
+        }
+
+        private void CheckCallableValueSignature(
+            Expr expression,
+            string actualType,
+            IReadOnlyList<string> actualParameters,
+            string actualReturn,
+            string expectedType,
+            IReadOnlyList<string> expectedParameters,
+            string expectedReturn)
+        {
+            if (actualParameters.Count != expectedParameters.Count)
+                Add(expression.Line, expression.Col, "error",
+                    $"callback {actualType}: ожидалось {expectedParameters.Count} параметров, получено {actualParameters.Count}");
+
+            for (int parameterIndex = 0;
+                 parameterIndex < Math.Min(actualParameters.Count, expectedParameters.Count);
+                 parameterIndex++)
+            {
+                string actualParameter = ResolveQualifiedUserType(actualParameters[parameterIndex]);
+                string expectedParameter = ResolveQualifiedUserType(expectedParameters[parameterIndex]);
+                if (!IsCompatible(actualParameter, expectedParameter))
+                    Add(expression.Line, expression.Col, "error",
+                        $"callback {actualType}: параметр {parameterIndex + 1}: ожидался тип {expectedParameter}, получен {actualParameter}");
+            }
+
+            string normalizedActualReturn = ResolveQualifiedUserType(actualReturn);
+            string normalizedExpectedReturn = ResolveQualifiedUserType(expectedReturn);
+            if (!IsCompatible(normalizedActualReturn, normalizedExpectedReturn))
+                Add(expression.Line, expression.Col, "error",
+                    $"callback {actualType}: ожидался возвращаемый тип {normalizedExpectedReturn}, получен {normalizedActualReturn}");
         }
 
         private string? InferType(Expr expression)
@@ -1096,6 +1457,7 @@ public static class Checker
                     return "bool";
                 case StrExpr:
                 case InterpolatedExpr:
+                case NameOfExpr:
                     return "string";
                 case RawExpr:
                     return "int";
@@ -1108,6 +1470,9 @@ public static class Checker
                     return originalSignature.ReturnType;
 
                 case CallExpr { Callee: NameExpr name }:
+                    if (TryLookup(name.Name, out var callableLocalType) &&
+                        TryGetCallableSignature(callableLocalType, out _, out var callableReturnType))
+                        return callableReturnType;
                     if (TryResolveFunction(name.Name, name.Line, name.Col, out var function, reportAmbiguity: false) &&
                         function is not null)
                         return ResolveQualifiedUserType(function.ReturnType, _declarationNamespaces.GetValueOrDefault(function, _unit.Name));
@@ -1115,6 +1480,8 @@ public static class Checker
 
                 case CallExpr { Callee: MemberExpr member }:
                 {
+                    if (TryGetCallableSignature(InferType(member), out _, out var memberCallableReturnType))
+                        return memberCallableReturnType;
                     if (TryGetQualifiedName(member, out var qualifiedName) &&
                         qualifiedName.Contains('.') &&
                         TryResolveFunction(qualifiedName, member.Line, member.Col, out var qualifiedFunction, reportAmbiguity: false) &&
@@ -1260,7 +1627,7 @@ public static class Checker
         }
 
         private bool IsUserType(string? type) =>
-            type is not null && (_classes.Contains(type) || _interfaces.Contains(type));
+            type is not null && (_classes.Contains(type) || _interfaces.Contains(type) || _delegates.Contains(type));
 
         private FnDecl? FindOperator(string? leftType, string? rightType, string op, IReadOnlyList<Expr> arguments)
         {
@@ -1356,6 +1723,8 @@ public static class Checker
             actual = ResolveQualifiedUserType(actual);
             expected = ResolveQualifiedUserType(expected);
             if (actual == expected || actual == "null")
+                return true;
+            if (expected == "code" && TryGetCallableSignature(actual, out _, out _))
                 return true;
             if (expected == "float" && actual == "int")
                 return true;
@@ -1697,18 +2066,19 @@ public static class Checker
             {
                 if (_qualifiedClasses.TryGetValue(type, out var classIdentity)) return classIdentity;
                 if (_qualifiedInterfaces.TryGetValue(type, out var interfaceIdentity)) return interfaceIdentity;
+                if (_delegates.Contains(type)) return type;
                 return type;
             }
             string owner = (declaringNamespace ?? _unit.Name).Replace('.', '_');
             string local = GetTypeIdentity(owner, type);
-            if (_classes.Contains(local) || _interfaces.Contains(local)) return local;
+            if (_classes.Contains(local) || _interfaces.Contains(local) || _delegates.Contains(local)) return local;
             var imported = (_namespaceUsings.GetValueOrDefault(owner) ?? [])
                 .Select(ns => GetTypeIdentity(ns, type))
-                .Where(identity => _classes.Contains(identity) || _interfaces.Contains(identity))
+                .Where(identity => _classes.Contains(identity) || _interfaces.Contains(identity) || _delegates.Contains(identity))
                 .Distinct(StringComparer.Ordinal).ToList();
             if (imported.Count == 1) return imported[0];
             if (imported.Count > 1) return "?ambiguous:" + type;
-            var matches = _classes.Concat(_interfaces).Where(identity => identity.EndsWith("." + type, StringComparison.Ordinal)).Distinct(StringComparer.Ordinal).ToList();
+            var matches = _classes.Concat(_interfaces).Concat(_delegates).Where(identity => identity.EndsWith("." + type, StringComparison.Ordinal)).Distinct(StringComparer.Ordinal).ToList();
             return matches.Count == 1 ? matches[0] : type;
         }
 
@@ -1723,17 +2093,19 @@ public static class Checker
                 {
                     "List" or "Queue" or "Stack" => 1,
                     "Dictionary" or "KeyValuePair" => 2,
+                    "Action" => genericArguments.Count is >= 1 and <= 16 ? genericArguments.Count : -1,
+                    "Func" => genericArguments.Count is >= 1 and <= 17 ? genericArguments.Count : -1,
                     _ => -1
                 };
                 return expectedArity == genericArguments.Count &&
                        genericArguments.All(argument => IsKnownType(argument, allowVoid: false));
             }
-            if (baseType is "int" or "float" or "bool" or "string")
+            if (baseType is "int" or "float" or "bool" or "string" or "Action")
                 return true;
             if (allowVoid && baseType == "void")
                 return true;
             string resolvedUserType = ResolveQualifiedUserType(baseType);
-            if (_classes.Contains(resolvedUserType) || _interfaces.Contains(resolvedUserType))
+            if (_classes.Contains(resolvedUserType) || _interfaces.Contains(resolvedUserType) || _delegates.Contains(resolvedUserType))
                 return true;
             return _hasWarcraft3 &&
                 (NativeCatalog.Types.Contains(baseType) || baseType is "integer" or "real" or "nothing" or "code");
@@ -1851,6 +2223,7 @@ public static class Checker
                    _globals.ContainsKey(name) ||
                    _classes.Contains(ResolveQualifiedUserType(name)) ||
                    _interfaces.Contains(ResolveQualifiedUserType(name)) ||
+                   _delegates.Contains(ResolveQualifiedUserType(name)) ||
                    (_hasWarcraft3 && NativeCatalog.Natives.Contains(name)) ||
                    (_hasWarcraft3 && (NativeCatalog.Constants.Contains(name) || Warcraft3AdditionalConstants.Constants.Contains(name))) ||
                    (_hasWarcraft3 && NativeSigs.Map.ContainsKey(name)) ||
