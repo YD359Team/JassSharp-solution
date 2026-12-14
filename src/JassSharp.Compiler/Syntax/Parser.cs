@@ -295,7 +295,7 @@ public sealed class Parser(List<Token> tokens)
                 "List" or "Queue" or "Stack" => 1,
                 "Dictionary" or "KeyValuePair" => 2,
                 "Action" => arguments.Count is >= 1 and <= 16 ? arguments.Count : -1,
-                "Func" => arguments.Count is >= 2 and <= 17 ? arguments.Count : -1,
+                "Func" => arguments.Count is >= 1 and <= 17 ? arguments.Count : -1,
                 _ => -1
             };
             if (expectedArity < 0)
@@ -303,7 +303,7 @@ public sealed class Parser(List<Token> tokens)
                     typeName switch
                     {
                         "Action" => "Action ожидает от 1 до 16 параметров типа",
-                        "Func" => "Func ожидает от 2 до 17 параметров типа",
+                        "Func" => "Func ожидает от 1 до 17 параметров типа",
                         _ => $"тип {typeName} не поддерживает указанное количество параметров типа"
                     }, Peek.Line, Peek.Col);
             if (arguments.Count != expectedArity)
