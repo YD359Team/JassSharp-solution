@@ -2094,7 +2094,7 @@ public static class Checker
                     "List" or "Queue" or "Stack" => 1,
                     "Dictionary" or "KeyValuePair" => 2,
                     "Action" => genericArguments.Count is >= 1 and <= 16 ? genericArguments.Count : -1,
-                    "Func" => genericArguments.Count is >= 2 and <= 17 ? genericArguments.Count : -1,
+                    "Func" => genericArguments.Count is >= 1 and <= 17 ? genericArguments.Count : -1,
                     _ => -1
                 };
                 return expectedArity == genericArguments.Count &&
