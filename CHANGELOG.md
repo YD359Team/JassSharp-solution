@@ -15,7 +15,7 @@ Versions follow Semantic Versioning.
 - Added bilingual Russian/English wiki guides and a Warcraft API audit documenting retail API coverage and exclusions.
 - Added a complete English README alongside the Russian README.
 - Added typed `Action` and `Func` callbacks, including parameterless `Func<TResult>`, plus user-defined named `delegate` declarations. Codegen preserves delegate type identity across namespaces and infers invocation result types; lambda, method-group, and callback-contract behavior is covered by compiler regression tests.
-- Validate known Warcraft callback contracts for method groups, lambdas, and named-delegate values while preserving raw `code` pass-through compatibility.
+- Added validation for known Warcraft callback contracts on method groups, lambdas, and named-delegate values while preserving raw `code` pass-through compatibility.
 - Added compile-time `nameof` for validated identifiers, types, fields, and methods; the compiler emits string literals without runtime reflection.
 - Added dedicated regression tests for existing inferred and explicitly typed `Dictionary<TKey, TValue>` foreach support.
 - Added a repository-level .NET SDK pin for the latest .NET 11 servicing SDK and aligned CI with the .NET 11 SDK channel.
