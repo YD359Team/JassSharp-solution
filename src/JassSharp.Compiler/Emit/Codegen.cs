@@ -1856,6 +1856,16 @@ end
             return false;
         if (type == "Action")
             return true;
+        string delegateIdentity = ResolveQualifiedDelegateIdentity(type, _namespaceName);
+        if (_delegateDeclarations.TryGetValue(delegateIdentity, out var declaration))
+        {
+            string declarationNamespace = _delegateNamespaces.GetValueOrDefault(delegateIdentity, _namespaceName ?? string.Empty);
+            parameterTypes = declaration.Params
+                .Select(parameter => ResolveQualifiedTypeIdentity(parameter.Type, declarationNamespace))
+                .ToList();
+            returnType = ResolveQualifiedTypeIdentity(declaration.ReturnType, declarationNamespace);
+            return true;
+        }
         if (!TryGetGenericArguments(type, out var genericName, out var arguments))
             return false;
         if (genericName == "Action" && arguments.Count is >= 1 and <= 16)
@@ -1869,16 +1879,6 @@ end
             returnType = ResolveQualifiedTypeIdentity(arguments[^1], _namespaceName);
             for (int index = 0; index < parameterTypes.Count; index++)
                 parameterTypes[index] = ResolveQualifiedTypeIdentity(parameterTypes[index], _namespaceName);
-            return true;
-        }
-        string delegateIdentity = ResolveQualifiedDelegateIdentity(type, _namespaceName);
-        if (_delegateDeclarations.TryGetValue(delegateIdentity, out var declaration))
-        {
-            string declarationNamespace = _delegateNamespaces.GetValueOrDefault(delegateIdentity, _namespaceName ?? string.Empty);
-            parameterTypes = declaration.Params
-                .Select(parameter => ResolveQualifiedTypeIdentity(parameter.Type, declarationNamespace))
-                .ToList();
-            returnType = ResolveQualifiedTypeIdentity(declaration.ReturnType, declarationNamespace);
             return true;
         }
         return false;
