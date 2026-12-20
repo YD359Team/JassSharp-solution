@@ -24,6 +24,9 @@ public sealed class Codegen
     private readonly Dictionary<string, Expr> _qualifiedRawcodeConstants = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _qualifiedClasses = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _qualifiedInterfaces = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _qualifiedDelegates = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _delegateNamespaces = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, DelegateDecl> _delegateDeclarations = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _interfaceNamespaces = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _classNamespaces = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string[]> _namespaceUsings = new(StringComparer.Ordinal);
@@ -51,6 +54,13 @@ public sealed class Codegen
             foreach (var imported in imports)
             {
                 _namespaceUsings[imported.Name] = imported.Usings.ToArray();
+                foreach (var declaration in imported.Delegates ?? [])
+                {
+                    string identity = GetTypeIdentity(imported.Name, declaration.Name);
+                    _qualifiedDelegates[NormalizeQualifiedTypeName(identity)] = identity;
+                    _delegateNamespaces[identity] = imported.Name;
+                    _delegateDeclarations[identity] = declaration;
+                }
                 foreach (var contract in imported.Interfaces ?? [])
                 {
                     string identity = GetTypeIdentity(imported.Name, contract.Name);
@@ -101,6 +111,13 @@ public sealed class Codegen
         }
 
         _namespaceUsings[unit.Name] = unit.Usings.ToArray();
+        foreach (var declaration in unit.Delegates ?? [])
+        {
+            string identity = GetTypeIdentity(unit.Name, declaration.Name);
+            _qualifiedDelegates[NormalizeQualifiedTypeName(identity)] = identity;
+            _delegateNamespaces[identity] = unit.Name;
+            _delegateDeclarations[identity] = declaration;
+        }
         foreach (var contract in unit.Interfaces ?? [])
         {
             string identity = GetTypeIdentity(unit.Name, contract.Name);
@@ -1435,6 +1452,33 @@ end
         return imported.Count == 1 ? imported[0] : typeName;
     }
 
+    private string ResolveQualifiedDelegateIdentity(string typeName, string? declaringNamespace = null)
+    {
+        string normalized = NormalizeQualifiedTypeName(typeName);
+        if (_qualifiedDelegates.TryGetValue(normalized, out var identity))
+            return identity;
+        if (typeName.Contains(".", StringComparison.Ordinal))
+            return normalized;
+
+        string owner = declaringNamespace ?? _namespaceName ?? string.Empty;
+        string localKey = NormalizeQualifiedTypeName(GetTypeIdentity(owner, typeName));
+        if (_qualifiedDelegates.TryGetValue(localKey, out identity))
+            return identity;
+
+        var imported = (_namespaceUsings.GetValueOrDefault(owner) ?? [])
+            .Select(ns => NormalizeQualifiedTypeName(GetTypeIdentity(ns, typeName)))
+            .Where(_qualifiedDelegates.ContainsKey)
+            .Select(key => _qualifiedDelegates[key])
+            .Distinct(StringComparer.Ordinal).ToList();
+        if (imported.Count == 1)
+            return imported[0];
+
+        var matches = _qualifiedDelegates.Values
+            .Where(candidate => GetShortTypeName(candidate) == typeName)
+            .Distinct(StringComparer.Ordinal).ToList();
+        return matches.Count == 1 ? matches[0] : typeName;
+    }
+
     private string ResolveQualifiedTypeIdentity(string typeName, string? declaringNamespace = null)
     {
         if (typeName.EndsWith("[]", StringComparison.Ordinal))
@@ -1442,6 +1486,9 @@ end
         if (TryGetGenericArguments(typeName, out var genericName, out var arguments))
             return genericName + "<" + string.Join(",", arguments.Select(argument => ResolveQualifiedTypeIdentity(argument, declaringNamespace))) + ">";
 
+        string delegateIdentity = ResolveQualifiedDelegateIdentity(typeName, declaringNamespace);
+        if (delegateIdentity != typeName || _delegateDeclarations.ContainsKey(delegateIdentity))
+            return delegateIdentity;
         string classIdentity = ResolveQualifiedClassIdentity(typeName, declaringNamespace);
         if (classIdentity != typeName || _classNamespaces.ContainsKey(classIdentity))
             return classIdentity;
@@ -1798,7 +1845,7 @@ end
         return $"{tpl}({string.Join(", ", new[] { recv }.Concat(args))})";
     }
 
-    private static bool TryGetCallableSignature(
+    private bool TryGetCallableSignature(
         string? type,
         out List<string> parameterTypes,
         out string returnType)
@@ -1816,10 +1863,22 @@ end
             parameterTypes = arguments;
             return true;
         }
-        if (genericName == "Func" && arguments.Count is >= 2 and <= 17)
+        if (genericName == "Func" && arguments.Count is >= 1 and <= 17)
         {
-            parameterTypes = arguments.Take(arguments.Count - 1).ToList();
-            returnType = arguments[^1];
+            parameterTypes = arguments.Count == 1 ? [] : arguments.Take(arguments.Count - 1).ToList();
+            returnType = ResolveQualifiedTypeIdentity(arguments[^1], _namespaceName);
+            for (int index = 0; index < parameterTypes.Count; index++)
+                parameterTypes[index] = ResolveQualifiedTypeIdentity(parameterTypes[index], _namespaceName);
+            return true;
+        }
+        string delegateIdentity = ResolveQualifiedDelegateIdentity(type, _namespaceName);
+        if (_delegateDeclarations.TryGetValue(delegateIdentity, out var declaration))
+        {
+            string declarationNamespace = _delegateNamespaces.GetValueOrDefault(delegateIdentity, _namespaceName ?? string.Empty);
+            parameterTypes = declaration.Params
+                .Select(parameter => ResolveQualifiedTypeIdentity(parameter.Type, declarationNamespace))
+                .ToList();
+            returnType = ResolveQualifiedTypeIdentity(declaration.ReturnType, declarationNamespace);
             return true;
         }
         return false;
