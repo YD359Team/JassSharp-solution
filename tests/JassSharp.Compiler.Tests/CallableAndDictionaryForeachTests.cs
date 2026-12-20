@@ -954,3 +954,46 @@ public sealed class NamedDelegateCodegenInferenceTests
     private static NsUnit Parse(string source) =>
         new Parser(new Lexer(source).Lex()).ParseNamespace();
 }
+
+
+public sealed class InterfaceMethodGroupTests
+{
+    [Fact]
+    public void InterfaceMethodGroup_BindsReceiverAndInfersCallbackResult()
+    {
+        var unit = Parse("""
+            namespace InterfaceMethodGroupTests
+            {
+                interface ITransformer
+                {
+                    int Transform(int value);
+                }
+
+                class Transformer : ITransformer
+                {
+                    int Transform(int value)
+                    {
+                        return value + 1;
+                    }
+                }
+
+                void OnStart()
+                {
+                    ITransformer transformer = new Transformer();
+                    Func<int, int> transform = transformer.Transform;
+                    var result = transform(41);
+                }
+            }
+            """);
+
+        var errors = Checker.Check(unit).Where(d => d.Severity == "error").ToArray();
+        Assert.Empty(errors);
+
+        var lua = new Codegen().Emit(unit);
+        Assert.Contains("__delegateReceiver:Transform(__delegateArg1)", lua);
+        Assert.Contains("local result = transform(41)", lua);
+    }
+
+    private static NsUnit Parse(string source) =>
+        new Parser(new Lexer(source).Lex()).ParseNamespace();
+}
