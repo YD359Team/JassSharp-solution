@@ -83,5 +83,6 @@
     <File Path="CHANGELOG.md" />
     <File Path="LICENSE.txt" />
     <File Path="README.md" />
+    <File Path="Version.props" />
   </Folder>
 </Solution>
