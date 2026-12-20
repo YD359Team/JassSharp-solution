@@ -41,6 +41,12 @@ Func<int, int> increment = (int value) =>
 
 int next = increment(41);
 
+Func<int> getValue = () =>
+{
+    return 42;
+};
+int value = getValue();
+
 Action<int> onDamage = ApplyDamage;
 Action<int> reset = Unit.Reset;
 Action<int> bound = unit.ApplyDamage;
@@ -55,7 +61,7 @@ Lambda parameter count and types are checked against the expected callback type.
 - \`var\` does not infer a delegate type from a lambda; declare \`Action<T>\` or \`Func<T, TResult>\` explicitly.
 - \`Action\` and \`Func\` support up to 16 parameters (\`Func\` also specifies a result type).
 - User-defined `delegate` declarations provide named callback signatures and work with lambdas, global functions, and method groups. Example: `delegate int DamageCalculator(unit target, int amount);`. Delegate types are erased during code generation; no runtime object is created.
-- Method groups support global functions, static methods, and instance methods; an instance method is bound to its receiver through a closure.
+- Method groups support global functions, static methods, instance methods, and interface methods; an instance method is bound to its receiver through a closure.
 - A lambda can be passed to a Warcraft native \`code\` parameter as a void callback. Native \`code\` has no signature metadata, so its parameter list cannot be validated strictly.
 
 ## Dictionary foreach
