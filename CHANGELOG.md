@@ -8,17 +8,14 @@ Versions follow Semantic Versioning.
 ## [Unreleased]
 
 ### Added
-- Validate known Warcraft callback contracts for method groups, lambdas, and named-delegate values while preserving raw `code` pass-through compatibility.
-
-
-### Added
 - Compile-time folding of `FourCC("ABCD")` literals into integer rawcode IDs; dynamic arguments continue to use the runtime helper.
 - Moved the initial built-in unit and ability rawcode catalogs into `Warcraft3.Units` and `Warcraft3.Abilities` standard-library modules; qualified imported rawcode constants are folded at compile time, replacing the compiler-specific `J.Units` / `J.Skills` special case.
 - Added a dedicated xUnit test project for compiler and Lua code-generation behavior, executed by CI.
 - Added signature/catalog coverage tests for the Warcraft III 3.0.0/3.0.1 native additions and explicit exclusion tests for unverified hidden/third-party natives.
 - Added bilingual Russian/English wiki guides and a Warcraft API audit documenting retail API coverage and exclusions.
 - Added a complete English README alongside the Russian README.
-- Added typed `Action` and `Func` callbacks plus user-defined named `delegate` declarations, including lambda and method-group signature checking, namespace/import resolution, and compiler regression tests.
+- Added typed `Action` and `Func` callbacks, including parameterless `Func<TResult>`, plus user-defined named `delegate` declarations. Codegen preserves delegate type identity across namespaces and infers invocation result types; lambda, method-group, and callback-contract behavior is covered by compiler regression tests.
+- Validate known Warcraft callback contracts for method groups, lambdas, and named-delegate values while preserving raw `code` pass-through compatibility.
 - Added compile-time `nameof` for validated identifiers, types, fields, and methods; the compiler emits string literals without runtime reflection.
 - Added dedicated regression tests for existing inferred and explicitly typed `Dictionary<TKey, TValue>` foreach support.
 - Added a repository-level .NET SDK pin for the latest .NET 11 servicing SDK and aligned CI with the .NET 11 SDK channel.
