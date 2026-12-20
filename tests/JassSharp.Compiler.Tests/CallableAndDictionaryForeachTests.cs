@@ -803,7 +803,7 @@ public sealed class GenericFuncZeroParameterTests
                     {
                         return 42;
                     };
-                    int result = getValue();
+                    var result = getValue();
                 }
             }
             """);
@@ -910,6 +910,45 @@ public sealed class GenericFuncZeroParameterTests
         var errors = Checker.Check(consumer, imports: [first, second])
             .Where(d => d.Severity == "error").ToArray();
         Assert.NotEmpty(errors);
+    }
+
+    private static NsUnit Parse(string source) =>
+        new Parser(new Lexer(source).Lex()).ParseNamespace();
+}
+
+
+public sealed class NamedDelegateCodegenInferenceTests
+{
+    [Fact]
+    public void NamedDelegateReturningGenericCollection_InfersCallAndMemberTypes()
+    {
+        var unit = Parse("""
+            namespace NamedDelegateCodegenInferenceTests
+            {
+                delegate List<int> CollectionFactory();
+
+                List<int> CreateItems()
+                {
+                    List<int> items = new List<int>();
+                    items.Add(7);
+                    return items;
+                }
+
+                void OnStart()
+                {
+                    CollectionFactory factory = CreateItems;
+                    var items = factory();
+                    int count = items.Count;
+                }
+            }
+            """);
+
+        var errors = Checker.Check(unit).Where(d => d.Severity == "error").ToArray();
+        Assert.Empty(errors);
+
+        var lua = new Codegen().Emit(unit);
+        Assert.Contains("local items = factory()", lua);
+        Assert.Contains("local count =", lua);
     }
 
     private static NsUnit Parse(string source) =>
