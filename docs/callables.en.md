@@ -31,7 +31,7 @@ VisitUnit((unit target) =>
 
 ## Func
 
-\`Func<T1, ..., TResult>\` describes a function with one or more parameters and a return value. The last type argument is the result type.
+\`Func<TResult>\` describes a parameterless function with a return value. \`Func<T1, ..., TResult>\` describes a function with one or more parameters and a return value. The last type argument is the result type.
 
 ~~~csharp
 Func<int, int> increment = (int value) =>
@@ -58,9 +58,9 @@ Lambda parameter count and types are checked against the expected callback type.
 
 - Lambda parameters must have explicit types.
 - Lambdas must use a block body enclosed in braces.
-- \`var\` does not infer a delegate type from a lambda; declare \`Action<T>\` or \`Func<T, TResult>\` explicitly.
-- \`Action\` and \`Func\` support up to 16 parameters (\`Func\` also specifies a result type).
-- User-defined `delegate` declarations provide named callback signatures and work with lambdas, global functions, and method groups. Example: `delegate int DamageCalculator(unit target, int amount);`. Delegate types are erased during code generation; no runtime object is created.
+- \`var\` does not infer the delegate type from a lambda itself; declare \`Action<T>\` or \`Func<T, TResult>\` explicitly. The result type of an invocation on a typed \`Func\` or named-delegate variable is inferred.
+- \`Action\` and \`Func\` support up to 16 parameters. \`Func<TResult>\` is the parameterless \`Func\` form; other forms use the last type argument as the result type.
+- User-defined `delegate` declarations provide named callback signatures and work with lambdas, global functions, and method groups. Example: `delegate int DamageCalculator(unit target, int amount);`. Delegate types are erased during code generation; no runtime object is created. The compiler still retains their signatures for call checking and result-type inference.
 - Method groups support global functions, static methods, instance methods, and interface methods; an instance method is bound to its receiver through a closure.
 - A lambda can be passed to a Warcraft native \`code\` parameter as a void callback. Native \`code\` has no signature metadata, so its parameter list cannot be validated strictly.
 
