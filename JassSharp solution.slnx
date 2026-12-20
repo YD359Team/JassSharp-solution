@@ -40,6 +40,7 @@
   </Folder>
   <Folder Name="/tests/">
     <File Path="tests/run-smoke.ps1" />
+    <Project Path="tests/JassSharp.Compiler.Tests/JassSharp.Compiler.Tests.csproj" />
   </Folder>
   <Folder Name="/tests/fixtures/">
     <File Path="tests/fixtures/ArrayTypeMismatchSmoke.w3js" />

@@ -1,0 +1,93 @@
+# Tooling and tests
+
+## CLI
+
+Main commands:
+
+~~~powershell
+dotnet run --project src/JassSharp.Compiler -- check path/to/File.w3js
+dotnet run --project src/JassSharp.Compiler -- build path/to/File.w3js --target lua
+dotnet run --project src/JassSharp.Compiler -- map --project path/to/Project
+~~~
+
+- check — syntax and semantic validation.
+- build — generate Lua for an individual source file.
+- map — build a Warcraft III or standalone project using jasssharp.json.
+
+For a Warcraft III project, --run can launch the game if its path is configured. Headless projects do not support map --run.
+
+## Project configuration
+
+Main jasssharp.json properties:
+
+| Property | Purpose |
+|---|---|
+| mode | wc3 or headless; defaults to wc3 |
+| target | Output target; currently lua |
+| entry | Main source file; if omitted, the src directory is processed |
+| output | Lua output path for a headless project |
+| map | Extracted map directory or .w3x file |
+| mpqTool | MPQ packer used to package a map |
+| game | Warcraft III path for --run |
+| strictUnknownCalls | Treat unknown calls as errors |
+
+Paths can be relative to the project directory. Do not configure game in a headless project.
+
+## Visual Studio Code
+
+The extension source is in src/jasssharp-vscode.
+
+~~~powershell
+cd src/jasssharp-vscode
+npm.cmd ci
+npm.cmd test
+npm.cmd run package
+~~~
+
+Settings:
+
+- jasssharp.compilerPath — path to jasssharp.exe or jasssharp.dll; an empty value searches PATH.
+- jasssharp.projectFile — name or path of jasssharp.json.
+- jasssharp.gamePath — Warcraft III executable path.
+- jasssharp.editorPath — World Editor executable path.
+- jasssharp.mpqToolPath — MPQ tool path.
+
+The extension provides syntax highlighting, IntelliSense, hover, diagnostics for saved files, semantic highlighting, Allman formatting, Lua/map build commands, and map launch commands.
+
+## Compiler tests
+
+Unit tests:
+
+~~~powershell
+dotnet test tests/JassSharp.Compiler.Tests/JassSharp.Compiler.Tests.csproj -c Release
+~~~
+
+Smoke tests:
+
+~~~powershell
+./tests/run-smoke.ps1
+~~~
+
+The smoke suite checks valid and invalid programs, type diagnostics, namespaces, interfaces, hooks, collections, Warcraft API, standard libraries, and Lua code generation.
+
+Lua runtime integration tests run on Linux with Lua 5.3:
+
+~~~bash
+bash ./tests/run-lua-runtime-smoke.sh
+~~~
+
+This suite executes generated Lua and verifies hook-chain and string-function behavior, rather than only checking for expected output fragments.
+
+## CI and releases
+
+The .github/workflows/release.yml workflow runs on pushes, pull requests, and Git tags. It runs compiler unit/smoke tests, Lua runtime integration tests, VS Code extension tests, VSIX packaging, and compiler publishing.
+
+A release is created by pushing a v<Version> Git tag. The version must match Version.props; release notes are extracted from the corresponding CHANGELOG.md section. After CI passes, the compiler archive and VSIX are attached to the GitHub Release.
+
+## Troubleshooting
+
+1. Run check first to separate syntax and semantic errors from map packaging errors.
+2. Build an individual Lua file and inspect the output under bin.
+3. For runtime issues, inspect the generated Lua in Warcraft III or run a suitable test under Lua 5.3.
+4. For unknown native functions, verify the signature in common.j for the target game version. Do not add hidden APIs without testing them in the client.
+5. When changing the compiler, add a regression test before updating the documentation.

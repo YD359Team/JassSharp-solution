@@ -1,0 +1,81 @@
+namespace Warcraft3.Units
+{
+    // Standard Warcraft III unit type rawcodes.
+    // These are compile-time constants, not runtime object-data lookups.
+
+    // Human
+    const int Peasant = 'hpea';
+    const int Footman = 'hfoo';
+    const int Rifleman = 'hrif';
+    const int Knight = 'hkni';
+    const int Priest = 'hmpr';
+    const int Sorceress = 'hsor';
+    const int SpellBreaker = 'hspt';
+    const int FlyingMachine = 'hgyr';
+    const int MortarTeam = 'hmtm';
+    const int SiegeEngine = 'hmtt';
+    const int GryphonRider = 'hgry';
+    const int DragonhawkRider = 'hdhw';
+    const int Militia = 'hmil';
+    const int WaterElemental = 'hwat';
+    const int Phoenix = 'hphx';
+    const int Paladin = 'Hpal';
+    const int Archmage = 'Hamg';
+    const int MountainKing = 'Hmkg';
+    const int BloodMage = 'Hblm';
+
+    // Orc
+    const int Peon = 'opeo';
+    const int Grunt = 'ogru';
+    const int Raider = 'orai';
+    const int Tauren = 'otau';
+    const int Headhunter = 'ohun';
+    const int Berserker = 'otbk';
+    const int KodoBeast = 'okod';
+    const int WindRider = 'owyv';
+    const int Batrider = 'otbr';
+    const int WitchDoctor = 'odoc';
+    const int Shaman = 'oshm';
+    const int SpiritWalker = 'ospw';
+    const int Demolisher = 'ocat';
+    const int Blademaster = 'Obla';
+    const int FarSeer = 'Ofar';
+    const int TaurenChieftain = 'Otch';
+    const int ShadowHunter = 'Oshd';
+
+    // Night Elf
+    const int Wisp = 'ewsp';
+    const int Archer = 'earc';
+    const int Huntress = 'esen';
+    const int Dryad = 'edry';
+    const int DruidOfTheClaw = 'edoc';
+    const int DruidOfTheTalon = 'edot';
+    const int Hippogryph = 'ehip';
+    const int HippogryphRider = 'ehpr';
+    const int MountainGiant = 'emtg';
+    const int Chimaera = 'echm';
+    const int FaerieDragon = 'efdr';
+    const int GlaiveThrower = 'ebal';
+    const int KeeperOfTheGrove = 'Ekee';
+    const int PriestessOfTheMoon = 'Emoo';
+    const int DemonHunter = 'Edem';
+    const int Warden = 'Ewar';
+
+    // Undead
+    const int Acolyte = 'uaco';
+    const int Shade = 'ushd';
+    const int Ghoul = 'ugho';
+    const int Necromancer = 'unec';
+    const int Abomination = 'uabo';
+    const int Banshee = 'uban';
+    const int Gargoyle = 'ugar';
+    const int CryptFiend = 'ucry';
+    const int FrostWyrm = 'ufro';
+    const int MeatWagon = 'umtw';
+    const int ObsidianStatue = 'uobs';
+    const int Skeleton = 'uske';
+    const int DeathKnight = 'Udea';
+    const int Lich = 'Ulic';
+    const int Dreadlord = 'Udre';
+    const int CryptLord = 'Ucrl';
+}

@@ -1,0 +1,343 @@
+# JASS#
+
+[Русский](README.md) | **English**
+
+[Documentation wiki](docs/wiki/README.md)
+
+[Publishing the VS Code extension](docs/publishing-vscode-marketplace.en.md)
+
+[Warcraft III static data](docs/warcraft-static-data.en.md)
+
+JASS# is a C#-style language for Warcraft III Reforged scripting and standalone compilation of <code>.w3js</code> source files to Lua.
+
+The repository contains a .NET 11 compiler/CLI and a Visual Studio Code extension with syntax highlighting, IntelliSense, diagnostics, formatting, and build commands.
+
+## Requirements
+
+Building the compiler requires the .NET 11 SDK. The repository pins the current servicing SDK in the root <code>global.json</code> and allows newer .NET 11 feature bands and patch releases.
+
+## Version and changelog
+
+The root [Version.props](Version.props) file is the single source of version information. MSBuild reads the compiler version from it; the extension synchronization script updates <code>package.json</code> and <code>package-lock.json</code> before compilation and VSIX packaging. A GitHub Release must use the <code>v&lt;Version&gt;</code> tag matching this file.
+
+All changes are tracked in [CHANGELOG.md](CHANGELOG.md).
+
+Pushing a <code>v&lt;Version&gt;</code> Git tag starts CI. CI verifies the tag against <code>Version.props</code>, runs compiler and Lua runtime tests, extracts the matching section from <code>CHANGELOG.md</code>, and creates a GitHub Release. A missing or empty changelog section blocks publication. The release includes a Windows x64 compiler archive (framework-dependent; requires the .NET 11 Runtime) and a VS Code <code>.vsix</code> package. Stable tags also publish the extension to the Visual Studio Code Marketplace through GitHub Actions OIDC Trusted Publishing.
+
+## Features
+
+- Classes, fields, methods, constructors, static methods, and expression-bodied methods (<code>int Add(int a, int b) =&gt; a + b;</code>); single class inheritance; multiple interface inheritance/implementation with contract validation.
+- Warcraft III type compatibility, including the <code>handle → agent → widget → unit/item/destructable</code> hierarchy and the <code>HandleId</code> property on handle subtypes.
+- <code>break</code>, <code>continue</code>, and <code>return;</code> control flow in loops and void methods.
+- Primitive types <code>int</code>, <code>float</code>, <code>bool</code>, and <code>string</code>, plus Warcraft III handle types.
+- Local variable type inference with <code>var</code>.
+- Type compatibility checks and diagnostics for invalid assignments and calls.
+- Overloaded arithmetic, comparison, and user-defined operators.
+- Function Hooks for global and Warcraft III native functions, with typed <code>original(...)</code> calls and deterministic hook ordering.
+- Arrays and jagged arrays (<code>T[][]</code>) with zero-based indexing in source code.
+- Compile-time folding of literal <code>FourCC("hfoo")</code> calls into integer rawcode IDs; dynamic values remain runtime calls.
+- Built-in unit and ability rawcode catalogs in the `Warcraft3.Units` and `Warcraft3.Abilities` modules; constants are folded at compile time.
+- <code>while</code>, <code>do while</code>, <code>for</code>, and <code>foreach</code> loops (Lua backend), including <code>Dictionary&lt;TKey, TValue&gt;</code> iteration with inferred <code>KeyValuePair&lt;TKey, TValue&gt;</code> values.
+- Typed callbacks through <code>Action</code> and <code>Func</code>, with lambda parameter and return-type validation.
+- Namespaces, <code>using</code> directives, and cross-file dependency resolution.
+- <code>check</code> and <code>build</code> validate conflicts in the current namespace and its imports; map builds validate all included namespaces. The compiler detects collisions between identifiers in generated Lua. Functions, classes, global fields, and generated enum names are emitted without namespace qualification; top-level constants are Lua <code>local</code> variables and can shadow later chunks. Such conflicts are reported instead of silently overwriting or shadowing symbols. <code>OnInit</code> receives a namespace prefix, while hooks are intentionally grouped by target function name. This prevents collisions but does not yet provide separate runtime tables for namespaces.
+- Built-in Warcraft III API support and standard libraries for <code>Math</code>, <code>Strings</code>, <code>Color</code>, vectors, geometry, timers, groups, abilities, floating text, lightning, extended inventory, talents, RPG integration, effects, camera/audio settings, and the Frame API.
+
+Lua is the only JASS# backend. vJASS/JASS generation and conditional compilation for those targets are not part of the language.
+
+## Warcraft III Reforged 3.0.x API
+
+- [Warcraft III 3.0.0 API](docs/warcraft-3-0-0.md) — attack control, auras, ability cooldowns, and special-effect animations.
+- [Warcraft III 3.0.1 API](docs/warcraft-3-0-1.md) — healing, talents, equipment, effects, and camera controls.
+- [Warcraft API audit for 0.1.1](docs/warcraft-api-audit-0.1.1.en.md) — coverage verification and unconfirmed natives.
+- [Object-data field constants](docs/object-data-fields.md) — ability, item, and unit field constants for generic field natives.
+- [Reforged gameplay stats](docs/reforged-gameplay-stats.md) — Ability Amp, Ability Vamp, Ability Speed, Mana Efficiency, critical stats, and Resolve; unconfirmed native APIs are intentionally excluded.
+- [Warcraft III handle types and control flow](docs/handle-types-and-control-flow.md) — handle hierarchy, <code>HandleId</code>, <code>break</code>, <code>continue</code>, and <code>return;</code>.
+- [Classes and interfaces](docs/classes-and-interfaces.md) — class inheritance, interface inheritance/implementation, contract validation, and Lua code generation.
+- [Function hooks](docs/function-hooks.md) — intercept global and native functions, call <code>original(...)</code>, and control hook ordering.
+
+## Frame API and Lua backend
+
+Instance fields referenced inside methods are emitted as <code>self.&lt;field&gt;</code> according to the Lua calling convention. Frame API smoke tests verify correct qualification of handle, trigger, and action fields. See the [Frame API documentation](docs/frames.md).
+
+## Repository layout
+
+- <code>src/JassSharp.Compiler</code> — compiler, semantic analysis, and CLI.
+- <code>src/jasssharp-vscode</code> — Visual Studio Code extension.
+- <code>standard-library</code> — standard library source files, including <code>Math</code>, <code>Strings</code>, and Warcraft III Frame API wrappers. See [strings](docs/strings.md), [math and operators](docs/operators-and-math.md), [2D geometry](docs/geometry.md), [timers](docs/timers.md), [unit groups](docs/groups.md), [abilities](docs/abilities.md), [frames](docs/frames.md), [colors](docs/colors.md), [floating text](docs/floating-text.md), [lightning](docs/lightning.md), [inventory and talents](docs/inventory-rpg.md), [combat and RPG stats](docs/rpg-stats.md), [special effects](docs/effects.md), and [camera/audio](docs/camera-audio.md).
+- <code>samples</code> — example projects.
+- <code>tests</code> — compiler smoke fixtures and runtime integration tests.
+- <code>docs</code> — language and API documentation, including [string operations](docs/strings.md) and [Lua interop](docs/lua-interop.md). The language supports <code>while</code>, <code>do while</code>, <code>for</code>, and <code>foreach</code>; Lua-specific escape hatches are described in [Lua interop](docs/lua-interop.md).
+
+## Build the compiler
+
+Install the .NET SDK matching the target framework, then run:
+
+~~~powershell
+dotnet build "JassSharp solution.slnx" -c Release
+~~~
+
+Run the CLI through the project:
+
+~~~powershell
+dotnet run --project src/JassSharp.Compiler -- check samples/fireball.w3js
+dotnet run --project src/JassSharp.Compiler -- build samples/fireball.w3js --target lua
+~~~
+
+The <code>build</code> command writes the generated Lua file to a <code>bin</code> directory next to the source file.
+
+## Project modes
+
+The project mode is configured by the <code>mode</code> property in the root <code>jasssharp.json</code>. If the file or the property is missing, the CLI defaults to <code>wc3</code>. New projects should set the mode explicitly.
+
+Unknown function calls are warnings by default. This preserves compatibility with external Lua functions that are not declared in JASS#. To treat unknown calls as errors in <code>check</code>, <code>build</code>, and <code>map</code>, enable this setting:
+
+~~~json
+{
+  "strictUnknownCalls": true
+}
+~~~
+
+The option also applies to <code>headless</code> mode. It checks unknown function calls and unresolved method calls on objects whose types can be determined statically. Unknown identifiers and calls on objects with an unknown inferred type are diagnosed separately.
+
+### Create a Warcraft III project — <code>wc3</code>
+
+Recommended layout:
+
+~~~text
+MyWarcraftMap/
+├── jasssharp.json
+├── src/
+│   └── Main.w3js
+├── map/
+│   ├── war3map.w3i
+│   ├── war3map.doo
+│   ├── war3map.w3u
+│   └── ... other extracted map files
+├── tools/
+│   └── mpqtool.exe
+├── obj/                 # generated by the compiler
+└── bin/                 # generated by the compiler
+~~~
+
+Create the directories and project configuration with PowerShell:
+
+~~~powershell
+$project = "MyWarcraftMap"
+New-Item -ItemType Directory -Force "$project/src", "$project/map", "$project/tools" | Out-Null
+
+@'
+{
+  "mode": "wc3",
+  "map": "map",
+  "target": "lua",
+  "entry": "src/Main.w3js",
+  "mpqTool": "tools/mpqtool.exe",
+  "game": ""
+}
+'@ | Set-Content -Encoding utf8 "$project/jasssharp.json"
+~~~
+
+Copy the **contents of the extracted map** into <code>map/</code>, including the required <code>war3map.w3i</code>, and place the MPQ packer at the path specified by <code>mpqTool</code>. Instead of a map directory, the <code>map</code> property can point to an existing <code>.w3x</code> file. Editing an existing archive requires <code>mpqcli</code> or <code>MPQEditor</code> (configure the path through <code>mpqcli</code> or <code>mpqEditor</code>, or make the tool available in <code>PATH</code>). The <code>game</code> property may remain empty: the Warcraft III executable path is only required when running a build with <code>--run</code>. Alternatively, set the <code>JASSSHARP_GAME</code> environment variable.
+
+Minimal <code>src/Main.w3js</code>:
+
+~~~csharp
+namespace MyWarcraftMap
+{
+    using Warcraft3;
+
+    void OnInit()
+    {
+        // Initialize map logic.
+    }
+}
+~~~
+
+Build from the project root:
+
+~~~powershell
+$compilerProject = "C:\path\to\JassSharp-solution\src\JassSharp.Compiler"
+dotnet run --project $compilerProject -- map --project .
+~~~
+
+The result is <code>bin/JassSharpMap.w3x</code>. To launch the map after building, set <code>game</code> in the configuration and add <code>--run</code>. If <code>entry</code> is omitted, the compiler builds all <code>.w3js</code> files under <code>src/</code> and its subdirectories.
+
+### Create a standalone project — <code>headless</code>
+
+This mode does not require Warcraft III, a map, World Editor, or MPQ tools.
+
+Layout:
+
+~~~text
+MyLuaProject/
+├── jasssharp.json
+├── src/
+│   └── Main.w3js
+└── bin/                 # generated by the compiler
+~~~
+
+Create the directories and <code>jasssharp.json</code>:
+
+~~~powershell
+$project = "MyLuaProject"
+New-Item -ItemType Directory -Force "$project/src" | Out-Null
+
+@'
+{
+  "mode": "headless",
+  "target": "lua",
+  "entry": "src/Main.w3js",
+  "output": "bin/Main.lua"
+}
+'@ | Set-Content -Encoding utf8 "$project/jasssharp.json"
+~~~
+
+Example <code>src/Main.w3js</code>:
+
+~~~csharp
+namespace MyLuaProject
+{
+    public int Add(int left, int right) => left + right;
+
+    public void Run()
+    {
+        Print(Add(2, 3));
+    }
+}
+~~~
+
+Build from the project root:
+
+~~~powershell
+$compilerProject = "C:\path\to\JassSharp-solution\src\JassSharp.Compiler"
+dotnet run --project $compilerProject -- map --project .
+~~~
+
+The result is <code>bin/Main.lua</code>. If <code>entry</code> is omitted, the compiler processes all <code>.w3js</code> files under <code>src/</code> and its subdirectories. If <code>output</code> is omitted, the default is <code>bin/&lt;project-name&gt;.lua</code>.
+
+In <code>headless</code> mode, Warcraft III entry points <code>config()</code> and <code>main()</code> are not generated; source files do not need to declare <code>main</code>, <code>config</code>, or <code>OnInit</code>. Ordinary functions remain available in the Lua module but are not invoked automatically. The built-in <code>Print(...)</code> is translated to Lua <code>print(...)</code>. The <code>map --run</code> command is not supported in this mode.
+
+### Warcraft III module
+
+The Warcraft III API is not imported implicitly in <code>headless</code> mode. To use Warcraft III types, native functions, constants, and extended members, add:
+
+~~~csharp
+using Warcraft3;
+~~~
+
+This enables compiler validation of Warcraft III symbols; it does not embed the Warcraft runtime into a standalone Lua output.
+
+## Expression-bodied methods
+
+Single-expression method and function bodies are supported:
+
+~~~csharp
+int Add(int a, int b) => a + b;
+~~~
+
+See [Expression-bodied methods](docs/expression-bodied-methods.md) for details and limitations.
+
+## Arrays and foreach
+
+Arrays declare their element type. Jagged arrays are supported:
+
+~~~csharp
+int[][] matrix = new int[][];
+matrix[0] = new int[];
+matrix[0][1] = 42;
+
+foreach (var row in matrix)
+{
+    Print(row[0]);
+}
+~~~
+
+Source-level JASS# arrays use zero-based indices; the Lua backend applies the required index adjustment. For arrays, <code>foreach</code> generates an indexed Lua loop. For Warcraft III <code>group</code> values, it uses <code>ForGroup</code> and <code>GetEnumUnit()</code>. The iteration variable can be declared with <code>var</code>.
+
+<code>foreach</code> is supported by the Lua backend. Its collection must be an array or a <code>group</code> with <code>using Warcraft3;</code> enabled.
+
+## Visual Studio Code extension
+
+The extension source is in <code>src/jasssharp-vscode</code>.
+
+~~~powershell
+cd src/jasssharp-vscode
+npm.cmd install
+npm.cmd run compile
+npm.cmd run package
+~~~
+
+Install the generated VSIX through **Extensions → … → Install from VSIX…**.
+
+Main settings:
+
+- <code>jasssharp.compilerPath</code> — path to <code>jasssharp.exe</code> or <code>jasssharp.dll</code>; an empty value searches <code>PATH</code>.
+- <code>jasssharp.projectFile</code> — project configuration file name or path; defaults to <code>jasssharp.json</code>.
+- <code>jasssharp.gamePath</code> — Warcraft III executable path for <code>wc3</code> operations.
+- <code>jasssharp.editorPath</code> — World Editor executable path.
+- <code>jasssharp.mpqToolPath</code> — path to an MPQ tool.
+
+The extension diagnoses saved files and provides completion, hover, semantic highlighting, and formatting. Opening braces are moved to the Allman (C#) style when <code>{</code> is typed; **Format Document** applies the style to the entire file. **Build Lua** is available in both <code>wc3</code> and <code>headless</code> projects.
+
+## Tests
+
+Run compiler smoke scenarios from the repository root:
+
+~~~powershell
+./tests/run-smoke.ps1
+~~~
+
+The script builds the compiler and checks semantic errors, operators, headless mode without Warcraft entry points, arrays, <code>foreach</code>, expression-bodied methods, and standard-library game modules. The compiler unit-test project is located at <code>tests/JassSharp.Compiler.Tests</code>; run it with:
+
+~~~powershell
+dotnet test tests/JassSharp.Compiler.Tests/JassSharp.Compiler.Tests.csproj -c Release
+~~~
+
+The extension is tested with <code>npm test</code> and packaged with <code>npm run package</code>.
+
+A separate Linux CI job executes generated Lua with Lua 5.3 and verifies actual hook-chain behavior, including cross-module ordering, early returns, native delegation, and one-time finalization. Runtime tests also cover Unicode indexing and overlapping matches in <code>Strings.LastIndexOf</code>. Run this locally with <code>bash ./tests/run-lua-runtime-smoke.sh</code> when the .NET SDK and Lua 5.3 are installed.
+
+## Destructors and resource cleanup
+
+A class can declare a destructor using C#-style syntax:
+
+~~~csharp
+public class TemporaryResource
+{
+    public TemporaryResource()
+    {
+    }
+
+    ~TemporaryResource()
+    {
+        // Release Warcraft III resources.
+    }
+}
+
+public void Example()
+{
+    TemporaryResource resource = new TemporaryResource();
+    resource.Dispose();
+}
+~~~
+
+A JASS# destructor is an **explicit cleanup mechanism**, not a CLR finalizer: the Lua/Warcraft III garbage collector does not invoke it automatically. The compiler translates <code>~TemporaryResource()</code> into an ordinary instance method named <code>Dispose()</code>, which must be called explicitly. A destructor takes no arguments, returns no value, and cannot be <code>static</code>, <code>public</code>, or <code>private</code>. A class cannot declare both <code>~TypeName()</code> and a separate <code>Dispose()</code> method. Calling <code>Dispose()</code> more than once executes the destructor body again; classes that require idempotent cleanup must guard repeated calls themselves.
+
+## Numeric literals and bitwise operations
+
+Integer literals support decimal and hexadecimal notation: <code>42</code>, <code>0x2A</code>, <code>0xFFFFFFFF</code>. Hexadecimal literals have type <code>int</code> and are interpreted as 32-bit two's-complement values: <code>0xFFFFFFFF</code> is <code>-1</code>, and <code>0x80000000</code> is <code>int.MinValue</code>. Hex values above <code>0xFFFFFFFF</code> and positive decimal integer literals above <code>int.MaxValue</code> are rejected by type checking. The literal <code>-2147483648</code> is supported as the minimum <code>int</code> value. <code>float</code> literals are checked for overflow and for loss of a non-zero value when converted to 32-bit float.
+
+The following bitwise operations are available for <code>int</code>:
+
+- <code>a &lt;&lt; n</code> — left shift.
+- <code>a &gt;&gt; n</code> — logical right shift with zero fill.
+- <code>a &amp; b</code> — bitwise AND.
+- <code>a ^ b</code> — bitwise XOR.
+- <code>a | b</code> — bitwise OR.
+
+Compound assignments <code>&lt;&lt;=</code>, <code>&gt;&gt;=</code>, <code>&amp;=</code>, <code>^=</code>, and <code>|=</code> are supported. Both operands must be <code>int</code>; implicit conversion from <code>float</code> to <code>int</code> is not performed.
+
+Operator precedence, from highest to lowest: shifts, relational comparisons, equality, <code>&amp;</code>, <code>^</code>, <code>|</code>, logical <code>&amp;&amp;</code>, logical <code>||</code>. Binary operators at the same precedence level associate from left to right. A shift with a negative bit count reverses direction; shifting by 32 bits or more produces zero.
+
+The Lua backend uses Lua 5.3 native bitwise operators. JASS# <code>^</code> is translated to Lua <code>~</code>, because Lua reserves <code>^</code> for exponentiation. Generated code does not use <code>bit32</code> or third-party libraries. Integer arithmetic wraps modulo 2³². Bitwise operations require integer operands; the compiler does not rely on implicit runtime conversion from float to integer. JASS# semantics target the 32-bit integers used by Warcraft III Reforged, not the standard 64-bit integer configuration of Lua 5.3.

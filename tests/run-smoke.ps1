@@ -20,6 +20,19 @@ if ($LASTEXITCODE -ne 0) {
     throw "Compiler build failed with exit code $LASTEXITCODE"
 }
 
+Write-Host "[1f] Compiling the published Warcraft III samples..."
+foreach ($sampleName in @("features.w3js", "fireball.w3js")) {
+    $samplePath = Join-Path $repoRoot ("samples/" + $sampleName)
+    $sampleOutput = dotnet run --configuration Release --no-build --project $project -- build $samplePath
+    if ($LASTEXITCODE -ne 0) {
+        throw "Warcraft III sample '$sampleName' failed to compile: $($sampleOutput -join [Environment]::NewLine)"
+    }
+    $sampleLuaPath = Join-Path $repoRoot ("samples/bin/" + [IO.Path]::GetFileNameWithoutExtension($sampleName) + ".lua")
+    if (-not (Test-Path $sampleLuaPath)) {
+        throw "Warcraft III sample '$sampleName' did not produce Lua output at '$sampleLuaPath'."
+    }
+}
+
 Write-Host "[1d] Verifying namespace-qualified functions, enums and ambiguous imports..."
 $qualifiedProject = Join-Path $PSScriptRoot "fixtures/NamespaceQualifiedFunctions"
 $qualifiedBuildOutput = dotnet run --configuration Release --no-build --project $project -- map --project $qualifiedProject
@@ -38,7 +51,7 @@ if (-not $qualifiedLua.Contains("(Colors_Red == Colors_Blue)")) {
     throw "Namespace-qualified enum members must resolve to the imported enum without changing its Lua ABI. Generated Lua: $qualifiedLua"
 }
 if (-not $qualifiedLua.Contains("return (BaseValue + Offset)")) {
-    throw "Namespace-qualified globals and constants must resolve to their existing Lua names. Generated Lua: $qualifiedLua"
+    throw "Namespace-qualified mutable globals and ordinary constants retain their existing Lua names. Generated Lua: $qualifiedLua"
 }
 if (-not $qualifiedLua.Contains("__jasssharp_type_9_MathTools_7_Counter.new(5)")) {
     throw "Namespace-qualified construction must resolve to the existing Lua class identifier. Generated Lua: $qualifiedLua"
@@ -1643,6 +1656,26 @@ if ($globalCollisionExitCode -eq 0 -or
     -not $globalCollisionText.Contains("Lua identifier 'Palette_ToString'") -or
     -not $globalCollisionText.Contains("Lua global symbol collision validation failed")) {
     throw "Map build must reject cross-namespace collisions in generated Lua globals, including enum helpers. Exit code: $globalCollisionExitCode. Output: $globalCollisionText"
+}
+
+Write-Host "[31/31] Verifying compile-time FourCC folding..."
+$fourCcFixture = Join-Path $PSScriptRoot "fixtures/FourCCCompileTimeSmoke.w3js"
+$fourCcBuild = dotnet run --configuration Release --no-build --project $project -- build $fourCcFixture --target lua
+if ($LASTEXITCODE -ne 0) {
+    throw "FourCC compile-time fixture failed to compile: $($fourCcBuild -join [Environment]::NewLine)"
+}
+$fourCcLuaPath = Join-Path $PSScriptRoot "fixtures/bin/FourCCCompileTimeSmoke.lua"
+if (-not (Test-Path $fourCcLuaPath)) {
+    throw "Expected generated FourCC Lua file was not created: $fourCcLuaPath"
+}
+$fourCcLua = Get-Content -LiteralPath $fourCcLuaPath -Raw
+if (-not $fourCcLua.Contains("1751543663") -or
+    -not $fourCcLua.Contains("1215324524") -or
+    -not $fourCcLua.Contains("1096969327") -or
+    -not $fourCcLua.Contains("FourCC(dynamicRawcode)") -or
+    $fourCcLua.Contains('FourCC("hfoo")') -or
+    $fourCcLua.Contains('FourCC("Hpal")')) {
+    throw "FourCC literals must become integer IDs while dynamic values remain runtime calls. Generated Lua: $fourCcLua"
 }
 
 $global:LASTEXITCODE = 0

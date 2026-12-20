@@ -1,0 +1,17 @@
+namespace FourCCCompileTimeSmoke
+{
+    using Warcraft3;
+    using Warcraft3.Units;
+    using Warcraft3.Abilities;
+
+    public void OnInit()
+    {
+        int footman = FourCC("hfoo");
+        int paladin = FourCC("Hpal");
+        string dynamicRawcode = "hfoo";
+        int dynamicId = FourCC(dynamicRawcode);
+        int literalRawcode = 'hfoo';
+        int namedRawcode = Warcraft3.Units.Footman;
+        int namedAbility = Warcraft3.Abilities.Bloodlust;
+    }
+}

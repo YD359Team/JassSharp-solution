@@ -14,7 +14,8 @@ public sealed class Parser(List<Token> tokens)
         var usings = new List<string>();
         var fields = new List<FieldDecl>();
         var interfaces = new List<InterfaceDecl>();
-        var ns = new NsUnit(name, usings, [], [], [], fields, [], interfaces);
+        var delegates = new List<DelegateDecl>();
+        var ns = new NsUnit(name, usings, [], [], [], fields, [], interfaces, delegates);
         while (!Accept("}"))
         {
             if (Peek.Kind == TokKind.Eof) throw new ParseException("незакрытый namespace", Peek.Line, Peek.Col);
@@ -30,9 +31,20 @@ public sealed class Parser(List<Token> tokens)
             var attrs = ParseAttributes();
             SkipVis();
             bool isHook = AcceptId("hook");
-            if (isHook && (CheckId("const") || CheckId("class") || CheckId("interface") || CheckId("enum")))
+            if (isHook && (CheckId("const") || CheckId("class") || CheckId("interface") || CheckId("enum") || CheckId("delegate")))
                 throw new ParseException("модификатор hook применим только к глобальным функциям", Peek.Line, Peek.Col);
-            if (CheckId("const"))
+            if (CheckId("delegate"))
+            {
+                Eat(TokKind.Id);
+                string returnType = ParseTypeName();
+                string delegateName = Eat(TokKind.Id).Text;
+                Expect("(");
+                var parameters = ParseParams();
+                Expect(")");
+                Expect(";");
+                delegates.Add(new DelegateDecl(returnType, delegateName, parameters));
+            }
+            else if (CheckId("const"))
             {
                 Eat(TokKind.Id);
                 ns.Consts.Add(new ConstDecl(Eat(TokKind.Id).Text, Eat(TokKind.Id).Text, AfterEq()));
@@ -282,10 +294,18 @@ public sealed class Parser(List<Token> tokens)
             {
                 "List" or "Queue" or "Stack" => 1,
                 "Dictionary" or "KeyValuePair" => 2,
+                "Action" => arguments.Count is >= 1 and <= 16 ? arguments.Count : -1,
+                "Func" => arguments.Count is >= 1 and <= 17 ? arguments.Count : -1,
                 _ => -1
             };
             if (expectedArity < 0)
-                throw new ParseException($"тип {typeName} не поддерживает параметры типа", Peek.Line, Peek.Col);
+                throw new ParseException(
+                    typeName switch
+                    {
+                        "Action" => "Action ожидает от 1 до 16 параметров типа",
+                        "Func" => "Func ожидает от 1 до 17 параметров типа",
+                        _ => $"тип {typeName} не поддерживает указанное количество параметров типа"
+                    }, Peek.Line, Peek.Col);
             if (arguments.Count != expectedArity)
                 throw new ParseException($"{typeName} ожидает {expectedArity} параметр(а) типа, получено {arguments.Count}", Peek.Line, Peek.Col);
 
@@ -332,7 +352,7 @@ public sealed class Parser(List<Token> tokens)
         // common types
         "int", "float", "bool", "void", "string", "var",
         // extended types
-        "List", "Queue", "Stack", "Dictionary", "KeyValuePair",
+        "List", "Queue", "Stack", "Dictionary", "KeyValuePair", "Action", "Func",
         // warctaft 3 types
         "ability", "abilitybooleanfield", "abilitybooleanlevelarrayfield", "abilitybooleanlevelfield", "abilityintegerfield",
         "abilityintegerlevelarrayfield", "abilityintegerlevelfield", "abilityrealfield", "abilityreallevelarrayfield",
@@ -855,6 +875,14 @@ public sealed class Parser(List<Token> tokens)
         {
             var interpolated = tokens[_i++];
             return ParseInterpolatedString(interpolated);
+        }
+        if (CheckId("nameof"))
+        {
+            var nameOfToken = Eat(TokKind.Id);
+            Expect("(");
+            var target = ParseExpr();
+            Expect(")");
+            return new NameOfExpr(target, nameOfToken.Line, nameOfToken.Col);
         }
         if (CheckId("new")) 
         { 

@@ -21,8 +21,12 @@ public sealed class Codegen
     private readonly Dictionary<string, string> _qualifiedFunctions = new(StringComparer.Ordinal);
     private readonly Dictionary<string, EnumDecl> _qualifiedEnums = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _qualifiedGlobals = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Expr> _qualifiedRawcodeConstants = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _qualifiedClasses = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _qualifiedInterfaces = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _qualifiedDelegates = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _delegateNamespaces = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, DelegateDecl> _delegateDeclarations = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _interfaceNamespaces = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _classNamespaces = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string[]> _namespaceUsings = new(StringComparer.Ordinal);
@@ -50,6 +54,13 @@ public sealed class Codegen
             foreach (var imported in imports)
             {
                 _namespaceUsings[imported.Name] = imported.Usings.ToArray();
+                foreach (var declaration in imported.Delegates ?? [])
+                {
+                    string identity = GetTypeIdentity(imported.Name, declaration.Name);
+                    _qualifiedDelegates[NormalizeQualifiedTypeName(identity)] = identity;
+                    _delegateNamespaces[identity] = imported.Name;
+                    _delegateDeclarations[identity] = declaration;
+                }
                 foreach (var contract in imported.Interfaces ?? [])
                 {
                     string identity = GetTypeIdentity(imported.Name, contract.Name);
@@ -84,7 +95,12 @@ public sealed class Codegen
                 foreach (var field in imported.Fields)
                     _qualifiedGlobals[imported.Name + "." + field.Name] = field.Name;
                 foreach (var constant in imported.Consts)
-                    _qualifiedGlobals[imported.Name + "." + constant.Name] = constant.Name;
+                {
+                    string key = NormalizeQualifiedTypeName(imported.Name + "." + constant.Name);
+                    _qualifiedGlobals[key] = constant.Name;
+                    if (constant.Value is RawExpr)
+                        _qualifiedRawcodeConstants[key] = constant.Value;
+                }
                 foreach (var fn in imported.Functions.Where(function => !function.IsHook))
                 {
                     _methods[fn.Name] = fn;
@@ -95,6 +111,13 @@ public sealed class Codegen
         }
 
         _namespaceUsings[unit.Name] = unit.Usings.ToArray();
+        foreach (var declaration in unit.Delegates ?? [])
+        {
+            string identity = GetTypeIdentity(unit.Name, declaration.Name);
+            _qualifiedDelegates[NormalizeQualifiedTypeName(identity)] = identity;
+            _delegateNamespaces[identity] = unit.Name;
+            _delegateDeclarations[identity] = declaration;
+        }
         foreach (var contract in unit.Interfaces ?? [])
         {
             string identity = GetTypeIdentity(unit.Name, contract.Name);
@@ -147,7 +170,12 @@ public sealed class Codegen
         foreach (var field in unit.Fields)
             _qualifiedGlobals[unit.Name + "." + field.Name] = field.Name;
         foreach (var constant in unit.Consts)
-            _qualifiedGlobals[unit.Name + "." + constant.Name] = constant.Name;
+        {
+            string key = NormalizeQualifiedTypeName(unit.Name + "." + constant.Name);
+            _qualifiedGlobals[key] = constant.Name;
+            if (constant.Value is RawExpr)
+                _qualifiedRawcodeConstants[key] = constant.Value;
+        }
         foreach (var fn in unit.Functions.Where(function => !function.IsHook))
         {
             _methods[fn.Name] = fn;
@@ -1039,6 +1067,23 @@ end
         return null;
     }
 
+    private string EmitBoundMethodGroup(Expr receiverExpression, FnDecl method)
+    {
+        string receiverName = "__delegateReceiver";
+        string[] parameters = Enumerable.Range(1, method.Params.Count)
+            .Select(index => "__delegateArg" + index.ToString(System.Globalization.CultureInfo.InvariantCulture))
+            .ToArray();
+        string arguments = string.Join(", ", parameters);
+        string invocation = $"{receiverName}:{method.Name}({arguments})";
+        string body = method.ReturnType == "void"
+            ? invocation
+            : "return " + invocation;
+
+        // Capture the receiver once. This preserves bound-method semantics even when
+        // the receiver expression has side effects or the callback outlives the scope.
+        return $"(function({receiverName}) return function({arguments}) {body} end end)({EmitExpr(receiverExpression)})";
+    }
+
     private bool TryGetClassField(string className, string fieldName, out string type)
     {
         string? current = className;
@@ -1180,6 +1225,9 @@ end
 
     private string? InferCallType(CallExpr expression)
     {
+        if (TryGetCallableSignature(InferType(expression.Callee), out _, out var callableReturnType))
+            return callableReturnType;
+
         if (expression.Callee is NameExpr name)
         {
             if (_methods.TryGetValue(name.Name, out var function))
@@ -1252,12 +1300,19 @@ end
     {
         NumExpr n => EmitNumber(n.Text),
         StrExpr s => $"\"{Esc(s.Text)}\"",
+        NameOfExpr n => $"\"{Esc(GetNameOfIdentifier(n.Target))}\"",
         InterpolatedExpr interpolated => EmitInterpolated(interpolated),
         RawExpr r => Rawcode.Pack(r.Id).ToString(),
         BoolExpr b => b.Value ? "true" : "false",
         NullExpr => "nil",
         ThisExpr => "self",
         NameExpr n when ShouldEmitCurrentField(n.Name) => $"self.{n.Name}",
+        NameExpr n when !_locals.ContainsKey(n.Name) && _classIdentity is not null &&
+                        FindClassMethod(_classIdentity, n.Name) is { IsStatic: true } staticMethod =>
+            $"{_classLuaSymbol ?? _className}.{staticMethod.Name}",
+        NameExpr n when _classIdentity is not null &&
+                        FindClassMethod(_classIdentity, n.Name) is { IsStatic: false } instanceMethod =>
+            EmitBoundMethodGroup(new ThisExpr(), instanceMethod),
         NameExpr n when !_locals.ContainsKey(n.Name) && n.Name == _className => _classLuaSymbol ?? n.Name,
         NameExpr n => n.Name,
 
@@ -1300,6 +1355,13 @@ end
 
         _ => throw new NotSupportedException(
             $"Unsupported expression node: {e.GetType().Name}")
+    };
+
+    private static string GetNameOfIdentifier(Expr target) => target switch
+    {
+        NameExpr name => name.Name,
+        MemberExpr member => member.Name,
+        _ => throw new NotSupportedException("nameof target must be an identifier or member access")
     };
 
     private string EmitLambda(LambdaExpr l)
@@ -1390,6 +1452,33 @@ end
         return imported.Count == 1 ? imported[0] : typeName;
     }
 
+    private string ResolveQualifiedDelegateIdentity(string typeName, string? declaringNamespace = null)
+    {
+        string normalized = NormalizeQualifiedTypeName(typeName);
+        if (_qualifiedDelegates.TryGetValue(normalized, out var identity))
+            return identity;
+        if (typeName.Contains(".", StringComparison.Ordinal))
+            return normalized;
+
+        string owner = declaringNamespace ?? _namespaceName ?? string.Empty;
+        string localKey = NormalizeQualifiedTypeName(GetTypeIdentity(owner, typeName));
+        if (_qualifiedDelegates.TryGetValue(localKey, out identity))
+            return identity;
+
+        var imported = (_namespaceUsings.GetValueOrDefault(owner) ?? [])
+            .Select(ns => NormalizeQualifiedTypeName(GetTypeIdentity(ns, typeName)))
+            .Where(_qualifiedDelegates.ContainsKey)
+            .Select(key => _qualifiedDelegates[key])
+            .Distinct(StringComparer.Ordinal).ToList();
+        if (imported.Count == 1)
+            return imported[0];
+
+        var matches = _qualifiedDelegates.Values
+            .Where(candidate => GetShortTypeName(candidate) == typeName)
+            .Distinct(StringComparer.Ordinal).ToList();
+        return matches.Count == 1 ? matches[0] : typeName;
+    }
+
     private string ResolveQualifiedTypeIdentity(string typeName, string? declaringNamespace = null)
     {
         if (typeName.EndsWith("[]", StringComparison.Ordinal))
@@ -1397,6 +1486,9 @@ end
         if (TryGetGenericArguments(typeName, out var genericName, out var arguments))
             return genericName + "<" + string.Join(",", arguments.Select(argument => ResolveQualifiedTypeIdentity(argument, declaringNamespace))) + ">";
 
+        string delegateIdentity = ResolveQualifiedDelegateIdentity(typeName, declaringNamespace);
+        if (delegateIdentity != typeName || _delegateDeclarations.ContainsKey(delegateIdentity))
+            return delegateIdentity;
         string classIdentity = ResolveQualifiedClassIdentity(typeName, declaringNamespace);
         if (classIdentity != typeName || _classNamespaces.ContainsKey(classIdentity))
             return classIdentity;
@@ -1433,9 +1525,18 @@ end
                 return ResolveQualifiedClassLuaName(qualifiedTypeMember[..separator]) + "." + qualifiedTypeMember[(separator + 1)..];
         }
 
-        if (TryGetQualifiedName(m, out var qualifiedGlobal) &&
-            _qualifiedGlobals.TryGetValue(qualifiedGlobal, out var resolvedGlobal))
-            return resolvedGlobal;
+        if (TryGetQualifiedName(m, out var qualifiedGlobal))
+        {
+            string normalizedGlobal = NormalizeQualifiedTypeName(qualifiedGlobal);
+            if (_qualifiedRawcodeConstants.TryGetValue(normalizedGlobal, out var constantValue))
+                return EmitExpr(constantValue);
+            if (_qualifiedGlobals.TryGetValue(normalizedGlobal, out var resolvedGlobal))
+                return resolvedGlobal;
+            if (_qualifiedFunctions.TryGetValue(qualifiedGlobal, out var resolvedFunction))
+                return resolvedFunction;
+            if (_qualifiedFunctions.TryGetValue(normalizedGlobal, out resolvedFunction))
+                return resolvedFunction;
+        }
 
         if (TryGetQualifiedName(m, out var qualifiedEnumMember))
         {
@@ -1476,18 +1577,6 @@ end
             return $"#{receiver}";
         }
 
-        // Built-in J.Units.XXX / J.Skills.XXX rawcode constants
-        if (m.Object is MemberExpr mid && mid.Object is NameExpr j && j.Name == "J")
-        {
-            string? code = null;
-            if (mid.Name == "Units" && StandardRawcodes.Units.TryGetValue(m.Name, out var ucode))
-                code = ucode;
-            else if (mid.Name == "Skills" && StandardRawcodes.Skills.TryGetValue(m.Name, out var acode))
-                code = acode;
-            if (code is not null)
-                return Rawcode.Pack(code).ToString();
-        }
-
         // Enum.Member → Enum_Member
         if (m.Object is NameExpr ne && _enums.TryGetValue(ne.Name, out var en))
         {
@@ -1496,6 +1585,11 @@ end
         }
 
         var rt = RecvType(m.Object);
+        if (rt is not null && FindClassMethod(rt, m.Name) is { IsStatic: false } instanceMethod)
+            return EmitBoundMethodGroup(m.Object, instanceMethod);
+        if (rt is not null && FindInterfaceMethod(rt, m.Name) is { } interfaceMethod)
+            return EmitBoundMethodGroup(m.Object, interfaceMethod);
+
         var prop = rt is null ? null : NativeTable.Find(rt, m.Name);
         var recv = EmitExpr(m.Object);
         if (prop?.Kind is MemberKind.GetSet or MemberKind.GetOnly)
@@ -1505,6 +1599,15 @@ end
 
     private string EmitCall(CallExpr c)
     {
+        // Fold literal FourCC values at compile time. Dynamic values keep the Warcraft Lua helper.
+        if (c.Callee is NameExpr { Name: "FourCC" } &&
+            c.Args is [StrExpr rawcode] &&
+            rawcode.Text.Length == 4 &&
+            rawcode.Text.All(char.IsAscii))
+        {
+            return Rawcode.Pack(rawcode.Text).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
         // Built-in generic collection operations.
         if (c.Callee is MemberExpr collectionMember &&
             RecvType(collectionMember.Object) is { } collectionType &&
@@ -1604,6 +1707,8 @@ end
             var prop = rt is null ? null : NativeTable.Find(rt, mem.Name);
             var recv = EmitExpr(mem.Object);
             var args = c.Args.Select(EmitExpr).ToList();
+            if (TryGetCallableSignature(InferMemberType(mem), out _, out _))
+                return $"{recv}.{mem.Name}({string.Join(", ", args)})";
             if (prop?.Kind == MemberKind.Method) return Apply(prop.Read, recv, args);
 
             bool isDeclaredStaticMethod =
@@ -1738,6 +1843,45 @@ end
         }
 
         return $"{tpl}({string.Join(", ", new[] { recv }.Concat(args))})";
+    }
+
+    private bool TryGetCallableSignature(
+        string? type,
+        out List<string> parameterTypes,
+        out string returnType)
+    {
+        parameterTypes = [];
+        returnType = "void";
+        if (type is null)
+            return false;
+        if (type == "Action")
+            return true;
+        string delegateIdentity = ResolveQualifiedDelegateIdentity(type, _namespaceName);
+        if (_delegateDeclarations.TryGetValue(delegateIdentity, out var declaration))
+        {
+            string declarationNamespace = _delegateNamespaces.GetValueOrDefault(delegateIdentity, _namespaceName ?? string.Empty);
+            parameterTypes = declaration.Params
+                .Select(parameter => ResolveQualifiedTypeIdentity(parameter.Type, declarationNamespace))
+                .ToList();
+            returnType = ResolveQualifiedTypeIdentity(declaration.ReturnType, declarationNamespace);
+            return true;
+        }
+        if (!TryGetGenericArguments(type, out var genericName, out var arguments))
+            return false;
+        if (genericName == "Action" && arguments.Count is >= 1 and <= 16)
+        {
+            parameterTypes = arguments;
+            return true;
+        }
+        if (genericName == "Func" && arguments.Count is >= 1 and <= 17)
+        {
+            parameterTypes = arguments.Count == 1 ? [] : arguments.Take(arguments.Count - 1).ToList();
+            returnType = ResolveQualifiedTypeIdentity(arguments[^1], _namespaceName);
+            for (int index = 0; index < parameterTypes.Count; index++)
+                parameterTypes[index] = ResolveQualifiedTypeIdentity(parameterTypes[index], _namespaceName);
+            return true;
+        }
+        return false;
     }
 
     private static bool IsGenericType(string type, string name) =>
