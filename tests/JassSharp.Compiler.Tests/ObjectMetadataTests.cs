@@ -46,6 +46,19 @@ public class ObjectMetadataTests
     }
 
     [Fact]
+    public void FieldHintsUseValidationRulesAndDecodeEscapedSeparators()
+    {
+        var metadata = new ObjectMetadata();
+        metadata.Add(ObjectKind.Ability, Sheet);
+        Assert.Empty(metadata.Fields(ObjectKind.Unit, "hfoo"));
+        var allowed = metadata.Fields(ObjectKind.Ability, "AHbz").ToArray();
+        Assert.Equal(new ObjectMetadata.FieldHint("Hbz2", "Data; value", "Unreal", true, 2), allowed[0]);
+        Assert.Equal(new[] { "acdn", "alev" },
+            metadata.Fields(ObjectKind.Ability, "ACbz").Select(field => field.Id));
+        Assert.False(allowed.Single(field => field.Id == "alev").Leveled);
+    }
+
+    [Fact]
     public void ReadsSparseCoordinatesAndUsesPrototypeInsteadOfCustomId()
     {
         var obj = Parse("Levels(6), Unreal('Hbz2', 75, 6, 2), Cooldown(1.5, 6)");

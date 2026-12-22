@@ -8,6 +8,7 @@ Versions follow Semantic Versioning.
 ## [Unreleased]
 
 ### Added
+- Prototype-aware SLK field snippets in VS Code and the independent `objects fields` metadata query.
 - Portable Scheduler, StatusEffects, SpatialGrid and four-way A* Pathfinding with VS Code completions.
 - JASS# Symbols project explorer, live document outline, breadcrumbs and VS Code type hierarchy for classes and interfaces.
 - Optional SLK metadata validation, typed unit and ability field helpers and category-aware VS Code suggestions.

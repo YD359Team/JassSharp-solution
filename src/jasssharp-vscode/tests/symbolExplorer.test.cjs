@@ -54,6 +54,8 @@ test("Explorer, Outline and Type Hierarchy share live definitions and navigation
         const roots = await tree.getChildren();
         assert.equal(roots.length, 2);
         const [hero] = await tree.getChildren(roots.find(r => r.node.name === "Units"));
+        const stableId = tree.getTreeItem(hero).id;
+        assert.ok(stableId);
         const [parents, method] = await tree.getChildren(hero);
         assert.equal(method.node.name, "Run");
         const [base] = await tree.getChildren(parents);
@@ -68,6 +70,8 @@ test("Explorer, Outline and Type Hierarchy share live definitions and navigation
         assert.equal((await hierarchy.provideTypeHierarchySubtypes(supertype))[0].name, "Hero");
         buffer = buffer.replace("speed", "damage").replace(" : Base", "");
         edits({ document: doc });
+        const updated = (await tree.getChildren()).find(r => r.node.name === "Units");
+        assert.equal(tree.getTreeItem((await tree.getChildren(updated))[0]).id, stableId);
         const [ns] = await outline.provideDocumentSymbols(doc);
         assert.equal(ns.children[0].children[0].children[0].name, "damage");
         assert.equal((await hierarchy.provideTypeHierarchySubtypes(supertype)).length, 0);

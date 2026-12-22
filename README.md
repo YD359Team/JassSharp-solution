@@ -32,7 +32,7 @@ dotnet run --project src/JassSharp.Compiler -- catalog samples/objects/bin/objec
 
 Для фаз боя и событий есть `StateMachine` и `Events`. См. [пример атаки](docs/object-data.md#фазы-атаки-и-события).
 
-Поля объектов можно задавать через `GoldCost(140)`, `ManaCost(65, 2)` и `Cooldown(4.5, 2)`. Настройка [objectMetadata](docs/object-data.md#проверка-полей-по-slk) включает проверку по таблицам SLK из вашей версии игры.
+Поля объектов можно задавать через `GoldCost(140)`, `ManaCost(65, 2)` и `Cooldown(4.5, 2)`. Настройка [objectMetadata](docs/object-data.md#проверка-полей-по-slk) включает проверку по таблицам SLK из вашей версии игры. В VS Code после двух rawcode нажмите Ctrl+Space для вставки поля из SLK.
 
 Модули `Scheduler`, `StatusEffects`, `SpatialGrid` и `Pathfinding` добавляют отложенные вызовы, эффекты со стаками, поиск целей и маршруты A*. [Примеры и правила работы](docs/object-data.md#время-эффекты-и-поиск-пути).
 

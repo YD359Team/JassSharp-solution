@@ -6,7 +6,7 @@ namespace JassSharp.Objects;
 
 public sealed class ObjectMetadata
 {
-    private sealed record Rule(string Type, int? Column, int? Repeat, string[] Include, string[] Exclude,
+    private sealed record Rule(string Name, string Type, int? Column, int? Repeat, string[] Include, string[] Exclude,
         bool ForUnits, bool ForItems);
 
     private readonly Dictionary<ObjectKind, Dictionary<string, Rule>> tables = [];
@@ -70,7 +70,7 @@ public sealed class ObjectMetadata
             };
             bool?[] flags = kind == ObjectKind.Unit ? [Flag("useUnit"), Flag("useHero"), Flag("useBuilding")] : [];
             bool units = flags.All(f => f == null) || flags.Contains(true);
-            var rule = new Rule(type, Number("data"), Number("repeat"), Ids("useSpecific"),
+            var rule = new Rule(Cell("field"), type, Number("data"), Number("repeat"), Ids("useSpecific"),
                 Ids("notSpecific"), units, kind != ObjectKind.Item || Flag("useItem") != false);
             if (!rules.TryAdd(id, rule))
                 throw new InvalidDataException($"SLK row {row}: duplicate field '{id}'.");
@@ -79,16 +79,11 @@ public sealed class ObjectMetadata
             throw new InvalidDataException($"Empty or duplicate metadata table for {kind}.");
     }
 
-    public string? ErrorFor(ObjectKind kind, string baseId, ObjectField field)
-    {
-        if (!tables.TryGetValue(kind, out var rules)) return null;
-        string label = $"{kind} '{baseId}' field '{field.Id}'";
-        if (!rules.TryGetValue(field.Id, out var rule)) return $"{label} is missing from SLK metadata.";
-        if ((rule.Include.Length > 0 && !rule.Include.Contains(baseId)) || rule.Exclude.Contains(baseId) ||
-            kind == ObjectKind.Unit && !rule.ForUnits || kind == ObjectKind.Item && !rule.ForItems)
-            return $"{label} is not applicable according to SLK metadata.";
+    private static bool Applies(Rule rule, ObjectKind kind, string baseId) =>
+        (rule.Include.Length == 0 || rule.Include.Contains(baseId)) && !rule.Exclude.Contains(baseId) &&
+        (kind != ObjectKind.Unit || rule.ForUnits) && (kind != ObjectKind.Item || rule.ForItems);
 
-        FieldType? expected = rule.Type.ToLowerInvariant() switch
+    private static FieldType? Storage(Rule rule) => rule.Type.ToLowerInvariant() switch
         {
             "int" or "bool" => FieldType.Int,
             "real" => FieldType.Real,
@@ -97,6 +92,31 @@ public sealed class ObjectMetadata
             var type when type.EndsWith("list", StringComparison.Ordinal) => FieldType.Text,
             _ => null // Custom editor types have no universal mapping to a binary field type.
         };
+
+    public sealed record FieldHint(string Id, string Name, string Storage, bool Leveled, int Column);
+
+    public IEnumerable<FieldHint> Fields(ObjectKind kind, string baseId)
+    {
+        if (!tables.TryGetValue(kind, out var rules)) yield break;
+        foreach (var (id, rule) in rules.OrderBy(pair => pair.Key, StringComparer.Ordinal))
+        {
+            if (!Applies(rule, kind, baseId) || Storage(rule) is not FieldType type ||
+                id.Length != 4 || !id.All(c => char.IsAsciiLetterOrDigit(c) || c == '_')) continue;
+            bool extended = kind is ObjectKind.Ability or ObjectKind.Upgrade or ObjectKind.Doodad;
+            yield return new(id, rule.Name, type.ToString(), extended && rule.Repeat > 0,
+                extended ? rule.Column ?? 0 : 0);
+        }
+    }
+
+    public string? ErrorFor(ObjectKind kind, string baseId, ObjectField field)
+    {
+        if (!tables.TryGetValue(kind, out var rules)) return null;
+        string label = $"{kind} '{baseId}' field '{field.Id}'";
+        if (!rules.TryGetValue(field.Id, out var rule)) return $"{label} is missing from SLK metadata.";
+        if (!Applies(rule, kind, baseId))
+            return $"{label} is not applicable according to SLK metadata.";
+
+        var expected = Storage(rule);
         if (expected != null && field.Type != expected)
             return $"{label} expects {expected}, got {field.Type}.";
         if (rule.Column is int column && field.Column != column)

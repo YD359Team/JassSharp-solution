@@ -43,3 +43,23 @@ export function importedNamespace(receiver: string, imports: string[]): string |
     const name = receiver.replace(/\./g, "_");
     return imports.includes(name) ? name : undefined;
 }
+
+export interface FieldHint {
+    id: string;
+    name: string;
+    storage: "Int" | "Real" | "Unreal" | "Text";
+    leveled: boolean;
+    column: number;
+}
+
+export function fieldSnippet(hint: FieldHint): string | undefined {
+    // Only fixed placeholders and validated rawcodes enter a VS Code snippet.
+    if (!hint || !/^[A-Za-z0-9_]{4}$/.test(hint.id) ||
+        !["Int", "Real", "Unreal", "Text"].includes(hint.storage) ||
+        !Number.isSafeInteger(hint.column) || hint.column < 0 || typeof hint.leveled !== "boolean")
+        return undefined;
+    const value = hint.storage === "Text" ? '"${1}"' : hint.storage === "Int" ? "${1:0}" : "${1:0.0}";
+    const level = hint.leveled ? ", ${2:1}" : hint.column ? ", 0" : "";
+    const column = hint.column ? ", " + hint.column : "";
+    return hint.storage + "('" + hint.id + "', " + value + level + column + ")";
+}

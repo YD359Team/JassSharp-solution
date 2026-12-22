@@ -6,7 +6,7 @@ import { MEMBERS, HANDLE_TYPES } from "./members";
 import { CONSTANTS } from "./constants";
 import { NATIVES } from "./completion";
 
-import { RawcodeSymbol, describeRawcode, importedNamespace, objectFieldsFor, objectKinds } from "./objectData";
+import { FieldHint, fieldSnippet, RawcodeSymbol, describeRawcode, importedNamespace, objectFieldsFor, objectKinds } from "./objectData";
 
 interface NamespaceSymbols {
     rawcodes?: RawcodeSymbol[];
@@ -345,7 +345,39 @@ function compilerInvocation(args: string[]): { command: string; args: string[] }
 }
 
 function projectDirectory(document: vscode.TextDocument): string {
-    return vscode.workspace.getWorkspaceFolder(document.uri)?.uri.fsPath ?? path.dirname(document.uri.fsPath);
+    const file = document.uri.fsPath;
+    const folder = vscode.workspace.getWorkspaceFolder(document.uri)?.uri.fsPath;
+    const src = file.lastIndexOf(path.sep + "src" + path.sep);
+    if (src > 0 && (!folder || src >= folder.length)) return file.slice(0, src);
+    return folder ?? path.dirname(file);
+}
+
+// Query object metadata independently of source parsing. The initializer at the cursor
+// is usually incomplete, and the document can contain other unfinished declarations.
+const fieldRequests = new Map<string, Promise<FieldHint[]>>();
+
+function fetchFields(document: vscode.TextDocument, kind: string, base: string): Promise<FieldHint[]> {
+    if (!vscode.workspace.isTrusted || document.uri.scheme !== "file") return Promise.resolve([]);
+    const root = projectDirectory(document);
+    const config = vscode.workspace.getConfiguration("jasssharp", document.uri).get<string>("projectFile")?.trim() || "jasssharp.json";
+    const invocation = compilerInvocation(["objects", "fields", root, kind, base, "--config", config]);
+    const key = JSON.stringify(invocation);
+    const pending = fieldRequests.get(key);
+    if (pending) return pending;
+    const request = new Promise<FieldHint[]>(resolve => {
+        execFile(invocation.command, invocation.args, {
+            cwd: root, encoding: "utf8", timeout: 3500, maxBuffer: 2 * 1024 * 1024, windowsHide: true
+        }, (error, stdout) => {
+            setTimeout(() => fieldRequests.delete(key), 1800);
+            if (error) return resolve([]);
+            try {
+                const result = JSON.parse(stdout);
+                resolve(Array.isArray(result) ? result : []);
+            } catch { resolve([]); }
+        });
+    });
+    fieldRequests.set(key, request);
+    return request;
 }
 
 function fetchProjectSymbols(document: vscode.TextDocument): Promise<SymbolsResult | null> {
@@ -1018,7 +1050,7 @@ function parameterNames(parameters: string[]): string[] {
     });
 }
 
-function parseOpenCall(text: string, offset: number): { name: string; owner?: string; argumentIndex: number } | undefined {
+function parseOpenCall(text: string, offset: number): { name: string; owner?: string; argumentIndex: number; start: number } | undefined {
     const stack: Array<{ start: number; commas: number }> = [];
     let state: "normal" | "string" | "char" | "lineComment" | "blockComment" = "normal";
     let escaped = false;
@@ -1051,6 +1083,7 @@ function parseOpenCall(text: string, offset: number): { name: string; owner?: st
     return {
         name: segments[segments.length - 1],
         owner: segments.length > 1 ? segments[segments.length - 2] : undefined,
+        start: open.start,
         argumentIndex: open.commas
     };
 }
@@ -1137,6 +1170,19 @@ export function registerLanguageFeatures(context: vscode.ExtensionContext): void
                 addCompletion(items, seen, "ObjectData", vscode.CompletionItemKind.Module, "Warcraft3.ObjectData", range, "01");
                 const outer = parseOpenCall(fullText, offset);
                 if (outer?.owner === "ObjectData" && objectKinds.includes(outer.name)) {
+                    const base = /^\s*'([a-zA-Z0-9_]{4})'\s*,/.exec(fullText.slice(outer.start + 1, offset));
+                    if (base && outer.argumentIndex >= 2) {
+                        const hints = await fetchFields(document, outer.name, base[1]);
+                        if (_token.isCancellationRequested) return [];
+                        for (const hint of hints) {
+                            const snippet = fieldSnippet(hint);
+                            if (!snippet) continue;
+                            const label = hint.name ? hint.id + " · " + hint.name : hint.id;
+                            addCompletion(items, seen, label, vscode.CompletionItemKind.Field,
+                                outer.name + " · " + hint.storage + " · " + base[1], range, "01",
+                                new vscode.SnippetString(snippet));
+                        }
+                    }
                     for (const [field, parameters] of Object.entries(objectFieldsFor(outer.name))) {
                         addCompletion(items, seen, field, vscode.CompletionItemKind.Function,
                             field + "(" + parameters.join(", ") + ")", range, "00",

@@ -113,6 +113,7 @@ interface Row {
     type?: TypeRef;
     group?: "parents" | "children";
     link?: boolean;
+    key: string;
 }
 
 export function registerSymbolExplorer(context: vscode.ExtensionContext) {
@@ -127,27 +128,36 @@ export function registerSymbolExplorer(context: vscode.ExtensionContext) {
                 const doc = current();
                 if (!doc || !isJass(doc)) return [];
                 const { sources } = await index.project(doc.uri);
-                return sources.map(source => ({ source, node: source.root }));
+                return sources.map(source => ({ source, node: source.root, key: source.uri }));
             }
             const { source, node, type, group } = row;
             if (row.link) return [];
-            if (type && group) return type[group].map(t => ({ source: t.source, node: t.node, link: true }));
+            if (type && group) return type[group].map(t => ({ source: t.source, node: t.node, link: true,
+                key: row.key + "/" + group + "/" + t.source.uri + "/" + t.node.nameStart }));
             const rows: Row[] = [];
             if (type?.parents.length) rows.push({ ...row, group: "parents" });
             if (type?.children.length) rows.push({ ...row, group: "children" });
+            const occurrences = new Map<string, number>();
+            function childKey(child: Declaration): string {
+                const name = child.kind + ":" + child.name;
+                const ordinal = occurrences.get(name) ?? 0;
+                occurrences.set(name, ordinal + 1);
+                return row!.key + "/" + name + "/" + ordinal;
+            }
             if (node.kind === "namespace") {
                 const { types } = await index.project(vscode.Uri.parse(source.uri));
                 const byNode = new Map(types.map(t => [t.node, t]));
-                for (const child of node.children) rows.push({ source, node: child, type: byNode.get(child) });
+                for (const child of node.children) rows.push({ source, node: child, key: childKey(child), type: byNode.get(child) });
             } else {
-                for (const child of node.children) rows.push({ source, node: child });
+                for (const child of node.children) rows.push({ source, node: child, key: childKey(child) });
             }
             return rows;
         },
-        getTreeItem({ source, node, type, group, link }) {
+        getTreeItem({ source, node, type, group, link, key }) {
             if (group) {
                 const item = new vscode.TreeItem(group === "parents" ? "Base types" : "Derived types",
                     vscode.TreeItemCollapsibleState.Collapsed);
+                item.id = key + "/" + group;
                 item.iconPath = new vscode.ThemeIcon(group === "parents" ? "type-hierarchy-super" : "type-hierarchy-sub");
                 return item;
             }
@@ -156,6 +166,7 @@ export function registerSymbolExplorer(context: vscode.ExtensionContext) {
             const expandable = !link && (node.children.length || type?.parents.length || type?.children.length);
             const item = new vscode.TreeItem(node.name, !expandable ? vscode.TreeItemCollapsibleState.None :
                 expand ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed);
+            item.id = key;
             item.description = link ? source.root.name : node.kind === "namespace" ?
                 vscode.workspace.asRelativePath(uri) : node.kind === "parameter" ? "param " + node.detail : node.detail;
             const icon = vscode.SymbolKind[kinds[node.kind]].replace(/([a-z])([A-Z])/g, "$1-$2").toLowerCase();

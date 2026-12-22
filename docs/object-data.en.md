@@ -48,6 +48,12 @@ In wc3 mode, `check` validates the current file, `build` loads project sources a
 
 Required columns are `ID` and `type`. The compiler checks known storage types, the `data` column, the presence of ability levels according to `repeat`, prototype restrictions in `useSpecific` and `notSpecific`, and item and unit eligibility flags. It does not evaluate formulas or validate numeric limits, hero vs building subtypes or the storage type of unknown editor types. [WarRaft SYLK notes](https://github.com/WarRaft/slk-rs).
 
+### VS Code suggestions
+
+Configure the Ability table and open a trusted workspace with the 0.2.0 compiler. Place the cursor after the second comma in `ObjectData.Ability('AHbz', 'A001', …)` and press Ctrl+Space. Type a field ID or name. For an unreal field with data=2, selecting `Hbz2` inserts `Unreal('Hbz2', 0.0, 1, 2)`. Use Tab to edit the value and level.
+
+The command `jasssharp objects fields . Ability AHbz` reads saved configuration and tables and returns JSON for that prototype even while editing incomplete code. Use `--config file.json` for another configuration. Without metadata the built-in helpers remain available. Only known storage types and four-character IDs containing ASCII letters, digits or underscores are suggested.
+
 ## Build and inspect
 
 ```powershell

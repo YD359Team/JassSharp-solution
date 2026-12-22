@@ -8,6 +8,24 @@ using JassSharp.Objects;
 Console.OutputEncoding = Encoding.UTF8;
 Console.InputEncoding = Encoding.UTF8;
 
+if (args is ["objects", "fields", _, _, _] or ["objects", "fields", _, _, _, "--config", _])
+{
+    try
+    {
+        if (!Enum.TryParse<ObjectKind>(args[3], out var category) || !Enum.IsDefined(category) ||
+            category.ToString() != args[3] || args[4].Length != 4 || !args[4].All(c => c >= ' ' && c <= '~'))
+            throw new InvalidDataException("Expected an object category and four-character base ID.");
+        var metadata = ObjectMetadata.Load(Path.GetFullPath(args[2]), args.Length == 7 ? args[6] : null);
+        Console.WriteLine(JsonSerializer.Serialize(metadata.Fields(category, args[4]), JsonSerializerOptions.Web));
+        return 0;
+    }
+    catch (Exception ex)
+    {
+        Console.Error.WriteLine("objects fields: " + ex.Message);
+        return 1;
+    }
+}
+
 if (args is ["objects", "pack" or "split", var inputPath, var outputPathArg])
 {
     try
@@ -74,6 +92,7 @@ if (args.Length == 0 ||
 {
     Console.Error.WriteLine("usage:");
     Console.Error.WriteLine("  jasssharp catalog <war3map.w3u> [--wts war3map.wts]");
+    Console.Error.WriteLine("  jasssharp objects fields <project-dir> <kind> <base-id> [--config file.json]");
     Console.Error.WriteLine("  jasssharp objects pack <table-dir> <new-file.w3o>");
     Console.Error.WriteLine("  jasssharp objects split <file.w3o> <new-dir>");
     Console.Error.WriteLine("  jasssharp objects <project-dir>");

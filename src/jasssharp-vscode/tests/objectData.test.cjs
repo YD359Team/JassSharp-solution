@@ -25,3 +25,13 @@ test("object completion suggests only helpers valid for the selected table", () 
     assert.equal(spell.GoldCost, undefined);
     assert.equal(objectFieldsFor("Item").Mana, undefined);
 });
+
+test("SLK snippets include the right value, rank and data column", () => {
+    const { fieldSnippet } = require("../out/objectData");
+    const hint = { id: "Hbz2", name: "Data", storage: "Unreal", leveled: true, column: 2 };
+    assert.equal(fieldSnippet(hint), "Unreal('Hbz2', ${1:0.0}, ${2:1}, 2)");
+    assert.equal(fieldSnippet({ ...hint, id: "unam", storage: "Text", leveled: false, column: 0 }),
+        "Text('unam', \"${1}\")");
+    assert.equal(fieldSnippet({ ...hint, id: "a$01" }), undefined);
+    assert.equal(fieldSnippet({ ...hint, storage: "unsupported" }), undefined);
+});

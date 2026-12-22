@@ -32,7 +32,7 @@ The portable example also covers stat modifiers (Stats), weighted rewards (Loot)
 
 Use `StateMachine` and `Events` for [attack phases and events](docs/object-data.en.md#attack-phases-and-events).
 
-Use `GoldCost(140)`, `ManaCost(65, 2)` and `Cooldown(4.5, 2)` in object declarations. Configure [objectMetadata](docs/object-data.en.md#slk-field-validation) to validate fields against SLK tables from your game version.
+Use `GoldCost(140)`, `ManaCost(65, 2)` and `Cooldown(4.5, 2)` in object declarations. Configure [objectMetadata](docs/object-data.en.md#slk-field-validation) to validate fields against SLK tables from your game version. In VS Code press Ctrl+Space after the two rawcodes to insert an SLK field.
 
 Use `Scheduler`, `StatusEffects`, `SpatialGrid` and `Pathfinding` for delayed actions, stacking effects, nearby targets and A* routes. [Examples and behavior](docs/object-data.en.md#time-effects-and-pathfinding).
 

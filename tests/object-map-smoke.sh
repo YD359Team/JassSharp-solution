@@ -110,6 +110,15 @@ reject_field() {
     fi
     grep -F 'expects Unreal' diagnostic.txt || { cat diagnostic.txt; exit 1; }
 }
+# Completion must remain available even while the source contains an invalid field.
+compiler objects fields . Ability AHbz > fields.json
+python3 - <<'CHECK'
+import json
+from pathlib import Path
+hints = {x["id"]: x for x in json.loads(Path("fields.json").read_text())}
+assert hints["acdn"]["storage"] == "Unreal" and hints["acdn"]["leveled"]
+assert not hints["alev"]["leveled"]
+CHECK
 reject_field check src/MapUnits.w3js
 reject_field build src/Example.w3js
 reject_field objects .
