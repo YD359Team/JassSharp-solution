@@ -3,7 +3,7 @@
   "displayName": "JASS#",
   "description": "Подсветка и сборка JASS# (.w3js) в Lua",
   "version": "0.1.0",
-  "publisher": "jasssharp",
+  "publisher": "YD359Team",
   "repository": {
     "type": "git",
     "url": "https://github.com/YD359Team/JassSharp-solution"

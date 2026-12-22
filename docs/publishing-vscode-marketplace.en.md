@@ -5,7 +5,7 @@
 The extension lives in `src/jasssharp-vscode`. Its manifest defines:
 
 - package name: `jasssharp`;
-- publisher ID: `jasssharp`;
+- publisher ID: `YD359Team`;
 - a version synchronized from the root `Version.props`;
 - `@vscode/vsce` as its packaging tool.
 
@@ -16,7 +16,7 @@ GitHub Actions builds and tests the extension, creates a VSIX, and attaches it t
 Publishing uses Marketplace Trusted Publishing. No long-lived PAT is required in GitHub Secrets.
 
 1. Open [Manage Publishers](https://marketplace.visualstudio.com/manage/publishers/).
-2. Select the publisher with ID `jasssharp` (already configured in `package.json`; it must exist and be owned by you).
+2. Select the publisher with ID `YD359Team` (already configured in `package.json`; it must exist and be owned by you).
 3. Open **Trusted Publishing** and create a policy:
    - **Policy name:** `JASS# GitHub Actions release` (or another descriptive name);
    - **Repository owner:** `YD359Team`;
@@ -36,11 +36,11 @@ GitHub Actions can then obtain short-lived publishing credentials through OIDC. 
 
 After compiler unit tests, smoke tests, VS Code extension tests, and Lua runtime integration pass, CI creates the GitHub Release and publishes the stable extension version to the Marketplace. Prerelease tags still publish GitHub Release assets but do not publish to the Marketplace.
 
-## Why this differs from ZeppelinForms
+## Sharing a publisher across repositories
 
-ZeppelinForms publishes a **Visual Studio** extension through `VsixPublisher.exe` and `VS_MARKETPLACE_PAT`. That is a different product and publishing channel.
+The JASS# and ZeppelinForms VS Code extensions use the same publisher, `YD359Team`. Each repository needs its own Trusted Publishing policy, even when both workflows have the same filename.
 
-JASS# is a **Visual Studio Code** extension. It uses `@vscode/vsce` and the Visual Studio Code Marketplace. As of December 2026, the recommended GitHub Actions mechanism is Trusted Publishing through OIDC; global Azure DevOps PATs were retired on December 1, 2026. Therefore, the `VS_MARKETPLACE_PAT` secret from ZeppelinForms cannot simply be reused in this workflow.
+The JASS# Marketplace extension ID is `YD359Team.jasssharp`. If you installed an older VSIX manually under the previous publisher, uninstall `jasssharp.jasssharp` before installing the new build. VS Code treats the two IDs as separate extensions.
 
 ## Manual local packaging
 
