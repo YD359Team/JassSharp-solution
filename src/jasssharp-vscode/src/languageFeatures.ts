@@ -5,7 +5,7 @@ import { MEMBERS, HANDLE_TYPES } from "./members";
 import { CONSTANTS } from "./constants";
 import { NATIVES } from "./completion";
 
-import { RawcodeSymbol, describeRawcode, importedNamespace, objectFields, objectKinds } from "./objectData";
+import { RawcodeSymbol, describeRawcode, importedNamespace, objectFieldsFor, objectKinds } from "./objectData";
 
 interface NamespaceSymbols {
     rawcodes?: RawcodeSymbol[];
@@ -1116,13 +1116,9 @@ export function registerLanguageFeatures(context: vscode.ExtensionContext): void
                 addCompletion(items, seen, "ObjectData", vscode.CompletionItemKind.Module, "Warcraft3.ObjectData", range, "01");
                 const outer = parseOpenCall(fullText, offset);
                 if (outer?.owner === "ObjectData" && objectKinds.includes(outer.name)) {
-                    for (const [field, parameters] of Object.entries(objectFields)) {
-                        if (["Health", "Speed"].includes(field) && outer.name !== "Unit") continue;
-                        if (field === "Levels" && outer.name !== "Ability") continue;
-                        if (field === "Name" && !["Ability", "Item", "Unit"].includes(outer.name)) continue;
-                        const count = ["Ability", "Upgrade", "Doodad"].includes(outer.name) ? 4 : 2;
+                    for (const [field, parameters] of Object.entries(objectFieldsFor(outer.name))) {
                         addCompletion(items, seen, field, vscode.CompletionItemKind.Function,
-                            field + "(" + parameters.slice(0, count).join(", ") + ")", range, "00",
+                            field + "(" + parameters.join(", ") + ")", range, "00",
                             new vscode.SnippetString(field + "($0)"));
                     }
                 }

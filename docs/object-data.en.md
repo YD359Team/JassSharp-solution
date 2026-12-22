@@ -18,15 +18,35 @@ Import MapUnits from your entry module and pass MapUnits.Guardian as an integer 
 
 | Initializer | File | Level and column | Shortcuts |
 |---|---|---|---|
-| Unit | w3u | — | Name, Health, Speed |
+| Unit | w3u | — | Name, Health, Mana, Speed, GoldCost, LumberCost |
 | Item | w3t | — | Name |
-| Ability | w3a | Yes | Name, Levels |
+| Ability | w3a | Yes | Name, Levels, ManaCost, Cooldown, CastRange, Duration |
 | Buff | w3h | — | — |
 | Upgrade | w3q | Yes | — |
 | Doodad | w3d | Variation since v2 | — |
 | Destructible | w3b | — | — |
 
-Use Int, Real, Unreal or Text with a field rawcode, value and optional level and column. For example, `Int('amcs', 65, 2)` sets level 2 mana cost. Data A uses column 1. Use literals. Field values are type checked, but prototype-specific SLK validation is not yet available.
+Use Int, Real, Unreal or Text with a field rawcode, value and optional level and column. For example, `Int('amcs', 65, 2)` sets level 2 mana cost. Data A uses column 1. Use literals.
+
+## SLK field validation
+
+Level-specific ability helpers take the value and a one-based level. For example, `Cooldown(4.5, 2)` writes `Unreal('acdn', 4.5, 2)` and `ManaCost(65, 2)` writes `Int('amcs', 65, 2)`. For units, `Mana(200)` sets maximum mana.
+
+Add the categories you need to `jasssharp.json`. Supply UTF-8 tables from your game version at these project-relative paths.
+
+```json
+{
+  "objectMetadata": {
+    "Unit": "metadata/UnitMetaData.slk",
+    "Item": "metadata/UnitMetaData.slk",
+    "Ability": "metadata/AbilityMetaData.slk"
+  }
+}
+```
+
+In wc3 mode, `check` validates the current file, `build` loads project sources and `map` checks declarations included in the map. The `objects` command validates all declarations in src before export. Categories without a configured table keep normal literal checks.
+
+Required columns are `ID` and `type`. The compiler checks known storage types, the `data` column, the presence of ability levels according to `repeat`, prototype restrictions in `useSpecific` and `notSpecific`, and item and unit eligibility flags. It does not evaluate formulas or validate numeric limits, hero vs building subtypes or the storage type of unknown editor types. [WarRaft SYLK notes](https://github.com/WarRaft/slk-rs).
 
 ## Build and inspect
 

@@ -45,9 +45,16 @@ if (args is ["objects", var projectRoot])
         string projectPath = Path.GetFullPath(projectRoot);
         string src = Path.Combine(projectPath, "src");
         List<ObjectDefinition> definitions = [];
+        var metadata = ObjectMetadata.Load(projectPath);
         foreach (string source in Directory.EnumerateFiles(src, "*.w3js", SearchOption.AllDirectories)
             .Order(StringComparer.Ordinal))
-            ObjectDeclarations.ReadSource(source, definitions);
+        {
+            try { ObjectDeclarations.ReadSource(source, definitions, metadata); }
+            catch (ParseException ex)
+            {
+                throw new InvalidDataException($"{source}:{ex.Line}:{ex.Col}: {ex.Message}", ex);
+            }
+        }
         if (definitions.Count == 0) throw new InvalidDataException("No object declarations in src.");
         string destination = Path.Combine(projectPath, "bin", "objects");
         ObjectDeclarations.WriteTables(definitions, null, destination);
@@ -104,9 +111,10 @@ if (cmd == "check")
 
     try
     {
-        var unit = ObjectDeclarations.ReadSource(path);
         var projectDirectory = FindProjectDirectory(path);
         var mode = ReadProjectMode(projectDirectory, checkConfig);
+        var metadata = mode == "wc3" ? ObjectMetadata.Load(projectDirectory, checkConfig) : null;
+        var unit = ObjectDeclarations.ReadSource(path, metadata: metadata);
         if (mode is not ("wc3" or "headless"))
             throw new InvalidDataException($"unsupported project mode '{mode}'.");
         var allUnits = MapBuild.LoadProject(projectDirectory);
@@ -253,12 +261,13 @@ if (target != "lua")
 
 try
 {
-    var unit = ObjectDeclarations.ReadSource(file);
     var projectDirectory = FindProjectDirectory(file);
     var mode = ReadProjectMode(projectDirectory, buildConfig);
+    var metadata = mode == "wc3" ? ObjectMetadata.Load(projectDirectory, buildConfig) : null;
+    var unit = ObjectDeclarations.ReadSource(file, metadata: metadata);
     if (mode is not ("wc3" or "headless"))
         throw new InvalidDataException($"unsupported project mode '{mode}'. Supported modes are 'wc3' and 'headless'.");
-    var allUnits = MapBuild.LoadProject(projectDirectory);
+    var allUnits = MapBuild.LoadProject(projectDirectory, metadata: metadata);
     var imports = MapBuild.ResolveImports(unit, allUnits);
     var globalSymbolCollisions = MapBuild.FindLuaGlobalSymbolCollisions(imports.Append(unit));
     if (globalSymbolCollisions.Count > 0)

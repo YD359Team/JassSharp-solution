@@ -32,6 +32,8 @@ dotnet run --project src/JassSharp.Compiler -- catalog samples/objects/bin/objec
 
 Для фаз боя и событий есть `StateMachine` и `Events`. См. [пример атаки](docs/object-data.md#фазы-атаки-и-события).
 
+Поля объектов можно задавать через `GoldCost(140)`, `ManaCost(65, 2)` и `Cooldown(4.5, 2)`. Настройка [objectMetadata](docs/object-data.md#проверка-полей-по-slk) включает проверку по таблицам SLK из вашей версии игры.
+
 ## Версия и журнал изменений
 
 Единственный источник версии — корневой файл [Version.props](Version.props).

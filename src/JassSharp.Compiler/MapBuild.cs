@@ -135,6 +135,7 @@ static class MapBuild
                 return Fail("Lua global symbol collision validation failed");
             }
 
+            var metadata = ObjectMetadata.Load(project, root);
             List<ObjectDefinition> definitions = [];
             List<string> chunks = new();
             List<string> onInits = new();
@@ -144,7 +145,7 @@ static class MapBuild
             {
                 try
                 {
-                    var unit = ObjectDeclarations.ReadSource(file, definitions);
+                    var unit = ObjectDeclarations.ReadSource(file, definitions, metadata);
                     var imports = ResolveImports(unit, allUnits);
                     var diagnostics = Checker.Check(
                         unit,
@@ -1798,7 +1799,8 @@ static class MapBuild
         return ordered;
     }
 
-    public static Dictionary<string, NsUnit> LoadProject(string projectDir, List<ObjectDefinition>? objects = null)
+    public static Dictionary<string, NsUnit> LoadProject(string projectDir, List<ObjectDefinition>? objects = null,
+        ObjectMetadata? metadata = null)
     {
         string sourceDirectory = Path.Combine(projectDir, "src");
         Dictionary<string, NsUnit> units = new(StringComparer.Ordinal);
@@ -1815,7 +1817,7 @@ static class MapBuild
             NsUnit parsed;
             try
             {
-                parsed = ObjectDeclarations.ReadSource(file, objects);
+                parsed = ObjectDeclarations.ReadSource(file, objects, metadata);
             }
             catch (ParseException ex)
             {

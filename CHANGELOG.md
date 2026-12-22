@@ -8,6 +8,7 @@ Versions follow Semantic Versioning.
 ## [Unreleased]
 
 ### Added
+- Optional SLK metadata validation, typed unit and ability field helpers and category-aware VS Code suggestions.
 - Portable StateMachine and Events modules with directed transitions, elapsed time and cancellable one-shot listeners.
 - Object Editor W3O v1 pack/split commands and optional WTS name resolution for catalogs.
 - Portable Stats, Loot and Easing modules with VS Code completion and Lua runtime tests.
@@ -16,6 +17,10 @@ Versions follow Semantic Versioning.
 - Compile-time ObjectData declarations, standalone objects export, rawcode catalog generation and staged map merging with archive verification.
 - VS Code completion for object initializers, imported rawcodes and portable gameplay helpers.
 - Headless Timing, Randomness and Targeting modules with executable Lua examples.
+
+### Fixed
+- Emit the correct Unreal field type for ability cooldowns in the object example.
+- Consume the statement terminator of standalone increment and decrement expressions.
 
 ## [0.1.1] - 2026-12-21
 

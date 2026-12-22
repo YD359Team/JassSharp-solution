@@ -32,6 +32,8 @@ The portable example also covers stat modifiers (Stats), weighted rewards (Loot)
 
 Use `StateMachine` and `Events` for [attack phases and events](docs/object-data.en.md#attack-phases-and-events).
 
+Use `GoldCost(140)`, `ManaCost(65, 2)` and `Cooldown(4.5, 2)` in object declarations. Configure [objectMetadata](docs/object-data.en.md#slk-field-validation) to validate fields against SLK tables from your game version.
+
 ## Requirements
 
 Building the compiler requires the .NET 11 SDK. The repository pins the current servicing SDK in the root <code>global.json</code> and allows newer .NET 11 feature bands and patch releases.

@@ -8,11 +8,11 @@ public sealed record ObjectDefinition(ObjectKind Kind, string BaseId, string Id,
 
 public static class ObjectDeclarations
 {
-    public static NsUnit ReadSource(string path, List<ObjectDefinition>? output = null) =>
-        Parse(File.ReadAllText(path), output);
+    public static NsUnit ReadSource(string path, List<ObjectDefinition>? output = null, ObjectMetadata? metadata = null) =>
+        Parse(File.ReadAllText(path), output, metadata);
 
     // Reuse ordinary const resolution and namespace rules after evaluating the initializer.
-    public static NsUnit Parse(string source, List<ObjectDefinition>? output = null)
+    public static NsUnit Parse(string source, List<ObjectDefinition>? output = null, ObjectMetadata? metadata = null)
     {
         var unit = new Parser(new Lexer(source).Lex()).ParseNamespace();
         if (!unit.Usings.Contains("Warcraft3_ObjectData")) return unit;
@@ -35,6 +35,8 @@ public static class ObjectDeclarations
             foreach (var argument in call.Args.Skip(2))
             {
                 var field = ParseField(kind, argument);
+                if (metadata?.ErrorFor(kind, baseId, field) is string message)
+                    throw Error(argument, message);
                 if (!keys.Add((field.Id, field.Level, field.Column)))
                     throw Error(argument, $"Duplicate field '{field.Id}' at level {field.Level}, column {field.Column}.");
                 fields.Add(field);
@@ -55,11 +57,27 @@ public static class ObjectDeclarations
             return (kind, method.Name) switch
             {
                 (ObjectKind.Unit, "Health") => new("uhpm", FieldType.Int, Integer(args[0])),
+                (ObjectKind.Unit, "Mana") => new("umpm", FieldType.Int, Integer(args[0])),
+                (ObjectKind.Unit, "GoldCost") => new("ugol", FieldType.Int, Integer(args[0])),
+                (ObjectKind.Unit, "LumberCost") => new("ulum", FieldType.Int, Integer(args[0])),
                 (ObjectKind.Unit, "Speed") => new("umvs", FieldType.Int, Integer(args[0])),
                 (ObjectKind.Unit or ObjectKind.Item, "Name") => new("unam", FieldType.Text, Text(args[0])),
                 (ObjectKind.Ability, "Name") => new("anam", FieldType.Text, Text(args[0])),
                 (ObjectKind.Ability, "Levels") => new("alev", FieldType.Int, Integer(args[0])),
                 _ => throw Error(call, $"Unknown {kind} field helper '{method.Name}'.")
+            };
+        }
+        if (kind == ObjectKind.Ability && args.Count == 2 &&
+            method.Name is "ManaCost" or "Cooldown" or "CastRange" or "Duration")
+        {
+            int rank = Integer(args[1]);
+            if (rank < 1) throw Error(args[1], "Expected a positive ability level.");
+            return method.Name switch
+            {
+                "ManaCost" => new("amcs", FieldType.Int, Integer(args[0]), rank),
+                "Cooldown" => new("acdn", FieldType.Unreal, Real(args[0]), rank),
+                "CastRange" => new("aran", FieldType.Unreal, Real(args[0]), rank),
+                _ => new("adur", FieldType.Unreal, Real(args[0]), rank)
             };
         }
         if (args.Count < 2 || args.Count > 4 || !Enum.TryParse<FieldType>(method.Name, out var type))

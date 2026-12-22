@@ -77,3 +77,42 @@ cmp map/war3map.w3u extracted/war3map.w3u
 if compiler objects pack map export.w3o; then exit 1; fi
 if compiler objects split export.w3o extracted; then exit 1; fi
 echo "W3O round trip and overwrite guards passed."
+
+# A small, synthetic editor table. Only abilities opt in to SLK validation.
+cat >Abilities.slk <<'SLK'
+ID;PWXL;N;E
+C;X1;Y1;K"ID"
+C;X2;K"type"
+C;X3;K"repeat"
+C;X1;Y2;K"anam"
+C;X2;K"string"
+C;X3;K0
+C;X1;Y3;K"alev"
+C;X2;K"int"
+C;X3;K0
+C;X1;Y4;K"amcs"
+C;X2;K"int"
+C;X3;K4
+C;X1;Y5;K"acdn"
+C;X2;K"unreal"
+C;X3;K4
+E
+SLK
+echo '{"map":"map","entry":"src/Example.w3js","mpqTool":"pack.py","objectMetadata":{"Ability":"Abilities.slk"}}' > jasssharp.json
+compiler objects .
+compiler check src/MapUnits.w3js
+compiler map --project .
+sha256sum bin/objects/* bin/JassSharpMap.w3x > valid.sha
+sed -i "s/Cooldown(6.0, 1)/Real('acdn', 6.0, 1)/" src/MapUnits.w3js
+reject_field() {
+    if compiler "$@" > diagnostic.txt 2>&1; then
+        echo "Expected metadata rejection for $*"; exit 1
+    fi
+    grep -F 'expects Unreal' diagnostic.txt || { cat diagnostic.txt; exit 1; }
+}
+reject_field check src/MapUnits.w3js
+reject_field build src/Example.w3js
+reject_field objects .
+reject_field map --project .
+sha256sum -c valid.sha
+echo "SLK field validation and output preservation passed."

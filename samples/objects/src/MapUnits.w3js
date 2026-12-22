@@ -3,10 +3,10 @@ namespace MapUnits
     using Warcraft3.ObjectData;
 
     const int Guardian = ObjectData.Unit('hfoo', 'h001',
-        Name("Страж"), Health(850), Speed(300), Int('ugol', 140));
+        Name("Страж"), Health(850), Speed(300), GoldCost(140));
     const int Relic = ObjectData.Item('ratf', 'I001', Name("Реликвия"));
     const int Nova = ObjectData.Ability('AHbz', 'A001',
         Name("Ледяной шторм"), Levels(2),
-        Int('amcs', 40, 1), Int('amcs', 65, 2),
-        Real('acdn', 6.0, 1), Real('acdn', 4.5, 2));
+        ManaCost(40, 1), ManaCost(65, 2),
+        Cooldown(6.0, 1), Cooldown(4.5, 2));
 }
