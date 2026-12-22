@@ -1798,7 +1798,7 @@ static class MapBuild
         return ordered;
     }
 
-    public static Dictionary<string, NsUnit> LoadProject(string projectDir)
+    public static Dictionary<string, NsUnit> LoadProject(string projectDir, List<ObjectDefinition>? objects = null)
     {
         string sourceDirectory = Path.Combine(projectDir, "src");
         Dictionary<string, NsUnit> units = new(StringComparer.Ordinal);
@@ -1815,7 +1815,7 @@ static class MapBuild
             NsUnit parsed;
             try
             {
-                parsed = ObjectDeclarations.ReadSource(file);
+                parsed = ObjectDeclarations.ReadSource(file, objects);
             }
             catch (ParseException ex)
             {

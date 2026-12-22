@@ -8,6 +8,20 @@ using JassSharp.Objects;
 Console.OutputEncoding = Encoding.UTF8;
 Console.InputEncoding = Encoding.UTF8;
 
+if (args is ["catalog", var objectPath])
+{
+    try
+    {
+        Console.Write(ObjectCatalog.FromFile(objectPath));
+        return 0;
+    }
+    catch (Exception ex)
+    {
+        Console.Error.WriteLine("catalog: " + ex.Message);
+        return 1;
+    }
+}
+
 if (args is ["objects", var projectRoot])
 {
     try
@@ -36,6 +50,7 @@ if (args.Length == 0 ||
     (args[0] != "map" && args.Length < 2))
 {
     Console.Error.WriteLine("usage:");
+    Console.Error.WriteLine("  jasssharp catalog <war3map.w3u>");
     Console.Error.WriteLine("  jasssharp objects <project-dir>");
     Console.Error.WriteLine("  jasssharp build <file.w3js> [--target lua] [--config file.json]");
     Console.Error.WriteLine("  jasssharp check <file.w3js> [--config file.json]");
@@ -146,7 +161,9 @@ if (cmd == "symbols")
 
     try
     {
-        var all = MapBuild.LoadProject(project);
+        List<ObjectDefinition> declaredObjects = [];
+        var all = MapBuild.LoadProject(project, declaredObjects);
+        var kinds = declaredObjects.ToDictionary(d => d.Symbol, d => d.Kind.ToString());
         var currentFile = args[1];
         if (!File.Exists(currentFile))
         {
@@ -168,7 +185,11 @@ if (cmd == "symbols")
                     functions = kv.Value.Functions.Select(f => f.Name),
                     consts = kv.Value.Consts.Select(c => c.Name),
                     rawcodes = kv.Value.Consts.Where(c => c.Value is RawExpr)
-                        .Select(c => new { name = c.Name, id = ((RawExpr)c.Value).Id }),
+                        .Select(c => new
+                        {
+                            name = c.Name, id = ((RawExpr)c.Value).Id,
+                            kind = kinds.GetValueOrDefault(kv.Key + "." + c.Name)
+                        }),
                     fields = kv.Value.Fields.Select(f => f.Name)
                 }),
             currentImports = imports.Select(u => u.Name).ToList()

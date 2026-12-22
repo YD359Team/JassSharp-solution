@@ -42,6 +42,18 @@ public class ObjectDeclarationTests
         Assert.Equal(new ObjectField("Hbz2", FieldType.Real, -2.5f, 3, 2, "AHbz"), original.Sets.Single().Fields.Single());
     }
 
+    [Fact]
+    public void CatalogUsesStableNamesAndEscapesUnsafeRawcodes()
+    {
+        var file = new ObjectFile(ObjectKind.Ability);
+        file.Originals.Add(new("AHbz", ObjectFile.Zero, [new(0, [])]));
+        file.Customs.Add(new("AHbz", "A001", [new(0, [])]));
+        file.Customs.Add(new("AHbz", "A'01", [new(0, [])]));
+        var ns = ObjectDeclarations.Parse(ObjectCatalog.Generate(file));
+        Assert.Equal("MapAbilities", ns.Name);
+        Assert.Equal(new[] { "Hex_41273031", "Id_A001", "Id_AHbz" }, ns.Consts.Select(c => c.Name));
+    }
+
     [Theory]
     [InlineData("ObjectData.Unit('abc','h001')")]
     [InlineData("ObjectData.Unit('hfoo','h001', Health(1), Int('uhpm',2))")]

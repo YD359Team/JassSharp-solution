@@ -5,7 +5,10 @@ import { MEMBERS, HANDLE_TYPES } from "./members";
 import { CONSTANTS } from "./constants";
 import { NATIVES } from "./completion";
 
+import { RawcodeSymbol, describeRawcode, importedNamespace, objectFields, objectKinds } from "./objectData";
+
 interface NamespaceSymbols {
+    rawcodes?: RawcodeSymbol[];
     classes: string[];
     interfaces: string[];
     functions: string[];
@@ -74,6 +77,25 @@ const KEYWORDS = new Set([
 
 const PRIMITIVE_TYPES = new Set(["void", "int", "integer", "float", "real", "bool", "boolean", "string", "code"]);
 const STANDARD_LIBRARY_MEMBERS: Record<string, Array<{ name: string; ret: string; kind: "Method" | "Property"; parameters: string[] }>> = {
+    Cooldown: [
+        { name: "Remaining", ret: "float", kind: "Property", parameters: [] },
+        { name: "TryStart", ret: "bool", kind: "Method", parameters: ["float duration"] },
+        { name: "Ready", ret: "bool", kind: "Method", parameters: [] },
+        { name: "Advance", ret: "void", kind: "Method", parameters: ["float delta"] },
+        { name: "Reset", ret: "void", kind: "Method", parameters: [] }
+    ],
+    Interval: [
+        { name: "Period", ret: "float", kind: "Property", parameters: [] },
+        { name: "Elapsed", ret: "float", kind: "Property", parameters: [] },
+        { name: "Advance", ret: "int", kind: "Method", parameters: ["float delta"] }
+    ],
+    RandomStream: [
+        { name: "State", ret: "int", kind: "Property", parameters: [] },
+        { name: "Next", ret: "int", kind: "Method", parameters: [] },
+        { name: "NextFloat", ret: "float", kind: "Method", parameters: [] },
+        { name: "Chance", ret: "bool", kind: "Method", parameters: ["float probability"] },
+        { name: "Choose", ret: "bool", kind: "Method", parameters: ["float weight", "float previousTotal"] }
+    ],
     Lua: [
         { name: "Raw", ret: "void", kind: "Method", parameters: ["string code"] }
     ],
@@ -1004,10 +1026,27 @@ export function registerLanguageFeatures(context: vscode.ExtensionContext): void
             const items: vscode.CompletionItem[] = [];
             const seen = new Set<string>();
 
+            const hasObjectData = /\busing\s+Warcraft3\.ObjectData\b/.test(maskNonCode(fullText));
             if (dotMatch) {
                 const receiver = dotMatch[1];
                 const receiverType = inferExpressionType(receiver, fullText, offset);
-                if (!receiverType) return [];
+                if (receiver === "ObjectData" && hasObjectData) {
+                    for (const kind of objectKinds)
+                        addCompletion(items, seen, kind, vscode.CompletionItemKind.Method,
+                            kind + "(baseId, id, fields...) : int", range, "00",
+                            new vscode.SnippetString(kind + "('${1:base}', '${2:new1}'$0)"));
+                    return items;
+                }
+                if (!receiverType) {
+                    const symbols = await fetchProjectSymbols(document);
+                    const ns = symbols && importedNamespace(receiver, symbols.currentImports);
+                    if (symbols && ns) {
+                        for (const entry of symbols.namespaces[ns]?.rawcodes ?? [])
+                            addCompletion(items, seen, entry.name, vscode.CompletionItemKind.Constant,
+                                describeRawcode(receiver, entry), range, "00");
+                    }
+                    return items;
+                }
 
                 const classInfo = readClasses(fullText).find(c => c.name === receiverType);
                 const custom = classInfo ? readClassMembers(fullText, classInfo) : [];
@@ -1033,6 +1072,22 @@ export function registerLanguageFeatures(context: vscode.ExtensionContext): void
                 return items;
             }
 
+            if (hasObjectData) {
+                addCompletion(items, seen, "ObjectData", vscode.CompletionItemKind.Module, "Warcraft3.ObjectData", range, "01");
+                const outer = parseOpenCall(fullText, offset);
+                if (outer?.owner === "ObjectData" && objectKinds.includes(outer.name)) {
+                    for (const [field, parameters] of Object.entries(objectFields)) {
+                        if (["Health", "Speed"].includes(field) && outer.name !== "Unit") continue;
+                        if (field === "Levels" && outer.name !== "Ability") continue;
+                        if (field === "Name" && !["Ability", "Item", "Unit"].includes(outer.name)) continue;
+                        const count = ["Ability", "Upgrade", "Doodad"].includes(outer.name) ? 4 : 2;
+                        addCompletion(items, seen, field, vscode.CompletionItemKind.Function,
+                            field + "(" + parameters.slice(0, count).join(", ") + ")", range, "00",
+                            new vscode.SnippetString(field + "($0)"));
+                    }
+                }
+            }
+
             const classes = readClasses(fullText);
             const functions = readFunctions(fullText, classes);
             const variables = visibleVariables(fullText, offset);
@@ -1054,6 +1109,9 @@ export function registerLanguageFeatures(context: vscode.ExtensionContext): void
                         addCompletion(items, seen, name, vscode.CompletionItemKind.Interface, `${namespace} interface`, range, "02");
                     for (const name of ns.functions)
                         addCompletion(items, seen, name, vscode.CompletionItemKind.Function, `${namespace} function`, range, "02", new vscode.SnippetString(`${name}($0)`));
+                    for (const entry of ns.rawcodes ?? [])
+                        addCompletion(items, seen, entry.name, vscode.CompletionItemKind.Constant,
+                            describeRawcode(namespace, entry), range, "02");
                     for (const name of ns.consts)
                         addCompletion(items, seen, name, vscode.CompletionItemKind.Constant, `${namespace} const`, range, "02");
                     for (const name of ns.fields)
@@ -1103,8 +1161,9 @@ export function registerLanguageFeatures(context: vscode.ExtensionContext): void
             const hasWarcraft3 = hasWarcraft3Using(text);
             const native = hasWarcraft3 ? nativeByName.get(call.name) : undefined;
             const member = hasWarcraft3 ? MEMBERS.find(m => m.name === call.name && m.kind === "Method") : undefined;
-            const standardMember = call.owner
-                ? STANDARD_LIBRARY_MEMBERS[call.owner]?.find(m => m.name === call.name && m.kind === "Method")
+            const ownerType = call.owner && (inferExpressionType(call.owner, text, document.offsetAt(position)) ?? call.owner);
+            const standardMember = ownerType
+                ? STANDARD_LIBRARY_MEMBERS[ownerType]?.find(m => m.name === call.name && m.kind === "Method")
                 : undefined;
             let label: string;
             let parameters: string[];

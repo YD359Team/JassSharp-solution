@@ -53,4 +53,6 @@ dotnet run --configuration Release --no-build --project "$COMPILER" -- build "$O
 "$LUA_BIN" "$ROOT/tests/lua/object-data.lua" "$OBJECTS/src/bin/Example.lua"
 dotnet run --configuration Release --no-build --project "$COMPILER" -- symbols "$OBJECTS/src/Example.w3js" --project "$OBJECTS" | grep -q '"id":"h001"'
 
+bash "$ROOT/tests/object-map-smoke.sh"
+
 echo "All JASS# Lua runtime integration checks passed."
