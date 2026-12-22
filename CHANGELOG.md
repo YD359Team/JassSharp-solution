@@ -8,6 +8,7 @@ Versions follow Semantic Versioning.
 ## [Unreleased]
 
 ### Added
+- Portable StateMachine and Events modules with directed transitions, elapsed time and cancellable one-shot listeners.
 - Object Editor W3O v1 pack/split commands and optional WTS name resolution for catalogs.
 - Portable Stats, Loot and Easing modules with VS Code completion and Lua runtime tests.
 - Bilingual GitHub Wiki generation and local documentation link checks in CI.

@@ -1,0 +1,88 @@
+namespace Events
+{
+    public class SignalListener
+    {
+        public int Token;
+        public Action<int> Handler;
+        public bool Active;
+        public bool Once;
+
+        public SignalListener(int token, Action<int> handler, bool once)
+        {
+            this.Token = token;
+            this.Handler = handler;
+            this.Active = true;
+            this.Once = once;
+        }
+    }
+
+    // One signal per channel. Dispatch captures the list, subscriptions replace it.
+    public class IntSignal
+    {
+        private List<SignalListener> listeners;
+        private int sequence;
+
+        public IntSignal()
+        {
+            this.listeners = new List<SignalListener>();
+            this.sequence = 0;
+        }
+
+        private int AddListener(Action<int> handler, bool once)
+        {
+            List<SignalListener> next = new List<SignalListener>();
+            foreach (SignalListener entry in this.listeners) { next.Add(entry); }
+            this.sequence++;
+            next.Add(new SignalListener(this.sequence, handler, once));
+            this.listeners = next;
+            return this.sequence;
+        }
+
+        public int Subscribe(Action<int> handler)
+        {
+            return this.AddListener(handler, false);
+        }
+
+        public int Once(Action<int> handler)
+        {
+            return this.AddListener(handler, true);
+        }
+
+        public bool Unsubscribe(int token)
+        {
+            bool removed = false;
+            List<SignalListener> next = new List<SignalListener>();
+            foreach (SignalListener entry in this.listeners)
+            {
+                if (entry.Token == token)
+                {
+                    entry.Active = false;
+                    removed = true;
+                }
+                else { next.Add(entry); }
+            }
+            if (removed) { this.listeners = next; }
+            return removed;
+        }
+
+        public void Clear()
+        {
+            foreach (SignalListener entry in this.listeners) { entry.Active = false; }
+            this.listeners = new List<SignalListener>();
+        }
+
+        public void Emit(int value)
+        {
+            List<SignalListener> snapshot = this.listeners;
+            foreach (SignalListener entry in snapshot)
+            {
+                if (entry.Active)
+                {
+                    if (entry.Once) { this.Unsubscribe(entry.Token); }
+                    Action<int> handler = entry.Handler;
+                    handler(value);
+                }
+            }
+        }
+    }
+}

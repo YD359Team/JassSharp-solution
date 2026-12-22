@@ -30,6 +30,8 @@ dotnet run --project src/JassSharp.Compiler -- catalog samples/objects/bin/objec
 
 Также доступны модификаторы характеристик `Stats`, таблицы выпадения `Loot` и кривые анимации `Easing`. Команды `objects pack` и `objects split` обмениваются данными с Object Editor через .w3o. Для имён из таблицы строк добавьте `--wts war3map.wts` к `catalog`.
 
+Для фаз боя и событий есть `StateMachine` и `Events`. См. [пример атаки](docs/object-data.md#фазы-атаки-и-события).
+
 ## Версия и журнал изменений
 
 Единственный источник версии — корневой файл [Version.props](Version.props).

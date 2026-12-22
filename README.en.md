@@ -30,6 +30,8 @@ dotnet run --project src/JassSharp.Compiler -- catalog samples/objects/bin/objec
 
 The portable example also covers stat modifiers (Stats), weighted rewards (Loot) and animation curves (Easing). Use `objects pack` and `objects split` to exchange .w3o files with the Object Editor. Add `--wts war3map.wts` to `catalog` to resolve localized names.
 
+Use `StateMachine` and `Events` for [attack phases and events](docs/object-data.en.md#attack-phases-and-events).
+
 ## Requirements
 
 Building the compiler requires the .NET 11 SDK. The repository pins the current servicing SDK in the root <code>global.json</code> and allows newer .NET 11 feature bands and patch releases.

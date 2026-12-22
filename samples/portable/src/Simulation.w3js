@@ -1,6 +1,8 @@
 namespace Simulation
 {
     using Math;
+    using StateMachine;
+    using Events;
     using Easing;
     using Stats;
     using Loot;
@@ -10,6 +12,29 @@ namespace Simulation
 
     public class Simulation
     {
+        // Idle -> windup -> strike. Only a completed strike grants a hit.
+        public static StateGraph AttackPhases()
+        {
+            StateGraph phase = new StateGraph(0);
+            phase.Allow(0, 1);
+            phase.Allow(1, 2);
+            return phase;
+        }
+
+        public static IntSignal HitSignal() => new IntSignal();
+
+        public static int Strike(float delta)
+        {
+            StateGraph phase = Simulation.AttackPhases();
+            IntSignal hit = Simulation.HitSignal();
+            int damage = 0;
+            hit.Once((int amount) => { damage = damage + amount; });
+            phase.TryChange(1);
+            phase.Advance(delta);
+            if (phase.Elapsed() >= 0.5 && phase.TryChange(2)) { hit.Emit(40); }
+            return damage;
+        }
+
         public static float Damage(bool dispel)
         {
             Stat attack = new Stat(100.0);

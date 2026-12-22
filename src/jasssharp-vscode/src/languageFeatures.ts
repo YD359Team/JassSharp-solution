@@ -92,6 +92,22 @@ const STANDARD_LIBRARY_MEMBERS: Record<string, Array<{ name: string; ret: string
         { name: "Value", ret: "float", kind: "Method", parameters: [] },
         { name: "Clamped", ret: "float", kind: "Method", parameters: ["float minimum", "float maximum"] }
     ],
+    IntSignal: [
+        { name: "Subscribe", ret: "int", kind: "Method", parameters: ["Action<int> handler"] },
+        { name: "Once", ret: "int", kind: "Method", parameters: ["Action<int> handler"] },
+        { name: "Unsubscribe", ret: "bool", kind: "Method", parameters: ["int token"] },
+        { name: "Clear", ret: "void", kind: "Method", parameters: [] },
+        { name: "Emit", ret: "void", kind: "Method", parameters: ["int value"] }
+    ],
+    StateGraph: [
+        { name: "Allow", ret: "bool", kind: "Method", parameters: ["int source", "int target"] },
+        { name: "CanChange", ret: "bool", kind: "Method", parameters: ["int target"] },
+        { name: "TryChange", ret: "bool", kind: "Method", parameters: ["int target"] },
+        { name: "Current", ret: "int", kind: "Method", parameters: [] },
+        { name: "Previous", ret: "int", kind: "Method", parameters: [] },
+        { name: "Elapsed", ret: "float", kind: "Method", parameters: [] },
+        { name: "Advance", ret: "void", kind: "Method", parameters: ["float delta"] }
+    ],
     LootTable: [
         { name: "Add", ret: "bool", kind: "Method", parameters: ["int id", "float weight"] },
         { name: "Roll", ret: "int", kind: "Method", parameters: ["RandomStream random", "int fallback"] }

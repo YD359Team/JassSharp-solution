@@ -1,0 +1,66 @@
+namespace StateMachine
+{
+    public class StateTransition
+    {
+        public int Source;
+        public int Target;
+
+        public StateTransition(int source, int target)
+        {
+            this.Source = source;
+            this.Target = target;
+        }
+    }
+
+    public class StateGraph
+    {
+        private List<StateTransition> edges;
+        private int currentState;
+        private int previousState;
+        private float timeInState;
+
+        public StateGraph(int initial)
+        {
+            this.edges = new List<StateTransition>();
+            this.currentState = initial;
+            this.previousState = initial;
+            this.timeInState = 0.0;
+        }
+
+        public int Current() => this.currentState;
+        public int Previous() => this.previousState;
+        public float Elapsed() => this.timeInState;
+
+        public void Advance(float delta)
+        {
+            if (delta > 0.0) { this.timeInState = this.timeInState + delta; }
+        }
+
+        private bool HasEdge(int source, int target)
+        {
+            foreach (StateTransition edge in this.edges)
+            {
+                if (edge.Source == source && edge.Target == target) { return true; }
+            }
+            return false;
+        }
+
+        public bool Allow(int source, int target)
+        {
+            if (source == target || this.HasEdge(source, target)) { return false; }
+            this.edges.Add(new StateTransition(source, target));
+            return true;
+        }
+
+        public bool CanChange(int target) => this.HasEdge(this.currentState, target);
+
+        public bool TryChange(int target)
+        {
+            if (!this.CanChange(target)) { return false; }
+            this.previousState = this.currentState;
+            this.currentState = target;
+            this.timeInState = 0.0;
+            return true;
+        }
+    }
+}

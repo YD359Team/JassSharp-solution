@@ -81,3 +81,10 @@ attack.Remove(3);
 - `using Stats;` — the first Set argument identifies the source. Reapplying it replaces its contribution. Flat bonuses are summed before additive percentages and multiplicative factors. Damage is 75 before Remove(3) and 150 afterwards.
 - `using Loot;` and `using Randomness;` — add IDs and positive weights with LootTable.Add. Roll(random, fallback) selects one ID or returns fallback for an empty table.
 - `using Easing;` — Ease.Progress(elapsed, duration) returns a fraction between 0 and 1. Pass it to InQuad, OutQuad, InOutCubic, InOutSine or OutBack. OutBack can overshoot 1.
+
+## Attack phases and events
+
+[Simulation.Strike](../samples/portable/src/Simulation.w3js) models a three-phase attack. No damage occurs before 0.5 seconds. On entering the strike phase, a one-shot listener receives 40.
+
+- `using StateMachine;` — create `new StateGraph(0)` and register directed edges with `Allow(0, 1)` and `Allow(1, 2)`. Duplicate edges and self loops are rejected. `CanChange` checks the edge. A successful `TryChange` updates `Previous()` and `Current()` and resets `Elapsed()`. Pass time with `Advance(delta)`. Nonpositive deltas are ignored.
+- `using Events;` — create an `IntSignal` per channel. `Subscribe` and `Once` take an `Action<int>` and return a token for `Unsubscribe`. `Emit(value)` calls handlers in order. New subscriptions start with the next emission, including nested emissions. Cancellation and `Clear()` take effect immediately. One-shot listeners are removed before invocation.
