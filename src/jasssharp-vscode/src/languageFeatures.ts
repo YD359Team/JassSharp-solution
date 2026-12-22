@@ -86,6 +86,33 @@ const STANDARD_LIBRARY_MEMBERS: Record<string, Array<{ name: string; ret: string
         { name: "Value", ret: "float", kind: "Method", parameters: [] },
         { name: "Clamped", ret: "float", kind: "Method", parameters: ["float minimum", "float maximum"] }
     ],
+    Timeline: [
+        { name: "After", ret: "int", kind: "Method", parameters: ["float delay", "Action<int> callback"] },
+        { name: "Every", ret: "int", kind: "Method", parameters: ["float period", "Action<int> callback"] },
+        { name: "Cancel", ret: "bool", kind: "Method", parameters: ["int id"] },
+        { name: "Clear", ret: "void", kind: "Method", parameters: [] },
+        { name: "Advance", ret: "void", kind: "Method", parameters: ["float delta"] }
+    ],
+    EffectSet: [
+        { name: "Apply", ret: "int", kind: "Method", parameters: ["int id", "float duration", "int maxStacks", "float period"] },
+        { name: "Stacks", ret: "int", kind: "Method", parameters: ["int id"] },
+        { name: "Remaining", ret: "float", kind: "Method", parameters: ["int id"] },
+        { name: "Remove", ret: "bool", kind: "Method", parameters: ["int id"] },
+        { name: "Advance", ret: "void", kind: "Method", parameters: ["float delta", "Action<int,int,int> onTick"] }
+    ],
+    PointGrid: [
+        { name: "Set", ret: "void", kind: "Method", parameters: ["int id", "float x", "float y"] },
+        { name: "Remove", ret: "bool", kind: "Method", parameters: ["int id"] },
+        { name: "Within", ret: "List<int>", kind: "Method", parameters: ["float x", "float y", "float radius"] },
+        { name: "Nearest", ret: "int", kind: "Method", parameters: ["float x", "float y", "float radius", "int fallback"] }
+    ],
+    GridPathfinder: [
+        { name: "Cell", ret: "int", kind: "Method", parameters: ["int x", "int y"] },
+        { name: "X", ret: "int", kind: "Method", parameters: ["int cell"] },
+        { name: "Y", ret: "int", kind: "Method", parameters: ["int cell"] },
+        { name: "SetBlocked", ret: "bool", kind: "Method", parameters: ["int cell", "bool value"] },
+        { name: "Find", ret: "List<int>", kind: "Method", parameters: ["int start", "int goal"] }
+    ],
     IntSignal: [
         { name: "Subscribe", ret: "int", kind: "Method", parameters: ["Action<int> handler"] },
         { name: "Once", ret: "int", kind: "Method", parameters: ["Action<int> handler"] },

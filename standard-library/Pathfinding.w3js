@@ -1,0 +1,182 @@
+namespace Pathfinding
+{
+    public class PathEntry
+    {
+        public int Cell;
+        public int Cost;
+        public int Score;
+
+        public PathEntry(int cell, int cost, int score)
+        {
+            this.Cell = cell;
+            this.Cost = cost;
+            this.Score = score;
+        }
+
+        public bool Before(PathEntry other)
+        {
+            if (this.Score != other.Score) { return this.Score < other.Score; }
+            if (this.Cost != other.Cost) { return this.Cost > other.Cost; }
+            return this.Cell < other.Cell;
+        }
+    }
+
+    // Binary min-heap. An improved route queues a new entry, stale entries are skipped.
+    public class PathFrontier
+    {
+        private PathEntry[] heap;
+        public int Count;
+
+        public PathFrontier()
+        {
+            this.heap = new PathEntry[];
+            this.Count = 0;
+        }
+
+        public void Push(PathEntry entry)
+        {
+            int i = this.Count;
+            this.Count++;
+            while (i > 0)
+            {
+                int parent = math.floor((i - 1) / 2.0);
+                PathEntry above = this.heap[parent];
+                if (!entry.Before(above)) { break; }
+                this.heap[i] = above;
+                i = parent;
+            }
+            this.heap[i] = entry;
+        }
+
+        public PathEntry Pop()
+        {
+            PathEntry first = this.heap[0];
+            this.Count--;
+            PathEntry last = this.heap[this.Count];
+            int i = 0;
+            while (i * 2 + 1 < this.Count)
+            {
+                int child = i * 2 + 1;
+                PathEntry smaller = this.heap[child];
+                if (child + 1 < this.Count)
+                {
+                    PathEntry right = this.heap[child + 1];
+                    if (right.Before(smaller))
+                    {
+                        child++;
+                        smaller = right;
+                    }
+                }
+                if (!smaller.Before(last)) { break; }
+                this.heap[i] = smaller;
+                i = child;
+            }
+            this.heap[i] = last;
+            return first;
+        }
+    }
+
+    // Four-way movement with unit costs and an admissible Manhattan heuristic.
+    public class GridPathfinder
+    {
+        private int width;
+        private int height;
+        private Dictionary<int, bool> blocked;
+
+        public GridPathfinder(int width, int height)
+        {
+            this.width = 0;
+            this.height = 0;
+            if (width > 0 && height > 0 && width <= 46340 && height <= 46340)
+            {
+                this.width = width;
+                this.height = height;
+            }
+            this.blocked = new Dictionary<int, bool>();
+        }
+
+        public int Cell(int x, int y)
+        {
+            if (x < 0 || y < 0 || x >= this.width || y >= this.height) { return -1; }
+            return y * this.width + x;
+        }
+
+        private bool Valid(int cell) => cell >= 0 && cell < this.width * this.height;
+
+        public int X(int cell)
+        {
+            if (!this.Valid(cell)) { return -1; }
+            return cell % this.width;
+        }
+
+        public int Y(int cell)
+        {
+            if (!this.Valid(cell)) { return -1; }
+            return math.floor(cell / this.width);
+        }
+
+        public bool SetBlocked(int cell, bool value)
+        {
+            if (!this.Valid(cell)) { return false; }
+            if (value) { this.blocked.TryAdd(cell, true); }
+            else { this.blocked.Remove(cell); }
+            return true;
+        }
+
+        private int Distance(int cell, int goal)
+        {
+            int dx = this.X(cell) - this.X(goal);
+            int dy = this.Y(cell) - this.Y(goal);
+            if (dx < 0) { dx = -dx; }
+            if (dy < 0) { dy = -dy; }
+            return dx + dy;
+        }
+
+        public List<int> Find(int start, int goal)
+        {
+            List<int> path = new List<int>();
+            if (!this.Valid(start) || !this.Valid(goal)) { return path; }
+            if (this.blocked.ContainsKey(start) || this.blocked.ContainsKey(goal)) { return path; }
+            Dictionary<int, int> costs = new Dictionary<int, int>();
+            Dictionary<int, int> parents = new Dictionary<int, int>();
+            PathFrontier open = new PathFrontier();
+            open.Push(new PathEntry(start, 0, this.Distance(start, goal)));
+            costs.Add(start, 0);
+            while (open.Count > 0)
+            {
+                PathEntry current = open.Pop();
+                int cell = current.Cell;
+                if (current.Cost != costs[cell]) { continue; }
+                if (cell == goal)
+                {
+                    Stack<int> reverse = new Stack<int>();
+                    while (cell != start)
+                    {
+                        reverse.Push(cell);
+                        cell = parents[cell];
+                    }
+                    path.Add(start);
+                    while (reverse.Count > 0) { path.Add(reverse.Pop()); }
+                    return path;
+                }
+                int x = this.X(cell);
+                int y = this.Y(cell);
+                for (int direction = 0; direction < 4; direction++)
+                {
+                    int next = -1;
+                    if (direction == 0) { next = this.Cell(x - 1, y); }
+                    if (direction == 1) { next = this.Cell(x + 1, y); }
+                    if (direction == 2) { next = this.Cell(x, y - 1); }
+                    if (direction == 3) { next = this.Cell(x, y + 1); }
+                    if (next < 0 || this.blocked.ContainsKey(next)) { continue; }
+                    int cost = current.Cost + 1;
+                    if (costs.ContainsKey(next) && costs[next] <= cost) { continue; }
+                    costs[next] = cost;
+                    parents[next] = cell;
+                    open.Push(new PathEntry(next, cost, cost + this.Distance(next, goal)));
+                }
+            }
+            return path;
+        }
+    }
+}

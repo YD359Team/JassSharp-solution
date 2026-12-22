@@ -34,6 +34,8 @@ dotnet run --project src/JassSharp.Compiler -- catalog samples/objects/bin/objec
 
 Поля объектов можно задавать через `GoldCost(140)`, `ManaCost(65, 2)` и `Cooldown(4.5, 2)`. Настройка [objectMetadata](docs/object-data.md#проверка-полей-по-slk) включает проверку по таблицам SLK из вашей версии игры.
 
+Модули `Scheduler`, `StatusEffects`, `SpatialGrid` и `Pathfinding` добавляют отложенные вызовы, эффекты со стаками, поиск целей и маршруты A*. [Примеры и правила работы](docs/object-data.md#время-эффекты-и-поиск-пути).
+
 ## Версия и журнал изменений
 
 Единственный источник версии — корневой файл [Version.props](Version.props).

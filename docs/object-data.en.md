@@ -108,3 +108,37 @@ attack.Remove(3);
 
 - `using StateMachine;` — create `new StateGraph(0)` and register directed edges with `Allow(0, 1)` and `Allow(1, 2)`. Duplicate edges and self loops are rejected. `CanChange` checks the edge. A successful `TryChange` updates `Previous()` and `Current()` and resets `Elapsed()`. Pass time with `Advance(delta)`. Nonpositive deltas are ignored.
 - `using Events;` — create an `IntSignal` per channel. `Subscribe` and `Once` take an `Action<int>` and return a token for `Unsubscribe`. `Emit(value)` calls handlers in order. New subscriptions start with the next emission, including nested emissions. Cancellation and `Clear()` take effect immediately. One-shot listeners are removed before invocation.
+
+## Time, effects and pathfinding
+
+These modules run without Warcraft III. Use consistent time units, such as seconds. See [Simulation.w3js](../samples/portable/src/Simulation.w3js) for imports.
+
+### Scheduler
+
+```csharp
+Timeline clock = new Timeline();
+int timer = clock.Every(0.5, (int ticks) => { Print(ticks); });
+clock.Advance(1.25);
+clock.Advance(0.25);
+clock.Cancel(timer);
+```
+
+The callback receives 2, then 1. Tasks run in registration order. `After(delay, callback)` fires once. A negative delay or nonpositive period returns ID 0. `Cancel` and `Clear` act immediately. Tasks added from callbacks start on the next step. Nested calls to `Advance` are ignored.
+
+### StatusEffects
+
+Create one `EffectSet` per target. `Apply(7, 3.0, 2, 0.5)` adds effect 7 for three seconds with two stacks maximum and a half-second period. Reapplying refreshes the duration and retains progress if the period is unchanged. A zero period disables ticks. `Advance(delta, onTick)` passes the ID, stack count and ticks including any tick exactly at expiry. Use `Remove(id)` to dispel. Effects added during a callback start on the next step.
+
+### SpatialGrid
+
+Create a grid with `new PointGrid(128.0)`. Use `Set(id, x, y)` to insert or move a point and `Remove(id)` to delete it. `Within(x, y, radius)` returns IDs inside or on the circle in unspecified order. For synchronized selection use `Nearest(x, y, radius, fallback)` with identical input on all clients. The lower ID wins ties.
+
+### Pathfinding
+
+```csharp
+GridPathfinder map = new GridPathfinder(5, 4);
+map.SetBlocked(map.Cell(2, 0), true);
+List<int> path = map.Find(map.Cell(0, 0), map.Cell(4, 0));
+```
+
+A* uses four directions and uniform step costs. Each dimension must be between 1 and 46340. Coordinates are zero-based. `Cell` returns -1 outside the grid. Convert IDs back using `X` and `Y`. Paths include both endpoints. Blocked endpoints and unreachable goals yield an empty list. Supply your own walkability data.

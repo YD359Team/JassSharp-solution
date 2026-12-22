@@ -1,0 +1,135 @@
+namespace SpatialGrid
+{
+    public class GridPoint
+    {
+        public int Id;
+        public float X;
+        public float Y;
+        public string Key;
+
+        public GridPoint(int id, float x, float y, string key)
+        {
+            this.Id = id;
+            this.X = x;
+            this.Y = y;
+            this.Key = key;
+        }
+    }
+
+    public class GridBucket
+    {
+        public List<GridPoint> Points;
+
+        public GridBucket()
+        {
+            this.Points = new List<GridPoint>();
+        }
+    }
+
+    public class PointGrid
+    {
+        private float size;
+        private Dictionary<string, GridBucket> cells;
+        private Dictionary<int, GridPoint> points;
+
+        public PointGrid(float cellSize)
+        {
+            this.size = cellSize;
+            if (this.size <= 0.0) { this.size = 1.0; }
+            this.cells = new Dictionary<string, GridBucket>();
+            this.points = new Dictionary<int, GridPoint>();
+        }
+
+        private string Key(int x, int y) => $"{x}:{y}";
+
+        public bool Remove(int id)
+        {
+            if (!this.points.ContainsKey(id)) { return false; }
+            GridPoint point = this.points[id];
+            GridBucket bucket = this.cells[point.Key];
+            bucket.Points.Remove(point);
+            if (bucket.Points.Count == 0) { this.cells.Remove(point.Key); }
+            return this.points.Remove(id);
+        }
+
+        public void Set(int id, float x, float y)
+        {
+            string key = this.Key(math.floor(x / this.size), math.floor(y / this.size));
+            if (this.points.ContainsKey(id))
+            {
+                GridPoint current = this.points[id];
+                if (current.Key == key)
+                {
+                    current.X = x;
+                    current.Y = y;
+                    return;
+                }
+                this.Remove(id);
+            }
+            if (!this.cells.ContainsKey(key)) { this.cells.Add(key, new GridBucket()); }
+            GridPoint point = new GridPoint(id, x, y, key);
+            GridBucket bucket = this.cells[key];
+            bucket.Points.Add(point);
+            this.points.Add(id, point);
+        }
+
+        private float DistanceSquared(GridPoint point, float x, float y)
+        {
+            float dx = point.X - x;
+            float dy = point.Y - y;
+            return dx * dx + dy * dy;
+        }
+
+        public List<int> Within(float x, float y, float radius)
+        {
+            List<int> result = new List<int>();
+            if (radius < 0.0 || this.points.Count == 0) { return result; }
+            float squared = radius * radius;
+            // Large sparse queries must not walk a mostly empty rectangle.
+            float span = 2.0 * radius / this.size + 1.0;
+            if (span * span > this.points.Count)
+            {
+                foreach (var pair in this.points)
+                {
+                    if (this.DistanceSquared(pair.Value, x, y) <= squared) { result.Add(pair.Key); }
+                }
+                return result;
+            }
+            int minX = math.floor((x - radius) / this.size);
+            int maxX = math.floor((x + radius) / this.size);
+            int minY = math.floor((y - radius) / this.size);
+            int maxY = math.floor((y + radius) / this.size);
+            for (int cx = minX; cx <= maxX; cx++)
+            {
+                for (int cy = minY; cy <= maxY; cy++)
+                {
+                    string key = this.Key(cx, cy);
+                    if (!this.cells.ContainsKey(key)) { continue; }
+                    GridBucket bucket = this.cells[key];
+                    foreach (GridPoint point in bucket.Points)
+                    {
+                        if (this.DistanceSquared(point, x, y) <= squared) { result.Add(point.Id); }
+                    }
+                }
+            }
+            return result;
+        }
+
+        public int Nearest(float x, float y, float radius, int fallback)
+        {
+            List<int> candidates = this.Within(x, y, radius);
+            int best = fallback;
+            float distance = -1.0;
+            foreach (int id in candidates)
+            {
+                float d = this.DistanceSquared(this.points[id], x, y);
+                if (distance < 0.0 || d < distance || (d == distance && id < best))
+                {
+                    distance = d;
+                    best = id;
+                }
+            }
+            return best;
+        }
+    }
+}

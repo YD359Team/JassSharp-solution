@@ -1,6 +1,10 @@
 namespace Simulation
 {
     using Math;
+    using Scheduler;
+    using StatusEffects;
+    using SpatialGrid;
+    using Pathfinding;
     using StateMachine;
     using Events;
     using Easing;
@@ -12,6 +16,35 @@ namespace Simulation
 
     public class Simulation
     {
+        public static Timeline Clock() => new Timeline();
+        public static EffectSet Statuses() => new EffectSet();
+        public static PointGrid Targets(float size) => new PointGrid(size);
+        public static GridPathfinder Board(int width, int height) => new GridPathfinder(width, height);
+
+        public static int PoisonDamage(float delta)
+        {
+            EffectSet effects = new EffectSet();
+            effects.Apply(7, 3.0, 2, 0.5);
+            effects.Apply(7, 3.0, 2, 0.5);
+            int damage = 0;
+            effects.Advance(delta, (int id, int stacks, int ticks) => {
+                damage = damage + 5 * stacks * ticks;
+            });
+            return damage;
+        }
+
+        public static int PathLength(GridPathfinder board, int start, int goal)
+        {
+            List<int> path = board.Find(start, goal);
+            return path.Count;
+        }
+
+        public static int TargetCount(PointGrid grid, float x, float y, float radius)
+        {
+            List<int> ids = grid.Within(x, y, radius);
+            return ids.Count;
+        }
+
         // Idle -> windup -> strike. Only a completed strike grants a hit.
         public static StateGraph AttackPhases()
         {

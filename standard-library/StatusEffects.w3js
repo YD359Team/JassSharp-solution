@@ -1,0 +1,120 @@
+namespace StatusEffects
+{
+    public class TimedStatus
+    {
+        public int Id;
+        public int Stacks;
+        public float Remaining;
+        public float Period;
+        public float Elapsed;
+        public bool Active;
+
+        public TimedStatus(int id, int stacks, float duration, float period)
+        {
+            this.Id = id;
+            this.Stacks = stacks;
+            this.Remaining = duration;
+            this.Period = period;
+            this.Elapsed = 0.0;
+            this.Active = true;
+        }
+    }
+
+    // One collection per target. Reapplying refreshes duration and preserves tick phase.
+    public class EffectSet
+    {
+        private List<TimedStatus> effects;
+        private bool advancing;
+
+        public EffectSet()
+        {
+            this.effects = new List<TimedStatus>();
+            this.advancing = false;
+        }
+
+        public int Stacks(int id)
+        {
+            foreach (TimedStatus effect in this.effects)
+            {
+                if (effect.Active && effect.Id == id) { return effect.Stacks; }
+            }
+            return 0;
+        }
+
+        public float Remaining(int id)
+        {
+            foreach (TimedStatus effect in this.effects)
+            {
+                if (effect.Active && effect.Id == id) { return effect.Remaining; }
+            }
+            return 0.0;
+        }
+
+        public bool Remove(int id)
+        {
+            foreach (TimedStatus effect in this.effects)
+            {
+                if (effect.Active && effect.Id == id)
+                {
+                    effect.Active = false;
+                    if (!this.advancing) { this.effects.Remove(effect); }
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        public int Apply(int id, float duration, int maxStacks, float period)
+        {
+            if (duration <= 0.0 || maxStacks < 1 || period < 0.0) { return 0; }
+            TimedStatus next = new TimedStatus(id, 1, duration, period);
+            foreach (TimedStatus effect in this.effects)
+            {
+                if (effect.Active && effect.Id == id)
+                {
+                    if (effect.Period == period) { next.Elapsed = effect.Elapsed; }
+                    next.Stacks = effect.Stacks + 1;
+                    if (next.Stacks > maxStacks) { next.Stacks = maxStacks; }
+                    effect.Active = false;
+                    if (!this.advancing) { this.effects.Remove(effect); }
+                    break;
+                }
+            }
+            this.effects.Add(next);
+            return next.Stacks;
+        }
+
+        public void Advance(float delta, Action<int, int, int> onTick)
+        {
+            if (delta <= 0.0 || this.advancing) { return; }
+            this.advancing = true;
+            int count = this.effects.Count;
+            for (int i = 0; i < count; i++)
+            {
+                TimedStatus effect = this.effects[i];
+                if (!effect.Active) { continue; }
+                float step = delta;
+                if (step >= effect.Remaining)
+                {
+                    step = effect.Remaining;
+                    effect.Active = false;
+                }
+                effect.Remaining = effect.Remaining - step;
+                if (effect.Period > 0.0)
+                {
+                    effect.Elapsed = effect.Elapsed + step;
+                    int ticks = math.floor(effect.Elapsed / effect.Period);
+                    effect.Elapsed = effect.Elapsed - ticks * effect.Period;
+                    if (ticks > 0) { onTick(effect.Id, effect.Stacks, ticks); }
+                }
+            }
+            List<TimedStatus> keep = new List<TimedStatus>();
+            foreach (TimedStatus pending in this.effects)
+            {
+                if (pending.Active) { keep.Add(pending); }
+            }
+            this.effects = keep;
+            this.advancing = false;
+        }
+    }
+}

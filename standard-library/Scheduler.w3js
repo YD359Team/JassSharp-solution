@@ -1,0 +1,104 @@
+namespace Scheduler
+{
+    public class ScheduledCall
+    {
+        public int Id;
+        public float Remaining;
+        public float Period;
+        public Action<int> Callback;
+        public bool Active;
+
+        public ScheduledCall(int id, float delay, float period, Action<int> callback)
+        {
+            this.Id = id;
+            this.Remaining = delay;
+            this.Period = period;
+            this.Callback = callback;
+            this.Active = true;
+        }
+    }
+
+    // Callbacks run in registration order. Missed periods are delivered as one count.
+    public class Timeline
+    {
+        private List<ScheduledCall> tasks;
+        private int nextId;
+        private bool advancing;
+
+        public Timeline()
+        {
+            this.tasks = new List<ScheduledCall>();
+            this.nextId = 0;
+            this.advancing = false;
+        }
+
+        private int Schedule(float delay, float period, Action<int> callback)
+        {
+            this.nextId++;
+            this.tasks.Add(new ScheduledCall(this.nextId, delay, period, callback));
+            return this.nextId;
+        }
+
+        public int After(float delay, Action<int> callback)
+        {
+            if (delay < 0.0) { return 0; }
+            return this.Schedule(delay, 0.0, callback);
+        }
+
+        public int Every(float period, Action<int> callback)
+        {
+            if (period <= 0.0) { return 0; }
+            return this.Schedule(period, period, callback);
+        }
+
+        public bool Cancel(int id)
+        {
+            foreach (ScheduledCall task in this.tasks)
+            {
+                if (task.Id == id && task.Active)
+                {
+                    task.Active = false;
+                    if (!this.advancing) { this.tasks.Remove(task); }
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        public void Clear()
+        {
+            foreach (ScheduledCall task in this.tasks) { task.Active = false; }
+            if (!this.advancing) { this.tasks.Clear(); }
+        }
+
+        public void Advance(float delta)
+        {
+            if (delta < 0.0 || this.advancing) { return; }
+            this.advancing = true;
+            int count = this.tasks.Count;
+            for (int i = 0; i < count; i++)
+            {
+                ScheduledCall task = this.tasks[i];
+                if (!task.Active) { continue; }
+                task.Remaining = task.Remaining - delta;
+                if (task.Remaining > 0.0) { continue; }
+                int ticks = 1;
+                if (task.Period > 0.0)
+                {
+                    ticks = 1 + math.floor(-task.Remaining / task.Period);
+                    task.Remaining = task.Remaining + ticks * task.Period;
+                }
+                else { task.Active = false; }
+                Action<int> callback = task.Callback;
+                callback(ticks);
+            }
+            List<ScheduledCall> keep = new List<ScheduledCall>();
+            foreach (ScheduledCall pending in this.tasks)
+            {
+                if (pending.Active) { keep.Add(pending); }
+            }
+            this.tasks = keep;
+            this.advancing = false;
+        }
+    }
+}
