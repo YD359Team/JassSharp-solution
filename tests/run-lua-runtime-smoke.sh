@@ -41,4 +41,7 @@ dotnet run --configuration Release --no-build --project "$COMPILER" -- \
 "$LUA_BIN" "$ROOT/tests/lua/namespace-class-collisions.lua" \
     "$ROOT/tests/fixtures/NamespaceTypeCollisions/bin/NamespaceTypeCollisions.lua"
 
+dotnet run --configuration Release --no-build --project "$COMPILER" -- map --project "$ROOT/samples/portable"
+"$LUA_BIN" "$ROOT/tests/lua/portable.lua" "$ROOT/samples/portable/bin/Simulation.lua"
+
 echo "All JASS# Lua runtime integration checks passed."

@@ -1,0 +1,38 @@
+namespace Simulation
+{
+    using Timing;
+    using Randomness;
+
+    public class Simulation
+    {
+        public static int FirstRoll(int seed)
+        {
+            RandomStream random = new RandomStream(seed);
+            return random.Next();
+        }
+
+        public static bool CanCast(float elapsed)
+        {
+            Cooldown spell = new Cooldown();
+            spell.TryStart(3.0);
+            spell.Advance(elapsed);
+            return spell.TryStart(3.0);
+        }
+
+        public static int PoisonTicks(float elapsed)
+        {
+            Interval poison = new Interval(0.5);
+            int ticks = poison.Advance(0.25);
+            return ticks + poison.Advance(elapsed);
+        }
+
+        public static int Loot(int seed)
+        {
+            RandomStream random = new RandomStream(seed);
+            int selected = 1;
+            if (random.Choose(3.0, 6.0)) { selected = 2; }
+            if (random.Choose(1.0, 9.0)) { selected = 3; }
+            return selected;
+        }
+    }
+}

@@ -1,0 +1,40 @@
+namespace Randomness
+{
+    // Independent Park-Miller sequences for reproducible gameplay.
+    public class RandomStream
+    {
+        public int State;
+
+        public RandomStream(int seed)
+        {
+            this.State = seed % 2147483647;
+            if (this.State <= 0) { this.State = 1; }
+        }
+
+        public int Next()
+        {
+            this.State = (this.State * 48271) % 2147483647;
+            return this.State;
+        }
+
+        public float NextFloat()
+        {
+            return (this.Next() - 1) / 2147483646.0;
+        }
+
+        public bool Chance(float probability)
+        {
+            if (probability <= 0.0) { return false; }
+            if (probability >= 1.0) { return true; }
+            return this.NextFloat() < probability;
+        }
+
+        // Reservoir sampling: select the new entry with weight / cumulative weight.
+        public bool Choose(float weight, float previousTotal)
+        {
+            if (weight <= 0.0) { return false; }
+            if (previousTotal <= 0.0) { return true; }
+            return this.Chance(weight / (previousTotal + weight));
+        }
+    }
+}

@@ -1,0 +1,5 @@
+{
+  "mode": "headless",
+  "entry": "src/Simulation.w3js",
+  "output": "bin/Simulation.lua"
+}

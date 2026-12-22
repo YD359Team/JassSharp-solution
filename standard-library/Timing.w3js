@@ -1,0 +1,59 @@
+namespace Timing
+{
+    // Time comes from the caller: seconds, simulation ticks or turns.
+    public class Cooldown
+    {
+        public float Remaining;
+
+        public Cooldown()
+        {
+            this.Remaining = 0.0;
+        }
+
+        public bool Ready()
+        {
+            return this.Remaining <= 0.0;
+        }
+
+        public bool TryStart(float duration)
+        {
+            if (duration < 0.0 || this.Remaining > 0.0) { return false; }
+            this.Remaining = duration;
+            return true;
+        }
+
+        public void Advance(float delta)
+        {
+            if (delta <= 0.0) { return; }
+            this.Remaining = this.Remaining - delta;
+            if (this.Remaining < 0.0) { this.Remaining = 0.0; }
+        }
+
+        public void Reset()
+        {
+            this.Remaining = 0.0;
+        }
+    }
+
+    public class Interval
+    {
+        public float Period;
+        public float Elapsed;
+
+        public Interval(float period)
+        {
+            this.Period = period;
+            this.Elapsed = 0.0;
+        }
+
+        // Preserve the remainder when one frame covers multiple ticks.
+        public int Advance(float delta)
+        {
+            if (delta <= 0.0 || this.Period <= 0.0) { return 0; }
+            this.Elapsed = this.Elapsed + delta;
+            int ticks = math.floor(this.Elapsed / this.Period);
+            this.Elapsed = this.Elapsed - ticks * this.Period;
+            return ticks;
+        }
+    }
+}
