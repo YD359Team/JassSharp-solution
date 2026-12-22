@@ -15,13 +15,13 @@ The comparison targets Lua 5.3 specifically: this is the version used by JASS# r
 - Function Hooks and original(...) calls.
 - Lua.Raw as an escape hatch for arbitrary Lua statements.
 
-The callable model is still limited: Action and Func are built-in forms, not full user-defined delegate types. User-defined delegate declarations and method-group conversions are not implemented. Lambda parameters must be explicitly typed, bodies must use block syntax, and var does not infer a callable type from a lambda yet.
+Named delegates and method groups are supported. See [supported callback scenarios](../../callables.en.md).
 
 ## Lua 5.3 capabilities not yet modeled by JASS#
 
 | Lua 5.3 capability | Current JASS# state | Possible support |
 |---|---|---|
-| Functions as values and closures | Action/Func and typed lambdas; no user-defined delegates or method groups | Named delegate types, method groups, target-typed lambdas, and inference |
+| Functions as values | Action, Func, delegates and typed lambdas | Contextual lambda parameter inference |
 | Varargs (...) | No syntax | params T[] or a dedicated vararg parameter with constraints |
 | Multiple return values | Not supported | Tuple/record or restricted multi-return |
 | Table constructors | No general literal | Array and dictionary initializers |
@@ -34,39 +34,9 @@ The callable model is still limited: Action and Func are built-in forms, not ful
 
 ## Proposed priorities
 
-### P0 — complete the callable model
+### P0 — contextual lambda parameter inference
 
-The first step is already implemented through Action and Func. The next step is user-defined named delegates and method-group conversion:
-
-~~~csharp
-delegate void UnitCallback(unit target);
-
-void VisitUnits(group units, UnitCallback callback)
-{
-    // Invoke callback for each unit.
-}
-
-void OnUnit(unit target)
-{
-    Print(GetUnitName(target));
-}
-
-VisitUnits(myGroup, OnUnit);
-~~~
-
-This illustrates the desired syntax; it is not current JASS# syntax.
-
-Required design and implementation work:
-
-- Delegate declarations with parameter and return types.
-- Delegate-signature compatibility and lambda assignment.
-- Conversion of global and static method references.
-- Conversion of instance method groups with correct receiver capture.
-- Passing callbacks as arguments, returning them from functions, and storing them in fields/collections.
-- Overload resolution rules for method-group conversion.
-- Interoperation with Warcraft native parameters such as code, boolexpr, conditionfunc, and callback APIs.
-
-A Warcraft code parameter does not itself carry a signature. The compiler should use NativeSigs metadata where it is reliable. Where no signature is available, it must report the limitation rather than invent one.
+Explore parameter inference when the delegate signature is known and diagnostics for ambiguous overloads.
 
 ### P1 — initializers and data ergonomics
 
@@ -116,8 +86,6 @@ JASS# should provide stronger guarantees than Lua. Lua is the target runtime, no
 
 ## Decisions to discuss
 
-1. Should user-defined delegates and method groups be the next priority after Action/Func?
-2. Should lambdas be target-typed, and should var infer callable types?
-3. Do collection initializers belong in 0.1.1, or should the callable model be completed first?
-4. Should try/catch be a language construct, or should errors be handled through a separate library?
-5. Do we need a coroutine scheduler on top of Warcraft timers, or should asynchronous behavior remain event-driven for now?
+1. Should lambdas be target-typed, and should var infer callable types?
+2. Should try/catch be a language construct, or should errors be handled through a separate library?
+3. Do we need a coroutine scheduler on top of Warcraft timers, or should asynchronous behavior remain event-driven for now?

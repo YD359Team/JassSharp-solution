@@ -8,6 +8,8 @@ Main commands:
 dotnet run --project src/JassSharp.Compiler -- check path/to/File.w3js
 dotnet run --project src/JassSharp.Compiler -- build path/to/File.w3js --target lua
 dotnet run --project src/JassSharp.Compiler -- map --project path/to/Project
+dotnet run --project src/JassSharp.Compiler -- objects samples/objects
+dotnet run --project src/JassSharp.Compiler -- catalog samples/objects/bin/objects/war3map.w3u
 ~~~
 
 - check — syntax and semantic validation.
@@ -27,6 +29,7 @@ Main jasssharp.json properties:
 | entry | Main source file; if omitted, the src directory is processed |
 | output | Lua output path for a headless project |
 | map | Extracted map directory or .w3x file |
+| newObjectFiles | Known absent archive members that may be created after extraction fails |
 | mpqTool | MPQ packer used to package a map |
 | game | Warcraft III path for --run |
 | strictUnknownCalls | Treat unknown calls as errors |

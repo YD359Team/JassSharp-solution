@@ -2,7 +2,7 @@
 
 [Русский](README.md) | **English**
 
-[Documentation wiki](docs/wiki/README.md)
+[Documentation wiki](docs/wiki/README.md) · [GitHub Wiki](https://github.com/YD359Team/JassSharp-solution/wiki)
 
 [Publishing the VS Code extension](docs/publishing-vscode-marketplace.en.md)
 
@@ -13,6 +13,20 @@ JASS# is a C#-style language for Warcraft III Reforged scripting and standalone 
 The repository contains a .NET 11 compiler/CLI and a Visual Studio Code extension with syntax highlighting, IntelliSense, diagnostics, formatting, and build commands.
 
 [Map objects and portable gameplay](docs/object-data.en.md)
+
+## Quick start for 0.2.0
+
+Run these commands from the repository root with the .NET 11 SDK. No game installation is required.
+
+```powershell
+dotnet run --project src/JassSharp.Compiler -- map --project samples/portable
+dotnet run --project src/JassSharp.Compiler -- objects samples/objects
+dotnet run --project src/JassSharp.Compiler -- catalog samples/objects/bin/objects/war3map.w3u
+```
+
+[The standalone example](samples/portable/src/Simulation.w3js) compiles to `samples/portable/bin/Simulation.lua`. It covers cooldowns and periodic damage (Timing), loot selection (Randomness) and projectile interception (Targeting).
+
+[Map declarations](samples/objects/src/MapUnits.w3js) generate unit, item and ability tables under `samples/objects/bin/objects`. The `catalog` command prints named rawcode constants. VS Code shows IDs and object kinds after saving.
 
 ## Requirements
 
@@ -42,7 +56,7 @@ Pushing a <code>v&lt;Version&gt;</code> Git tag starts CI. CI verifies the tag a
 - <code>while</code>, <code>do while</code>, <code>for</code>, and <code>foreach</code> loops (Lua backend), including <code>Dictionary&lt;TKey, TValue&gt;</code> iteration with inferred <code>KeyValuePair&lt;TKey, TValue&gt;</code> values.
 - Typed callbacks through <code>Action</code> and <code>Func</code>, with lambda parameter and return-type validation.
 - Namespaces, <code>using</code> directives, and cross-file dependency resolution.
-- <code>check</code> and <code>build</code> validate conflicts in the current namespace and its imports; map builds validate all included namespaces. The compiler detects collisions between identifiers in generated Lua. Functions, classes, global fields, and generated enum names are emitted without namespace qualification; top-level constants are Lua <code>local</code> variables and can shadow later chunks. Such conflicts are reported instead of silently overwriting or shadowing symbols. <code>OnInit</code> receives a namespace prefix, while hooks are intentionally grouped by target function name. This prevents collisions but does not yet provide separate runtime tables for namespaces.
+- `check` and `build` check symbols in the source and its imports. The `map` command validates all included modules. Qualify ambiguous references with the namespace name.
 - Built-in Warcraft III API support and standard libraries for <code>Math</code>, <code>Strings</code>, <code>Color</code>, vectors, geometry, timers, groups, abilities, floating text, lightning, extended inventory, talents, RPG integration, effects, camera/audio settings, and the Frame API.
 
 Lua is the only JASS# backend. vJASS/JASS generation and conditional compilation for those targets are not part of the language.
@@ -257,7 +271,7 @@ foreach (var row in matrix)
 
 Source-level JASS# arrays use zero-based indices; the Lua backend applies the required index adjustment. For arrays, <code>foreach</code> generates an indexed Lua loop. For Warcraft III <code>group</code> values, it uses <code>ForGroup</code> and <code>GetEnumUnit()</code>. The iteration variable can be declared with <code>var</code>.
 
-<code>foreach</code> is supported by the Lua backend. Its collection must be an array or a <code>group</code> with <code>using Warcraft3;</code> enabled.
+`foreach` also supports List, Stack, Queue and Dictionary. Dictionary entries expose Key and Value. Dictionary order is unspecified.
 
 ## Visual Studio Code extension
 

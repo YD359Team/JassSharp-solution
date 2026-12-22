@@ -1,0 +1,66 @@
+name: Documentation and Wiki
+on:
+  push:
+    branches: [master, '0.2.0']
+    paths: ['docs/**', 'README*.md', 'Version.props', '.github/workflows/wiki.yml', '.github/scripts/wiki.mjs']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node .github/scripts/wiki.mjs "$RUNNER_TEMP/preview"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wiki-pages
+          path: ${{ runner.temp }}/preview/*.md
+
+  publish:
+    needs: check
+    if: github.event_name != 'pull_request' && github.repository == 'YD359Team/JassSharp-solution' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/0.2.0')
+    runs-on: ubuntu-latest
+    concurrency: jasssharp-wiki
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Read current Wiki
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY" --jq '"Wiki enabled = " + (.has_wiki | tostring)'
+          gh auth setup-git
+          dest="$RUNNER_TEMP/wiki"
+          git init -q -b master "$dest"
+          git -C "$dest" remote add origin "https://github.com/$GITHUB_REPOSITORY.wiki.git"
+          if git -C "$dest" fetch --depth 1 origin master; then
+            git -C "$dest" reset --hard FETCH_HEAD
+          else
+            echo "No readable Wiki master. Attempting an initial non-forced push."
+          fi
+      - name: Build bilingual pages
+        run: node .github/scripts/wiki.mjs "$RUNNER_TEMP/wiki"
+      - name: Publish changes without rewriting history
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/wiki"
+          git add -- '*.md'
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Sync JASS# from $GITHUB_SHA"
+          if ! git push origin HEAD:master; then
+            echo "::error::Check Wiki settings and initialize Home with the text JASS# before retrying."
+            exit 1
+          fi
+          git ls-remote origin refs/heads/master | grep -F "$(git rev-parse HEAD)"

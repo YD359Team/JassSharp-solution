@@ -2,6 +2,10 @@
 
 JASS# is a statically checked, C#-style language with a single Lua code-generation backend. Its primary target is Warcraft III Reforged. Standalone Lua projects can also be compiled without Warcraft III.
 
+## New in 0.2.0
+
+[Map objects, rawcode import and portable modules](../../object-data.en.md)
+
 ## Sections
 
 1. [Getting started](getting-started.md) — prerequisites, project layout, first map, and headless projects.

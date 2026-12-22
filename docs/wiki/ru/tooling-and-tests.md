@@ -8,6 +8,8 @@
 dotnet run --project src/JassSharp.Compiler -- check path/to/File.w3js
 dotnet run --project src/JassSharp.Compiler -- build path/to/File.w3js --target lua
 dotnet run --project src/JassSharp.Compiler -- map --project path/to/Project
+dotnet run --project src/JassSharp.Compiler -- objects samples/objects
+dotnet run --project src/JassSharp.Compiler -- catalog samples/objects/bin/objects/war3map.w3u
 ~~~
 
 - check — синтаксическая и семантическая проверка.
@@ -27,6 +29,7 @@ dotnet run --project src/JassSharp.Compiler -- map --project path/to/Project
 | entry | Основной исходный файл; если не указан, обрабатывается каталог src |
 | output | Путь к Lua-файлу для headless-проекта |
 | map | Каталог распакованной карты или файл .w3x |
+| newObjectFiles | Заведомо отсутствующие в архиве таблицы, которые разрешено создать при ошибке извлечения |
 | mpqTool | MPQ packer для упаковки карты |
 | game | Путь к Warcraft III для --run |
 | strictUnknownCalls | Делает неизвестные вызовы ошибками |
