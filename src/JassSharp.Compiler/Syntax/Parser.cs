@@ -578,10 +578,13 @@ public sealed class Parser(List<Token> tokens)
             Accept(";");
             return new AssignStmt(expr, new BinaryExpr(binaryOperator, expr, value));
         }
-        if (Accept("++"))
-            return new AssignStmt(expr, new BinaryExpr("+", expr, new NumExpr("1")));
-        if (Accept("--"))
-            return new AssignStmt(expr, new BinaryExpr("-", expr, new NumExpr("1")));
+        if (Check("++") || Check("--"))
+        {
+            var op = Eat(TokKind.Sym);
+            Accept(";");
+            return new AssignStmt(expr, new BinaryExpr(op.Text == "++" ? "+" : "-", expr,
+                new NumExpr("1", op.Line, op.Col), op.Line, op.Col));
+        }
         Accept(";");
         return new ExprStmt(expr);
     }
