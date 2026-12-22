@@ -1,0 +1,12 @@
+namespace Example
+{
+    using MapUnits;
+
+    public class SpawnTable
+    {
+        public static int GuardianId()
+        {
+            return MapUnits.Guardian;
+        }
+    }
+}

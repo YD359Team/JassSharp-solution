@@ -44,4 +44,13 @@ dotnet run --configuration Release --no-build --project "$COMPILER" -- \
 dotnet run --configuration Release --no-build --project "$COMPILER" -- map --project "$ROOT/samples/portable"
 "$LUA_BIN" "$ROOT/tests/lua/portable.lua" "$ROOT/samples/portable/bin/Simulation.lua"
 
+OBJECTS="$ROOT/samples/objects"
+dotnet run --configuration Release --no-build --project "$COMPILER" -- objects "$OBJECTS"
+for ext in w3u w3t w3a; do
+    test -s "$OBJECTS/bin/objects/war3map.$ext"
+done
+dotnet run --configuration Release --no-build --project "$COMPILER" -- build "$OBJECTS/src/Example.w3js"
+"$LUA_BIN" "$ROOT/tests/lua/object-data.lua" "$OBJECTS/src/bin/Example.lua"
+dotnet run --configuration Release --no-build --project "$COMPILER" -- symbols "$OBJECTS/src/Example.w3js" --project "$OBJECTS" | grep -q '"id":"h001"'
+
 echo "All JASS# Lua runtime integration checks passed."

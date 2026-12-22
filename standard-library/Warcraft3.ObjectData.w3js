@@ -1,0 +1,4 @@
+namespace Warcraft3.ObjectData
+{
+    // ObjectData initializers are evaluated by the project compiler before Lua emission.
+}

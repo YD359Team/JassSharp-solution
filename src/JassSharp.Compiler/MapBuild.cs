@@ -9,6 +9,7 @@ using System.Text.Json;
 using JassSharp;
 using JassSharp.Emit;
 using JassSharp.Syntax;
+using JassSharp.Objects;
 
 static class MapBuild
 {
@@ -134,6 +135,7 @@ static class MapBuild
                 return Fail("Lua global symbol collision validation failed");
             }
 
+            List<ObjectDefinition> definitions = [];
             List<string> chunks = new();
             List<string> onInits = new();
             HashSet<string> seenInitializers = new(StringComparer.Ordinal);
@@ -142,7 +144,7 @@ static class MapBuild
             {
                 try
                 {
-                    var unit = new Parser(new Lexer(File.ReadAllText(file)).Lex()).ParseNamespace();
+                    var unit = ObjectDeclarations.ReadSource(file, definitions);
                     var imports = ResolveImports(unit, allUnits);
                     var diagnostics = Checker.Check(
                         unit,
@@ -224,6 +226,8 @@ static class MapBuild
                     target,
                     generatedScript,
                     onInits,
+                    definitions,
+                    root,
                     mpqCli,
                     editor,
                     workRoot,
@@ -242,6 +246,7 @@ static class MapBuild
                     target,
                     generatedScript,
                     onInits,
+                    definitions,
                     mpqTool,
                     workRoot,
                     game,
@@ -334,7 +339,7 @@ static class MapBuild
         {
             try
             {
-                var unit = new Parser(new Lexer(File.ReadAllText(file)).Lex()).ParseNamespace();
+                var unit = ObjectDeclarations.ReadSource(file);
                 var imports = ResolveImports(unit, allUnits);
                 var diagnostics = Checker.Check(
                     unit,
@@ -382,6 +387,8 @@ static class MapBuild
         string target,
         string generatedScript,
         IReadOnlyList<string> onInits,
+        List<ObjectDefinition> definitions,
+        JsonElement config,
         string? mpqCli,
         string? editor,
         string workRoot,
@@ -394,6 +401,27 @@ static class MapBuild
         File.Copy(sourceW3x, workMap, overwrite: true);
 
         Console.WriteLine("work map: " + workMap);
+
+        foreach (var group in ObjectDeclarations.Group(definitions))
+        {
+            string name = ObjectFile.FileName(group.Key);
+            string path = Path.Combine(workRoot, "objects", name);
+            bool extracted = ExtractArchiveFile(mpqCli, editor, workMap, name, path);
+            // MPQ tools return the same failure for a missing member and a read error.
+            // Never replace an unreadable table unless explicitly declared absent.
+            if (!extracted && !(config.TryGetProperty("newObjectFiles", out var names) &&
+                names.EnumerateArray().Any(n => n.GetString() == name)))
+                return Fail($"Could not extract {name}. If absent, list it in newObjectFiles.");
+            var file = extracted ? ObjectFile.Read(group.Key, File.ReadAllBytes(path)) : new ObjectFile(group.Key);
+            ObjectDeclarations.Merge(file, group);
+            var bytes = file.Write();
+            File.WriteAllBytes(path, bytes);
+            string verify = Path.Combine(workRoot, "verify-objects", name);
+            if (!InjectArchiveFile(mpqCli, editor, workMap, path, name) ||
+                !ExtractArchiveFile(mpqCli, editor, workMap, name, verify) ||
+                !bytes.AsSpan().SequenceEqual(File.ReadAllBytes(verify)))
+                return Fail($"Could not inject and verify {name}.");
+        }
 
         string w3iDir = Path.Combine(workRoot, "w3i");
         string w3iPath = Path.Combine(w3iDir, "war3map.w3i");
@@ -645,6 +673,7 @@ static class MapBuild
         string target,
         string generatedScript,
         IReadOnlyList<string> onInits,
+        List<ObjectDefinition> definitions,
         string mpqTool,
         string workRoot,
         string? game,
@@ -655,6 +684,7 @@ static class MapBuild
         // an isolated staging copy that is removed with workRoot after the build.
         string stagingMapFolder = Path.Combine(workRoot, "map-folder");
         CopyDirectory(mapFolder, stagingMapFolder);
+        ObjectDeclarations.WriteTables(definitions, stagingMapFolder, stagingMapFolder);
 
         string w3iPath = Path.Combine(stagingMapFolder, "war3map.w3i");
 
@@ -1652,8 +1682,7 @@ static class MapBuild
 
             try
             {
-                unit = new Parser(new Lexer(File.ReadAllText(file)).Lex())
-                    .ParseNamespace();
+                unit = ObjectDeclarations.ReadSource(file);
             }
             catch (ParseException ex)
             {
@@ -1786,8 +1815,7 @@ static class MapBuild
             NsUnit parsed;
             try
             {
-                parsed = new Parser(new Lexer(File.ReadAllText(file)).Lex())
-                    .ParseNamespace();
+                parsed = ObjectDeclarations.ReadSource(file);
             }
             catch (ParseException ex)
             {
@@ -1855,8 +1883,7 @@ static class MapBuild
 
         foreach (string file in orderedFiles)
         {
-            NsUnit parsedUnit = new Parser(new Lexer(File.ReadAllText(file)).Lex())
-                .ParseNamespace();
+            NsUnit parsedUnit = ObjectDeclarations.ReadSource(file);
             if (!seenNamespaces.Add(parsedUnit.Name))
                 continue;
 

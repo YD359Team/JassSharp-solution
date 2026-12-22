@@ -3,15 +3,40 @@ using System.Text;
 using System.Text.Json;
 using JassSharp.Emit;
 using JassSharp.Syntax;
+using JassSharp.Objects;
 
 Console.OutputEncoding = Encoding.UTF8;
 Console.InputEncoding = Encoding.UTF8;
+
+if (args is ["objects", var projectRoot])
+{
+    try
+    {
+        string projectPath = Path.GetFullPath(projectRoot);
+        string src = Path.Combine(projectPath, "src");
+        List<ObjectDefinition> definitions = [];
+        foreach (string source in Directory.EnumerateFiles(src, "*.w3js", SearchOption.AllDirectories)
+            .Order(StringComparer.Ordinal))
+            ObjectDeclarations.ReadSource(source, definitions);
+        if (definitions.Count == 0) throw new InvalidDataException("No object declarations in src.");
+        string destination = Path.Combine(projectPath, "bin", "objects");
+        ObjectDeclarations.WriteTables(definitions, null, destination);
+        Console.WriteLine($"Exported {definitions.Count} object declarations to {destination}.");
+        return 0;
+    }
+    catch (Exception ex)
+    {
+        Console.Error.WriteLine("objects: " + ex.Message);
+        return 1;
+    }
+}
 
 if (args.Length == 0 ||
     args[0] is not ("build" or "check" or "map" or "symbols") ||
     (args[0] != "map" && args.Length < 2))
 {
     Console.Error.WriteLine("usage:");
+    Console.Error.WriteLine("  jasssharp objects <project-dir>");
     Console.Error.WriteLine("  jasssharp build <file.w3js> [--target lua] [--config file.json]");
     Console.Error.WriteLine("  jasssharp check <file.w3js> [--config file.json]");
     Console.Error.WriteLine("  jasssharp map [--project dir] [--config file.json] [--run]");
@@ -46,7 +71,7 @@ if (cmd == "check")
 
     try
     {
-        var unit = new Parser(new Lexer(File.ReadAllText(path)).Lex()).ParseNamespace();
+        var unit = ObjectDeclarations.ReadSource(path);
         var projectDirectory = FindProjectDirectory(path);
         var mode = ReadProjectMode(projectDirectory, checkConfig);
         if (mode is not ("wc3" or "headless"))
@@ -129,7 +154,7 @@ if (cmd == "symbols")
             return 1;
         }
 
-        var current = new Parser(new Lexer(File.ReadAllText(currentFile)).Lex()).ParseNamespace();
+        var current = ObjectDeclarations.ReadSource(currentFile);
         var imports = MapBuild.ResolveImports(current, all);
 
         var result = new
@@ -142,6 +167,8 @@ if (cmd == "symbols")
                     interfaces = (kv.Value.Interfaces ?? []).Select(i => i.Name),
                     functions = kv.Value.Functions.Select(f => f.Name),
                     consts = kv.Value.Consts.Select(c => c.Name),
+                    rawcodes = kv.Value.Consts.Where(c => c.Value is RawExpr)
+                        .Select(c => new { name = c.Name, id = ((RawExpr)c.Value).Id }),
                     fields = kv.Value.Fields.Select(f => f.Name)
                 }),
             currentImports = imports.Select(u => u.Name).ToList()
@@ -187,7 +214,7 @@ if (target != "lua")
 
 try
 {
-    var unit = new Parser(new Lexer(File.ReadAllText(file)).Lex()).ParseNamespace();
+    var unit = ObjectDeclarations.ReadSource(file);
     var projectDirectory = FindProjectDirectory(file);
     var mode = ReadProjectMode(projectDirectory, buildConfig);
     if (mode is not ("wc3" or "headless"))
