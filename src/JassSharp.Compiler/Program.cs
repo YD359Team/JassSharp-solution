@@ -8,11 +8,27 @@ using JassSharp.Objects;
 Console.OutputEncoding = Encoding.UTF8;
 Console.InputEncoding = Encoding.UTF8;
 
-if (args is ["catalog", var objectPath])
+if (args is ["objects", "pack" or "split", var inputPath, var outputPathArg])
 {
     try
     {
-        Console.Write(ObjectCatalog.FromFile(objectPath));
+        if (args[1] == "pack") ObjectBundle.Pack(inputPath, outputPathArg);
+        else ObjectBundle.Read(File.ReadAllBytes(inputPath)).Split(outputPathArg);
+        Console.WriteLine($"Created {outputPathArg}.");
+        return 0;
+    }
+    catch (Exception ex)
+    {
+        Console.Error.WriteLine($"objects {args[1]}: {ex.Message}");
+        return 1;
+    }
+}
+
+if (args is ["catalog", _] or ["catalog", _, "--wts", _])
+{
+    try
+    {
+        Console.Write(ObjectCatalog.FromFile(args[1], args.Length == 4 ? MapStrings.FromFile(args[3]) : null));
         return 0;
     }
     catch (Exception ex)
@@ -50,7 +66,9 @@ if (args.Length == 0 ||
     (args[0] != "map" && args.Length < 2))
 {
     Console.Error.WriteLine("usage:");
-    Console.Error.WriteLine("  jasssharp catalog <war3map.w3u>");
+    Console.Error.WriteLine("  jasssharp catalog <war3map.w3u> [--wts war3map.wts]");
+    Console.Error.WriteLine("  jasssharp objects pack <table-dir> <new-file.w3o>");
+    Console.Error.WriteLine("  jasssharp objects split <file.w3o> <new-dir>");
     Console.Error.WriteLine("  jasssharp objects <project-dir>");
     Console.Error.WriteLine("  jasssharp build <file.w3js> [--target lua] [--config file.json]");
     Console.Error.WriteLine("  jasssharp check <file.w3js> [--config file.json]");

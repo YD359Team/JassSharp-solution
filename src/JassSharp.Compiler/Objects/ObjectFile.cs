@@ -35,6 +35,15 @@ public sealed class ObjectFile(ObjectKind kind, int version = 2)
     {
         using var stream = new MemoryStream(bytes, writable: false);
         using var reader = new BinaryReader(stream);
+        var file = ReadTable(kind, reader, bytes);
+        if (stream.Position != stream.Length) throw new InvalidDataException("Trailing object data.");
+        return file;
+    }
+
+    // W3O embeds tables directly, without lengths or padding.
+    internal static ObjectFile ReadTable(ObjectKind kind, BinaryReader reader, byte[] bytes)
+    {
+        Stream stream = reader.BaseStream;
         int Number() => reader.ReadInt32();
         int Count(int minimumBytes)
         {
@@ -89,7 +98,6 @@ public sealed class ObjectFile(ObjectKind kind, int version = 2)
                     }
                 }
             }
-            if (stream.Position != stream.Length) throw new InvalidDataException("Trailing object data.");
             return file;
         }
         catch (Exception ex) when (ex is EndOfStreamException or DecoderFallbackException)

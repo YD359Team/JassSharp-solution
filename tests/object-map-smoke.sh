@@ -71,3 +71,9 @@ PY
 compiler catalog map/war3map.w3u > Catalog.w3js
 grep -q "const int Id_h001 = 'h001'" Catalog.w3js
 echo "Object staging and archive contract passed."
+compiler objects pack map export.w3o
+compiler objects split export.w3o extracted
+cmp map/war3map.w3u extracted/war3map.w3u
+if compiler objects pack map export.w3o; then exit 1; fi
+if compiler objects split export.w3o extracted; then exit 1; fi
+echo "W3O round trip and overwrite guards passed."
