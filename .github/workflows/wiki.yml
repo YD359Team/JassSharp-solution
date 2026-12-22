@@ -2,7 +2,7 @@ name: Documentation and Wiki
 on:
   push:
     branches: [master, '0.2.0']
-    paths: ['docs/**', 'README*.md', 'Version.props', '.github/workflows/wiki.yml', '.github/scripts/wiki.mjs']
+    paths: ['docs/**', 'samples/portable/src/**', 'README*.md', 'Version.props', '.github/workflows/wiki.yml', '.github/scripts/wiki.mjs']
   pull_request:
   workflow_dispatch:
 

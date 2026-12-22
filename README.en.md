@@ -28,6 +28,8 @@ dotnet run --project src/JassSharp.Compiler -- catalog samples/objects/bin/objec
 
 [Map declarations](samples/objects/src/MapUnits.w3js) generate unit, item and ability tables under `samples/objects/bin/objects`. The `catalog` command prints named rawcode constants. VS Code shows IDs and object kinds after saving.
 
+The portable example also covers stat modifiers (Stats), weighted rewards (Loot) and animation curves (Easing). Use `objects pack` and `objects split` to exchange .w3o files with the Object Editor. Add `--wts war3map.wts` to `catalog` to resolve localized names.
+
 ## Requirements
 
 Building the compiler requires the .NET 11 SDK. The repository pins the current servicing SDK in the root <code>global.json</code> and allows newer .NET 11 feature bands and patch releases.

@@ -45,6 +45,20 @@ Versions 1–3 preserve non-default sets, untouched fields and end IDs. Updates 
 
 Folder builds create missing files. Archive builds verify injected bytes by re-extraction. An extraction failure stops the build unless the member was explicitly declared absent, for example `"newObjectFiles": ["war3map.w3a"]` in jasssharp.json. Only list known missing files because an unreadable listed file will be rebuilt from scratch in the output.
 
+## Object Editor exchange
+
+First export the sample tables as shown above. Choose a new output file and an unused directory for extraction.
+
+```powershell
+jasssharp objects pack samples/objects/bin/objects objects.w3o
+jasssharp objects split objects.w3o extracted
+jasssharp catalog extracted/war3map.w3u
+```
+
+A v1 .w3o contains every recognized war3map table found in the input folder. Use a clean folder to avoid stale tables. The commands refuse to overwrite a file or an existing directory.
+
+For an extracted map, `jasssharp catalog map/war3map.w3u --wts map/war3map.wts` resolves names such as TRIGSTR_003 in comments. Missing references are kept verbatim. The WTS file stays unchanged.
+
 ## Portable modules
 
 - Timing supplies Cooldown.TryStart and Interval.Advance. Pass simulation time explicitly. Intervals retain the remainder across frames.
@@ -52,3 +66,18 @@ Folder builds create missing files. Archive builds verify injected bytes by re-e
 - Targeting supplies Aim2.InCone with a full angle in degrees, SweptHit for continuous segment checks and InterceptTime for constant target velocity and projectile speed. Import Math for Vector2. A negative time means no solution. Otherwise aim at `target + velocity * t`.
 
 The portable example runs under Lua 5.3 with no game bindings. See [WarRaft/w3abdhqtu-rs](https://github.com/WarRaft/w3abdhqtu-rs) for binary format notes.
+
+## Stats and rewards
+
+```csharp
+Stat attack = new Stat(100.0);
+attack.Set(1, 20.0, 0.0, 1.0);
+attack.Set(2, 0.0, 25.0, 1.0);
+attack.Set(3, 0.0, 0.0, 0.5);
+float damage = attack.Value();
+attack.Remove(3);
+```
+
+- `using Stats;` — the first Set argument identifies the source. Reapplying it replaces its contribution. Flat bonuses are summed before additive percentages and multiplicative factors. Damage is 75 before Remove(3) and 150 afterwards.
+- `using Loot;` and `using Randomness;` — add IDs and positive weights with LootTable.Add. Roll(random, fallback) selects one ID or returns fallback for an empty table.
+- `using Easing;` — Ease.Progress(elapsed, duration) returns a fraction between 0 and 1. Pass it to InQuad, OutQuad, InOutCubic, InOutSine or OutBack. OutBack can overshoot 1.

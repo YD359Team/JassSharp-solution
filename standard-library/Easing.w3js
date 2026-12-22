@@ -1,0 +1,47 @@
+namespace Easing
+{
+    using Math;
+
+    public class Ease
+    {
+        public static float Progress(float elapsed, float duration)
+        {
+            if (elapsed < 0.0) { return 0.0; }
+            if (duration <= 0.0) { return 1.0; }
+            return Math.Clamp(elapsed / duration, 0.0, 1.0);
+        }
+
+        public static float InQuad(float t)
+        {
+            float x = Math.Clamp(t, 0.0, 1.0);
+            return x * x;
+        }
+
+        public static float OutQuad(float t)
+        {
+            float x = 1.0 - Math.Clamp(t, 0.0, 1.0);
+            return 1.0 - x * x;
+        }
+
+        public static float InOutCubic(float t)
+        {
+            float x = Math.Clamp(t, 0.0, 1.0);
+            if (x < 0.5) { return 4.0 * x * x * x; }
+            float y = 1.0 - x;
+            return 1.0 - 4.0 * y * y * y;
+        }
+
+        public static float InOutSine(float t)
+        {
+            float x = Math.Clamp(t, 0.0, 1.0);
+            return (1.0 - Math.Cos(Math.Pi() * x)) * 0.5;
+        }
+
+        // A short overshoot before reaching the target.
+        public static float OutBack(float t)
+        {
+            float x = Math.Clamp(t, 0.0, 1.0) - 1.0;
+            return 1.0 + x * x * (2.70158 * x + 1.70158);
+        }
+    }
+}

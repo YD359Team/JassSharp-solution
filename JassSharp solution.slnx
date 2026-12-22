@@ -40,6 +40,9 @@
   </Folder>
   <Folder Name="/standard-library/">
     <File Path="standard-library/Timing.w3js" />
+    <File Path="standard-library/Easing.w3js" />
+    <File Path="standard-library/Stats.w3js" />
+    <File Path="standard-library/Loot.w3js" />
     <File Path="standard-library/Randomness.w3js" />
     <File Path="standard-library/Targeting.w3js" />
     <File Path="standard-library/Warcraft3.ObjectData.w3js" />

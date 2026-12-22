@@ -26,7 +26,7 @@ Rawcode literals in `const int` declarations are folded into integer values by t
 
 This is a migration of the existing catalog, not a complete catalog of every Warcraft III object. The initial entries cover only units and abilities present in the previous implementation. A missing rawcode does not imply that the object does not exist in the game.
 
-The catalog does not yet describe Object Editor fields, ability levels, costs, models, dependencies, balance values, or other Object Data. That requires a separate Object Data model.
+Use [Warcraft3.ObjectData](object-data.en.md) to define custom objects. The `catalog` command generates constants from an extracted map table and supports `--wts` for localized names.
 
 ## Next architectural step
 

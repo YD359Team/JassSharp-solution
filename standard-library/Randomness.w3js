@@ -13,7 +13,11 @@ namespace Randomness
 
         public int Next()
         {
-            this.State = (this.State * 48271) % 2147483647;
+            // Schrage's method keeps the intermediate products in signed int range.
+            int low = this.State % 44488;
+            int high = math.floor((this.State - low) / 44488.0);
+            this.State = 48271 * low - 3399 * high;
+            if (this.State <= 0) { this.State = this.State + 2147483647; }
             return this.State;
         }
 

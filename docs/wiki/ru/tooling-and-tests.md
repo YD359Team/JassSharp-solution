@@ -10,6 +10,8 @@ dotnet run --project src/JassSharp.Compiler -- build path/to/File.w3js --target 
 dotnet run --project src/JassSharp.Compiler -- map --project path/to/Project
 dotnet run --project src/JassSharp.Compiler -- objects samples/objects
 dotnet run --project src/JassSharp.Compiler -- catalog samples/objects/bin/objects/war3map.w3u
+dotnet run --project src/JassSharp.Compiler -- objects pack samples/objects/bin/objects objects.w3o
+dotnet run --project src/JassSharp.Compiler -- objects split objects.w3o extracted
 ~~~
 
 - check — синтаксическая и семантическая проверка.

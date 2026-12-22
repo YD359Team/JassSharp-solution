@@ -21,3 +21,5 @@ Wiki хранится в репозитории, чтобы документац
 - [Коллекции](../collections.md)
 - [Lua interop](../lua-interop.md)
 - [Frame API](../frames.md)
+
+[Как обновлять Wiki](../wiki-maintenance.md)

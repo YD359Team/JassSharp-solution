@@ -8,6 +8,9 @@ Versions follow Semantic Versioning.
 ## [Unreleased]
 
 ### Added
+- Object Editor W3O v1 pack/split commands and optional WTS name resolution for catalogs.
+- Portable Stats, Loot and Easing modules with VS Code completion and Lua runtime tests.
+- Bilingual GitHub Wiki generation and local documentation link checks in CI.
 - Warcraft III object file readers and writers for w3u, w3t, w3a, w3h, w3q, w3d and w3b, versions 1–3.
 - Compile-time ObjectData declarations, standalone objects export, rawcode catalog generation and staged map merging with archive verification.
 - VS Code completion for object initializers, imported rawcodes and portable gameplay helpers.

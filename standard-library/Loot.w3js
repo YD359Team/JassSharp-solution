@@ -1,0 +1,41 @@
+namespace Loot
+{
+    using Randomness;
+
+    // Integer keys work for item IDs, enum values and game-specific reward catalogs.
+    public class LootTable
+    {
+        private List<int> ids;
+        private List<float> totals;
+        private float total;
+
+        public LootTable()
+        {
+            this.ids = new List<int>();
+            this.totals = new List<float>();
+            this.total = 0.0;
+        }
+
+        public bool Add(int id, float weight)
+        {
+            if (weight <= 0.0) { return false; }
+            this.total = this.total + weight;
+            this.ids.Add(id);
+            this.totals.Add(this.total);
+            return true;
+        }
+
+        public int Roll(RandomStream random, int fallback)
+        {
+            if (this.total <= 0.0) { return fallback; }
+            float roll = random.NextFloat() * this.total;
+            int index = 0;
+            foreach (float upper in this.totals)
+            {
+                if (roll < upper) { return this.ids[index]; }
+                index++;
+            }
+            return this.ids[^1];
+        }
+    }
+}

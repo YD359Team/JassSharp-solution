@@ -77,6 +77,25 @@ const KEYWORDS = new Set([
 
 const PRIMITIVE_TYPES = new Set(["void", "int", "integer", "float", "real", "bool", "boolean", "string", "code"]);
 const STANDARD_LIBRARY_MEMBERS: Record<string, Array<{ name: string; ret: string; kind: "Method" | "Property"; parameters: string[] }>> = {
+    Ease: [
+        { name: "Progress", ret: "float", kind: "Method", parameters: ["float elapsed", "float duration"] },
+        { name: "InQuad", ret: "float", kind: "Method", parameters: ["float t"] },
+        { name: "OutQuad", ret: "float", kind: "Method", parameters: ["float t"] },
+        { name: "InOutCubic", ret: "float", kind: "Method", parameters: ["float t"] },
+        { name: "InOutSine", ret: "float", kind: "Method", parameters: ["float t"] },
+        { name: "OutBack", ret: "float", kind: "Method", parameters: ["float t"] }
+    ],
+    Stat: [
+        { name: "BaseValue", ret: "float", kind: "Property", parameters: [] },
+        { name: "Set", ret: "void", kind: "Method", parameters: ["int source", "float flat", "float percent", "float factor"] },
+        { name: "Remove", ret: "bool", kind: "Method", parameters: ["int source"] },
+        { name: "Value", ret: "float", kind: "Method", parameters: [] },
+        { name: "Clamped", ret: "float", kind: "Method", parameters: ["float minimum", "float maximum"] }
+    ],
+    LootTable: [
+        { name: "Add", ret: "bool", kind: "Method", parameters: ["int id", "float weight"] },
+        { name: "Roll", ret: "int", kind: "Method", parameters: ["RandomStream random", "int fallback"] }
+    ],
     Aim2: [
         { name: "InCone", ret: "bool", kind: "Method", parameters: ["Vector2 origin", "Vector2 facing", "Vector2 point", "float range", "float degrees"] },
         { name: "SweptHit", ret: "bool", kind: "Method", parameters: ["Vector2 start", "Vector2 finish", "Vector2 center", "float radius"] },

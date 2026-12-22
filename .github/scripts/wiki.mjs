@@ -62,7 +62,15 @@ for (const lang of languages) {
     }
 }
 generated.set('_Sidebar', sidebar.join('\n'));
+const portableImports = Array.from(read('samples/portable/src/Simulation.w3js').matchAll(/^\s*using\s+(\w+);/gm), m => m[1]);
 for (const file of ['README.md', 'README.en.md']) {
+    const guide = file === 'README.md' ? 'docs/object-data.md' : 'docs/object-data.en.md';
+    for (const module of portableImports.filter(name => name !== 'Math')) {
+        for (const page of [file, guide]) {
+            if (!new RegExp('\\b' + module + '\\b').test(read(page)))
+                throw Error(page + ' is missing the portable module ' + module);
+        }
+    }
     render(file);
     for (const command of ['objects', 'catalog']) {
         if (!read(file).includes(' -- ' + command + ' ')) throw Error('Update ' + file + ' for ' + command);

@@ -1,0 +1,76 @@
+namespace Stats
+{
+    using Math;
+
+    public class StatModifier
+    {
+        public int Source;
+        public float Flat;
+        public float Percent;
+        public float Factor;
+
+        public StatModifier(int source, float flat, float percent, float factor)
+        {
+            this.Source = source;
+            this.Flat = flat;
+            this.Percent = percent;
+            this.Factor = factor;
+        }
+    }
+
+    // One active modifier per source. Reapplying a buff updates it in place.
+    public class Stat
+    {
+        public float BaseValue;
+        private List<StatModifier> modifiers;
+
+        public Stat(float initial)
+        {
+            this.BaseValue = initial;
+            this.modifiers = new List<StatModifier>();
+        }
+
+        public void Set(int source, float flat, float percent, float factor)
+        {
+            foreach (StatModifier mod in this.modifiers)
+            {
+                if (mod.Source == source)
+                {
+                    mod.Flat = flat;
+                    mod.Percent = percent;
+                    mod.Factor = factor;
+                    return;
+                }
+            }
+            this.modifiers.Add(new StatModifier(source, flat, percent, factor));
+        }
+
+        public bool Remove(int source)
+        {
+            foreach (StatModifier mod in this.modifiers)
+            {
+                if (mod.Source == source) { return this.modifiers.Remove(mod); }
+            }
+            return false;
+        }
+
+        public float Value()
+        {
+            float sum = this.BaseValue;
+            float percent = 0.0;
+            float factor = 1.0;
+            foreach (StatModifier mod in this.modifiers)
+            {
+                sum = sum + mod.Flat;
+                percent = percent + mod.Percent;
+                factor = factor * mod.Factor;
+            }
+            return sum * (1.0 + percent / 100.0) * factor;
+        }
+
+        public float Clamped(float minimum, float maximum)
+        {
+            return Math.Clamp(this.Value(), minimum, maximum);
+        }
+    }
+}

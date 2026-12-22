@@ -28,6 +28,8 @@ dotnet run --project src/JassSharp.Compiler -- catalog samples/objects/bin/objec
 
 [Объявления карты](samples/objects/src/MapUnits.w3js) создают таблицы юнитов, предметов и способностей в `samples/objects/bin/objects`. Команда `catalog` выводит исходный код с именованными rawcode. В VS Code после сохранения доступны ID и категории объектов.
 
+Также доступны модификаторы характеристик `Stats`, таблицы выпадения `Loot` и кривые анимации `Easing`. Команды `objects pack` и `objects split` обмениваются данными с Object Editor через .w3o. Для имён из таблицы строк добавьте `--wts war3map.wts` к `catalog`.
+
 ## Версия и журнал изменений
 
 Единственный источник версии — корневой файл [Version.props](Version.props).
