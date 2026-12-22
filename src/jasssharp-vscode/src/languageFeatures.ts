@@ -77,6 +77,11 @@ const KEYWORDS = new Set([
 
 const PRIMITIVE_TYPES = new Set(["void", "int", "integer", "float", "real", "bool", "boolean", "string", "code"]);
 const STANDARD_LIBRARY_MEMBERS: Record<string, Array<{ name: string; ret: string; kind: "Method" | "Property"; parameters: string[] }>> = {
+    Aim2: [
+        { name: "InCone", ret: "bool", kind: "Method", parameters: ["Vector2 origin", "Vector2 facing", "Vector2 point", "float range", "float degrees"] },
+        { name: "SweptHit", ret: "bool", kind: "Method", parameters: ["Vector2 start", "Vector2 finish", "Vector2 center", "float radius"] },
+        { name: "InterceptTime", ret: "float", kind: "Method", parameters: ["Vector2 origin", "Vector2 target", "Vector2 velocity", "float speed"] }
+    ],
     Cooldown: [
         { name: "Remaining", ret: "float", kind: "Property", parameters: [] },
         { name: "TryStart", ret: "bool", kind: "Method", parameters: ["float duration"] },

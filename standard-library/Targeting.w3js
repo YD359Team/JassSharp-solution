@@ -1,0 +1,56 @@
+namespace Targeting
+{
+    using Math;
+
+    public class Aim2
+    {
+        // Full opening angle in degrees. Facing need not have unit length.
+        public static bool InCone(Vector2 origin, Vector2 facing, Vector2 point, float range, float degrees)
+        {
+            if (range < 0.0 || degrees < 0.0) { return false; }
+            Vector2 offset = point - origin;
+            float distanceSquared = offset.Dot(offset);
+            if (distanceSquared > range * range) { return false; }
+            if (distanceSquared == 0.0 || degrees >= 360.0) { return true; }
+            float lengthSquared = facing.Dot(facing);
+            if (lengthSquared == 0.0) { return false; }
+            float alignment = offset.Dot(facing) / Math.Sqrt(distanceSquared * lengthSquared);
+            return alignment >= Math.Cos(Math.DegToRad(degrees * 0.5)) - 0.0000001;
+        }
+
+        // Test the entire path between frames, including both endpoints.
+        public static bool SweptHit(Vector2 start, Vector2 finish, Vector2 center, float radius)
+        {
+            if (radius < 0.0) { return false; }
+            Vector2 path = finish - start;
+            Vector2 offset = center - start;
+            float squared = path.Dot(path);
+            if (squared == 0.0) { return offset.Dot(offset) <= radius * radius; }
+            float t = Math.Clamp(offset.Dot(path) / squared, 0.0, 1.0);
+            Vector2 gap = offset - path * t;
+            return gap.Dot(gap) <= radius * radius;
+        }
+
+        // Earliest interception for a constant-speed projectile. -1 means unreachable.
+        public static float InterceptTime(Vector2 origin, Vector2 target, Vector2 velocity, float speed)
+        {
+            Vector2 offset = target - origin;
+            float c = offset.Dot(offset);
+            if (c == 0.0) { return 0.0; }
+            if (speed <= 0.0) { return -1.0; }
+            float a = velocity.Dot(velocity) - speed * speed;
+            float b = offset.Dot(velocity);
+            float discriminant = b * b - a * c;
+            if (discriminant < 0.0) { return -1.0; }
+            float root = Math.Sqrt(discriminant);
+            if (b > 0.0)
+            {
+                if (a >= 0.0) { return -1.0; }
+                return (0.0 - b - root) / a;
+            }
+            float denominator = root - b;
+            if (denominator <= 0.0) { return -1.0; }
+            return c / denominator;
+        }
+    }
+}

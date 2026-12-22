@@ -7,6 +7,12 @@ Versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+### Added
+- Warcraft III object file readers and writers for w3u, w3t, w3a, w3h, w3q, w3d and w3b, versions 1–3.
+- Compile-time ObjectData declarations, standalone objects export, rawcode catalog generation and staged map merging with archive verification.
+- VS Code completion for object initializers, imported rawcodes and portable gameplay helpers.
+- Headless Timing, Randomness and Targeting modules with executable Lua examples.
+
 ## [0.1.1] - 2026-12-21
 
 ### Added

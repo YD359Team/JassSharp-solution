@@ -1,10 +1,27 @@
 namespace Simulation
 {
+    using Math;
+    using Targeting;
     using Timing;
     using Randomness;
 
     public class Simulation
     {
+        public static float Lead(float vx, float vy, float speed)
+        {
+            return Aim2.InterceptTime(new Vector2(0.0, 0.0), new Vector2(12.0, 0.0), new Vector2(vx, vy), speed);
+        }
+
+        public static bool InCone(float x, float y)
+        {
+            return Aim2.InCone(new Vector2(0.0, 0.0), new Vector2(2.0, 0.0), new Vector2(x, y), 5.0, 90.0);
+        }
+
+        public static bool Hit(float x, float y)
+        {
+            return Aim2.SweptHit(new Vector2(0.0, 0.0), new Vector2(10.0, 0.0), new Vector2(x, y), 1.0);
+        }
+
         public static int FirstRoll(int seed)
         {
             RandomStream random = new RandomStream(seed);

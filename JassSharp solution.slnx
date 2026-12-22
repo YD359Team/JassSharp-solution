@@ -1,5 +1,7 @@
 <Solution>
   <Folder Name="/docs/">
+    <File Path="docs/object-data.md" />
+    <File Path="docs/object-data.en.md" />
     <File Path="docs/operators-and-math.md" />
     <File Path="docs/collections.md" />
     <File Path="docs/strings.md" />
@@ -25,6 +27,7 @@
     <File Path="src/jasssharp-vscode/snippets/jasssharp.json" />
   </Folder>
   <Folder Name="/src/jasssharp-vscode/src/">
+    <File Path="src/jasssharp-vscode/src/objectData.ts" />
     <File Path="src/jasssharp-vscode/src/completion.ts" />
     <File Path="src/jasssharp-vscode/src/constants.ts" />
     <File Path="src/jasssharp-vscode/src/extension.ts" />
@@ -36,6 +39,10 @@
     <File Path="src/jasssharp-vscode/syntaxes/jasssharp.tmLanguage.json" />
   </Folder>
   <Folder Name="/standard-library/">
+    <File Path="standard-library/Timing.w3js" />
+    <File Path="standard-library/Randomness.w3js" />
+    <File Path="standard-library/Targeting.w3js" />
+    <File Path="standard-library/Warcraft3.ObjectData.w3js" />
     <File Path="standard-library/Math.w3js" />
   </Folder>
   <Folder Name="/tests/">

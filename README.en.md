@@ -12,6 +12,8 @@ JASS# is a C#-style language for Warcraft III Reforged scripting and standalone 
 
 The repository contains a .NET 11 compiler/CLI and a Visual Studio Code extension with syntax highlighting, IntelliSense, diagnostics, formatting, and build commands.
 
+[Map objects and portable gameplay](docs/object-data.en.md)
+
 ## Requirements
 
 Building the compiler requires the .NET 11 SDK. The repository pins the current servicing SDK in the root <code>global.json</code> and allows newer .NET 11 feature bands and patch releases.
