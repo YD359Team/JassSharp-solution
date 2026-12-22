@@ -125,6 +125,15 @@
         "command": "jasssharp.packMap",
         "title": "JASS#: Pack Map",
         "icon": "$(archive)"
+      },
+      {
+        "command": "jasssharp.showSymbols",
+        "title": "JASS#: Show Symbols"
+      },
+      {
+        "command": "jasssharp.refreshSymbols",
+        "title": "JASS#: Refresh Symbols",
+        "icon": "$(refresh)"
       }
     ],
     "menus": {
@@ -181,8 +190,40 @@
           "when": "editorLangId == jasssharp && jasssharp.mode != headless",
           "group": "navigation@4"
         }
+      ],
+      "view/title": [
+        {
+          "command": "jasssharp.refreshSymbols",
+          "when": "view == jasssharp.symbols",
+          "group": "navigation"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "jasssharp.showSymbols",
+          "when": "editorLangId == jasssharp"
+        },
+        {
+          "command": "jasssharp.refreshSymbols",
+          "when": "view == jasssharp.symbols"
+        }
       ]
-    }
+    },
+    "views": {
+      "explorer": [
+        {
+          "id": "jasssharp.symbols",
+          "name": "JASS# Symbols",
+          "when": "editorLangId == jasssharp"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "jasssharp.symbols",
+        "contents": "Open a JASS# file with a namespace to browse its declarations."
+      }
+    ]
   },
   "scripts": {
     "sync-version": "node scripts/sync-version.cjs",

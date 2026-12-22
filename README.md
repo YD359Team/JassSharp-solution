@@ -282,6 +282,8 @@ foreach (var row in matrix)
 
 ## Расширение VS Code
 
+Откройте файл .w3js и выберите **Explorer → JASS# Symbols**. Дерево показывает объявления проекта, связи типов и локальные переменные. [Навигация по коду](docs/wiki/ru/tooling-and-tests.md#обозреватель-символов).
+
 Исходники расширения находятся в `src/jasssharp-vscode`.
 
 ```powershell

@@ -59,6 +59,17 @@ Settings:
 
 The extension provides syntax highlighting, IntelliSense, hover, diagnostics for saved files, semantic highlighting, Allman formatting, Lua/map build commands, and map launch commands.
 
+### Symbol explorer
+
+1. Open a .w3js file and expand **JASS# Symbols** in Explorer or run **JASS#: Show Symbols** in the Command Palette.
+2. Expand a namespace and select a class, field or method to open its declaration. Expand a method to see its parameters and locals, including loop variables.
+3. Use **Base types** and **Derived types** to navigate parents, subclasses and interface implementations. Place the cursor on a type declaration and run **Show Type Hierarchy** to follow multiple levels.
+4. For the current file, use **Outline**, breadcrumbs or Ctrl+Shift+O. These include unsaved edits.
+
+The view indexes .w3js files under the active src directory. Outside src it uses the workspace folder, excluding nested src projects. Standalone files have a single-file outline. Refresh clears the index.
+
+The index reads source text without launching the CLI. It skips ambiguous links and types without source. The declaration `var x = new T()` shows T. Other inferred types may appear as var. The tree lists declarations and does not display runtime values.
+
 ## Compiler tests
 
 Unit tests:

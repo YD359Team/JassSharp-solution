@@ -1,0 +1,83 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { indexSource, hierarchy } = require("../out/symbolIndex");
+
+test("nested declarations retain UTF-16 name ranges, signatures and variables", () => {
+    const text = `// 🧭
+namespace Game.Units {
+    using Core;
+    const int Id = 'hfoo';
+    delegate void OnHit(int damage);
+    enum Mode { Idle, Move = 2, Cast }
+    [Inline] public int Twice(int n) => n * 2;
+    interface IHit { void Hit(int damage); }
+    public class Страж : Core.Unit, IHit {
+        private Dictionary<int, List<string>> Names;
+        public Страж(int hp) { int bonus = 2; }
+        ~Страж() { }
+        public static void Tick(float dt) {
+            var temp = new Core.Unit();
+            foreach (var entry in Names) { string[][] rows = new string[][]; }
+            for (int i = 0; i < 3; i++) { Print(i); }
+        }
+    }
+}`.replaceAll("\n", "\r\n");
+    const { root, imports, lines } = indexSource("a", text);
+    assert.equal(lines[1], text.indexOf("namespace"));
+    assert.equal(root.name, "Game.Units");
+    assert.deepEqual(imports, ["Core"]);
+    assert.deepEqual(root.children.map(c => c.kind), ["constant", "delegate", "enum", "function", "interface", "class"]);
+    assert.deepEqual(root.children[2].children.map(c => c.name), ["Idle", "Move", "Cast"]);
+    const cls = root.children[5];
+    assert.deepEqual(cls.bases, ["Core.Unit", "IHit"]);
+    assert.deepEqual(cls.children.map(c => c.name), ["Names", "Страж", "~Страж", "Tick"]);
+    assert.equal(cls.children[0].detail, "private Dictionary<int,List<string>>");
+    assert.equal(cls.children[1].kind, "constructor");
+    assert.deepEqual(cls.children[3].children.map(c => [c.name, c.detail]),
+        [["dt","float"],["temp","Core.Unit"],["entry","var"],["rows","string[][]"],["i","int"]]);
+    function check(node) {
+        assert.equal(text.slice(node.nameStart, node.nameEnd), node.name);
+        for (const child of node.children) {
+            assert.ok(node.start <= child.start && child.end <= node.end);
+            check(child);
+        }
+    }
+    check(root);
+});
+
+test("comments, raw strings, hooks and unfinished blocks", () => {
+    const text = `namespace N {
+        /* class Fake {} */ string s = """} " class Fake {}""";
+        hook void Cast() {
+            // int hidden;
+            Print($"class Bogus {x}");
+            int realValue = 3;`;
+    const { root } = indexSource("a", text);
+    assert.deepEqual(root.children.map(c => c.name), ["s", "Cast"]);
+    assert.deepEqual(root.children[1].children.map(c => c.name), ["realValue"]);
+    assert.equal(root.children[1].end, text.length);
+    assert.equal(indexSource("b", "// namespace Fake {}"), undefined);
+});
+
+test("resolve direct supertypes and implementations across namespaces without guessing", () => {
+    const files = [
+        "namespace A { interface I {} interface J : I {} class Base : J {} }",
+        "namespace B { class Base {} }",
+        "namespace C { using A; using B; class Bad : Base {} class Good : A.Base, J {} }",
+        "namespace D { using B; class Base {} class Local : Base {} }"
+    ].map((s,i) => indexSource(String(i), s));
+    const types = hierarchy(files);
+    const get = name => types.find(t => t.node.name === name);
+    assert.deepEqual(get("Bad").parents, []);
+    assert.deepEqual(get("Good").parents.map(t => t.node.name), ["Base", "J"]);
+    assert.deepEqual(get("J").children.map(t => t.node.name), ["Base", "Good"]);
+    assert.equal(get("Local").parents[0].source.uri, "3");
+    assert.equal(get("I").children[0].node.name, "J");
+});
+
+test("manifest provides an Explorer view with refresh and focus commands", () => {
+    const { contributes } = require("../package.json");
+    assert.ok(contributes.views.explorer.some(view => view.id === "jasssharp.symbols"));
+    assert.ok(contributes.commands.some(c => c.command === "jasssharp.showSymbols"));
+    assert.ok(contributes.menus["view/title"].some(c => c.command === "jasssharp.refreshSymbols"));
+});

@@ -3,6 +3,7 @@ import { spawn, ChildProcessWithoutNullStreams } from "child_process";
 import * as path from "path";
 import * as fs from "fs";
 import { registerLanguageFeatures } from "./languageFeatures";
+import { registerSymbolExplorer } from "./symbolExplorer";
 import { registerFormatting } from "./formatting";
 
 let log: vscode.OutputChannel;
@@ -17,6 +18,7 @@ export function activate(context: vscode.ExtensionContext) {
 
     registerLanguageFeatures(context);
     registerFormatting(context);
+    registerSymbolExplorer(context);
 
     const buildButton = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 101);
     buildButton.command = "jasssharp.buildLua";

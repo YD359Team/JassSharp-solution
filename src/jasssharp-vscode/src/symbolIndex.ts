@@ -1,0 +1,265 @@
+interface LexToken {
+    kind: "identifier" | "number" | "string" | "comment" | "punctuation";
+    text: string;
+    start: number;
+    end: number;
+}
+
+export function tokenize(text: string): LexToken[] {
+    const result: LexToken[] = [];
+    let i = 0;
+    while (i < text.length) {
+        const start = i;
+        const ch = text[i], next = text[i + 1];
+        if (/\s/.test(ch)) { i++; continue; }
+        if (ch === "/" && next === "/") {
+            i += 2;
+            while (i < text.length && text[i] !== "\n") i++;
+            result.push({ kind: "comment", text: text.slice(start, i), start, end: i });
+            continue;
+        }
+        if (ch === "/" && next === "*") {
+            i += 2;
+            while (i < text.length && !(text[i] === "*" && text[i + 1] === "/")) i++;
+            i = Math.min(text.length, i + 2);
+            result.push({ kind: "comment", text: text.slice(start, i), start, end: i });
+            continue;
+        }
+        if (text.startsWith('"""', i)) {
+            const close = text.indexOf('"""', i + 3);
+            i = close < 0 ? text.length : close + 3;
+            result.push({ kind: "string", text: text.slice(start, i), start, end: i });
+            continue;
+        }
+        if (ch === '"' || ch === "'") {
+            const quote = ch;
+            i++;
+            let escaped = false;
+            while (i < text.length) {
+                const current = text[i++];
+                if (escaped) escaped = false;
+                else if (current === "\\") escaped = true;
+                else if (current === quote) break;
+            }
+            result.push({ kind: "string", text: text.slice(start, i), start, end: i });
+            continue;
+        }
+        if (/[\p{L}_$]/u.test(ch)) {
+            i++;
+            while (i < text.length && /[\p{L}\p{Nd}_$]/u.test(text[i])) i++;
+            result.push({ kind: "identifier", text: text.slice(start, i), start, end: i });
+            continue;
+        }
+        if (/\d/.test(ch)) {
+            i++;
+            while (i < text.length && /[A-Za-z0-9_.]/.test(text[i])) i++;
+            result.push({ kind: "number", text: text.slice(start, i), start, end: i });
+            continue;
+        }
+        result.push({ kind: "punctuation", text: ch, start, end: ++i });
+    }
+    return result;
+}
+
+export type Kind = "namespace" | "class" | "interface" | "enum" | "enumMember" | "delegate" |
+    "function" | "method" | "constructor" | "field" | "constant" | "parameter" | "local";
+
+export interface Declaration {
+    kind: Kind;
+    name: string;
+    detail: string;
+    start: number;
+    end: number;
+    nameStart: number;
+    nameEnd: number;
+    children: Declaration[];
+    bases: string[];
+}
+
+export interface Source {
+    uri: string;
+    root: Declaration;
+    imports: string[];
+    lines: number[];
+}
+
+const modifiers = new Set(["public", "private", "static", "hook", "const", "delegate"]);
+const statements = new Set(["return", "break", "continue", "else", "do", "while", "for", "foreach",
+    "if", "new", "this", "in", "using", "namespace", "class", "interface", "enum"]);
+
+// Keep UTF-16 offsets in the same coordinate system as TextDocument. No compiler process
+// or well-formed closing brace is required while a declaration is being edited.
+export function indexSource(uri: string, text: string): Source | undefined {
+    const tokens = tokenize(text).filter(t => t.kind !== "comment");
+    const at = (i: number) => tokens[i]?.text ?? "";
+    const id = (i: number) => tokens[i]?.kind === "identifier";
+    const start = (i: number) => tokens[i]?.start ?? text.length;
+    const end = (i: number) => tokens[i]?.end ?? text.length;
+    const join = (a: number, b: number) => tokens.slice(a, b).map(t => t.text).join("");
+    const pairs = new Map<number, number>();
+    const stacks = new Map<string, number[]>([["(", []], ["{", []], ["[", []]]);
+    const open = new Map([[")", "("], ["}", "{"], ["]", "["]]);
+    tokens.forEach((token, i) => {
+        stacks.get(token.text)?.push(i);
+        const match = stacks.get(open.get(token.text) ?? "")?.pop();
+        if (match !== undefined) pairs.set(match, i);
+    });
+    const dotted = (i: number) => {
+        while (at(i + 1) === "." && id(i + 2)) i += 2;
+        return i + 1;
+    };
+    function typeEnd(i: number): number {
+        let j = dotted(i);
+        if (at(j) === "<") {
+            let depth = 1;
+            for (j++; j < tokens.length && depth; j++) {
+                if (at(j) === "<") depth++;
+                else if (at(j) === ">") depth--;
+                else if (!id(j) && ![",", ".", "[", "]"].includes(at(j))) return i;
+            }
+            if (depth) return i;
+        }
+        while (at(j) === "[" && at(j + 1) === "]") j += 2;
+        return j;
+    }
+    function decl(kind: Kind, first: number, name: number, last: number, detail = "", nameLast = name): Declaration {
+        return { kind, name: join(name, nameLast + 1), detail, start: start(first), end: end(last),
+            nameStart: start(name), nameEnd: end(nameLast), children: [], bases: [] };
+    }
+    function variables(owner: Declaration, from: number, limit: number, params: boolean) {
+        for (let i = from; i < limit; i++) {
+            if (!id(i) || statements.has(at(i))) continue;
+            if (params ? i !== from && at(i - 1) !== "," :
+                !["{", "}", ";"].includes(at(i - 1)) &&
+                !(at(i - 1) === "(" && ["for", "foreach"].includes(at(i - 2)))) continue;
+            const n = typeEnd(i);
+            if (n <= i || n >= limit || !id(n)) continue;
+            if (!params && ![";", "=", "in", "}", ""].includes(at(n + 1))) continue;
+            let type = join(i, n);
+            if (type === "var" && at(n + 1) === "=" && at(n + 2) === "new" && id(n + 3))
+                type = join(n + 3, typeEnd(n + 3)) || type;
+            owner.children.push(decl(params ? "parameter" : "local", i, n, n, type));
+            i = n;
+        }
+    }
+    function terminator(i: number, limit: number, delimiter: string): number {
+        while (i < limit && at(i) !== delimiter) i = (pairs.get(i) ?? i) + 1;
+        return Math.min(i, limit - 1);
+    }
+    const imports: string[] = [];
+    function members(owner: Declaration, from: number, limit: number) {
+        for (let i = from; i < limit;) {
+            const first = i;
+            if (owner.kind === "enum" && id(i)) {
+                const last = terminator(i, limit, ",");
+                owner.children.push(decl("enumMember", i, i, last));
+                i = last + 1;
+                continue;
+            }
+            if (at(i) === "using" && id(i + 1)) {
+                const after = dotted(i + 1);
+                imports.push(join(i + 1, after));
+                i = after;
+                continue;
+            }
+            while (at(i) === "[" && pairs.has(i)) i = pairs.get(i)! + 1;
+            const mods = new Set<string>();
+            while (modifiers.has(at(i))) mods.add(at(i++));
+            const keyword = at(i);
+            if (owner.kind === "namespace" && (keyword === "class" || keyword === "interface" || keyword === "enum") && id(i + 1)) {
+                const n = i + 1;
+                i += 2;
+                const bases: string[] = [];
+                while ([":", ","].includes(at(i)) && id(i + 1)) {
+                    const next = dotted(i + 1);
+                    bases.push(join(i + 1, next));
+                    i = next;
+                }
+                const body = at(i) === "{";
+                const last = body ? pairs.get(i) ?? limit : i - 1;
+                const child = decl(keyword, first, n, last, bases.length ? ": " + bases.join(", ") : "");
+                child.bases = bases;
+                owner.children.push(child);
+                if (body) members(child, i + 1, last);
+                i = last + 1;
+                continue;
+            }
+            const destructor = keyword === "~" && at(i + 1) === owner.name;
+            const ctor = owner.kind === "class" && keyword === owner.name && at(i + 1) === "(";
+            if (!destructor && (!id(i) || statements.has(keyword))) { i = (pairs.get(i) ?? i) + 1; continue; }
+            const n = ctor || destructor ? i : typeEnd(i);
+            const type = ctor || destructor ? "" : join(i, n);
+            let after = n + (destructor ? 2 : 1);
+            if (at(n) === "operator") {
+                while (after < limit && after <= n + 3 && at(after) !== "(") after++;
+            }
+            if ((!id(n) && !destructor) || after > limit) { i++; continue; }
+            const prefix = [...mods].filter(m => m !== "delegate" && m !== "const").join(" ");
+            const detail = [prefix, type].filter(Boolean).join(" ");
+            if (at(after) === "(") {
+                const close = pairs.get(after) ?? limit;
+                const body = close + 1;
+                const block = at(body) === "{";
+                const last = block ? pairs.get(body) ?? limit :
+                    at(body) === "=" ? terminator(body, limit, ";") : Math.min(limit, close + Number(at(body) === ";"));
+                const kind = mods.has("delegate") ? "delegate" : ctor ? "constructor" :
+                    owner.kind === "namespace" ? "function" : "method";
+                const item = decl(kind, first, n, last, detail, after - 1);
+                variables(item, after + 1, close, true);
+                const signature = item.children.map(p => p.detail + " " + p.name).join(", ");
+                item.detail = "(" + signature + ")" + (detail ? " · " + detail : "");
+                if (block) variables(item, body + 1, last, false);
+                owner.children.push(item);
+                i = last + 1;
+            } else if (id(n) && n > i && [";", "=", "}", ""].includes(at(after))) {
+                const last = at(after) === "=" ? terminator(after, limit, ";") : at(after) === ";" ? after : n;
+                owner.children.push(decl(mods.has("const") ? "constant" : "field", first, n, last, detail));
+                i = last + 1;
+            } else i++;
+        }
+    }
+    const ns = tokens.findIndex(t => t.text === "namespace");
+    if (ns < 0 || !id(ns + 1)) return undefined;
+    const brace = dotted(ns + 1);
+    const limit = pairs.get(brace) ?? tokens.length;
+    const root = decl("namespace", ns, ns + 1, limit, "", brace - 1);
+    if (at(brace) === "{") members(root, brace + 1, limit);
+    const lines = [0];
+    for (const match of text.matchAll(/\r\n|\n|\r/g)) lines.push(match.index! + match[0].length);
+    return { uri, root, imports, lines };
+}
+
+export interface TypeRef {
+    source: Source;
+    node: Declaration;
+    parents: TypeRef[];
+    children: TypeRef[];
+}
+
+// Only bind unique names. An ambiguous import must never link to a random file.
+export function hierarchy(sources: Source[]): TypeRef[] {
+    const types: TypeRef[] = [];
+    const byName = new Map<string, TypeRef[]>();
+    for (const source of sources) {
+        for (const node of source.root.children) {
+            if (node.kind !== "class" && node.kind !== "interface") continue;
+            const type: TypeRef = { source, node, parents: [], children: [] };
+            types.push(type);
+            const key = source.root.name + "." + node.name;
+            if (!byName.has(key)) byName.set(key, []);
+            byName.get(key)!.push(type);
+        }
+    }
+    for (const type of types) {
+        for (const base of type.node.bases) {
+            const lookup = (ns: string) => byName.get(ns + "." + base) ?? [];
+            const own = lookup(type.source.root.name);
+            const matches = base.includes(".") ? byName.get(base) ?? [] : own.length ? own :
+                [...new Set(type.source.imports)].flatMap(lookup);
+            if (matches.length !== 1 || matches[0] === type || type.parents.includes(matches[0])) continue;
+            type.parents.push(matches[0]);
+            matches[0].children.push(type);
+        }
+    }
+    return types;
+}

@@ -8,6 +8,7 @@ Versions follow Semantic Versioning.
 ## [Unreleased]
 
 ### Added
+- JASS# Symbols project explorer, live document outline, breadcrumbs and VS Code type hierarchy for classes and interfaces.
 - Optional SLK metadata validation, typed unit and ability field helpers and category-aware VS Code suggestions.
 - Portable StateMachine and Events modules with directed transitions, elapsed time and cancellable one-shot listeners.
 - Object Editor W3O v1 pack/split commands and optional WTS name resolution for catalogs.

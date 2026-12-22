@@ -1,3 +1,4 @@
+import { tokenize } from "./symbolIndex";
 import * as vscode from "vscode";
 import { execFile } from "child_process";
 import * as path from "path";
@@ -46,13 +47,6 @@ interface ClassInfo {
     start: number;
     bodyStart: number;
     bodyEnd: number;
-}
-
-interface LexToken {
-    kind: "identifier" | "number" | "string" | "comment" | "punctuation";
-    text: string;
-    start: number;
-    end: number;
 }
 
 const BITWISE_OPERATORS = [
@@ -1449,56 +1443,6 @@ export function registerLanguageFeatures(context: vscode.ExtensionContext): void
         }
     };
     context.subscriptions.push(vscode.languages.registerOnTypeFormattingEditProvider({ language: "jasssharp" }, onTypeFormatter, "}"));
-}
-
-function tokenize(text: string): LexToken[] {
-    const result: LexToken[] = [];
-    let i = 0;
-    while (i < text.length) {
-        const start = i;
-        const ch = text[i], next = text[i + 1];
-        if (/\s/.test(ch)) { i++; continue; }
-        if (ch === "/" && next === "/") {
-            i += 2;
-            while (i < text.length && text[i] !== "\n") i++;
-            result.push({ kind: "comment", text: text.slice(start, i), start, end: i });
-            continue;
-        }
-        if (ch === "/" && next === "*") {
-            i += 2;
-            while (i < text.length && !(text[i] === "*" && text[i + 1] === "/")) i++;
-            i = Math.min(text.length, i + 2);
-            result.push({ kind: "comment", text: text.slice(start, i), start, end: i });
-            continue;
-        }
-        if (ch === '"' || ch === "'") {
-            const quote = ch;
-            i++;
-            let escaped = false;
-            while (i < text.length) {
-                const current = text[i++];
-                if (escaped) escaped = false;
-                else if (current === "\\") escaped = true;
-                else if (current === quote) break;
-            }
-            result.push({ kind: "string", text: text.slice(start, i), start, end: i });
-            continue;
-        }
-        if (/[A-Za-z_$]/.test(ch)) {
-            i++;
-            while (i < text.length && /[A-Za-z0-9_$]/.test(text[i])) i++;
-            result.push({ kind: "identifier", text: text.slice(start, i), start, end: i });
-            continue;
-        }
-        if (/\d/.test(ch)) {
-            i++;
-            while (i < text.length && /[A-Za-z0-9_.]/.test(text[i])) i++;
-            result.push({ kind: "number", text: text.slice(start, i), start, end: i });
-            continue;
-        }
-        result.push({ kind: "punctuation", text: ch, start, end: ++i });
-    }
-    return result;
 }
 
 function structuralBraces(line: string, initialBlockComment: boolean): { braces: Array<{ char: string; index: number }>; inBlockComment: boolean } {
