@@ -1742,7 +1742,7 @@ static class MapBuild
             if (namespaceName == "Warcraft3")
                 return;
 
-            if (!unitsByName.TryGetValue(namespaceName, out NsUnit unit))
+            if (!unitsByName.TryGetValue(namespaceName, out var unit))
             {
                 string source = importedBy is null
                     ? "root source"
@@ -1787,7 +1787,7 @@ static class MapBuild
                      .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
                      .ThenBy(path => path, StringComparer.Ordinal))
         {
-            if (!unitsByFile.TryGetValue(fullPath, out NsUnit rootUnit))
+            if (!unitsByFile.TryGetValue(fullPath, out var rootUnit))
             {
                 throw new InvalidDataException(
                     $"root source file was not included in the source catalog: {fullPath}");
@@ -1970,7 +1970,7 @@ static class MapBuild
 
         void Visit(string name, string importedBy)
         {
-            if (!all.TryGetValue(name, out NsUnit imported))
+            if (!all.TryGetValue(name, out var imported))
             {
                 throw new InvalidDataException(
                     $"namespace '{importedBy}' imports '{name}', but no matching .w3js file was found");

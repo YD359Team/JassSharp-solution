@@ -59,9 +59,19 @@ public sealed class ObjectMetadata
             string type = Cell("type");
             if (id.Length == 0 || type.Length == 0)
                 throw new InvalidDataException($"SLK row {row}: missing ID or type.");
-            bool units = Cell("useUnit") != "0" || Cell("useHero") != "0" || Cell("useBuilding") != "0";
+            // The shared UnitMetaData table may omit entire flag columns in custom exports.
+            // An absent flag is not an explicit grant when other unit flags are present.
+            bool? Flag(string name) => Cell(name).ToUpperInvariant() switch
+            {
+                "" or "-" => null,
+                "1" or "TRUE" => true,
+                "0" or "FALSE" => false,
+                _ => throw new InvalidDataException($"SLK row {row}: invalid {name}.")
+            };
+            bool?[] flags = kind == ObjectKind.Unit ? [Flag("useUnit"), Flag("useHero"), Flag("useBuilding")] : [];
+            bool units = flags.All(f => f == null) || flags.Contains(true);
             var rule = new Rule(type, Number("data"), Number("repeat"), Ids("useSpecific"),
-                Ids("notSpecific"), units, Cell("useItem") != "0");
+                Ids("notSpecific"), units, kind != ObjectKind.Item || Flag("useItem") != false);
             if (!rules.TryAdd(id, rule))
                 throw new InvalidDataException($"SLK row {row}: duplicate field '{id}'.");
         }

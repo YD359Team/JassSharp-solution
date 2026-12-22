@@ -83,6 +83,40 @@ public class ObjectMetadataTests
     }
 
     [Fact]
+    public void SharedUnitSheetDistinguishesItemOnlyAndHeroOnlyFields()
+    {
+        const string shared = """
+            ID;PWXL;N;E
+            C;X1;K"ID"
+            C;X2;K"type"
+            C;X3;K"useItem"
+            C;X4;K"useUnit"
+            C;X5;K"useHero"
+            C;X1;Y2;K"item"
+            C;X2;K"string"
+            C;X3;K1
+            C;X4;K0
+            C;X5;K0
+            C;X1;Y3;K"hero"
+            C;X2;K"string"
+            C;X3;K0
+            C;X4;K0
+            C;X5;K1
+            E
+            """;
+        var metadata = new ObjectMetadata();
+        metadata.Add(ObjectKind.Unit, shared);
+        metadata.Add(ObjectKind.Item, shared);
+        var item = new ObjectField("item", FieldType.Text, "Relic");
+        var hero = new ObjectField("hero", FieldType.Text, "Paladin");
+        Assert.Null(metadata.ErrorFor(ObjectKind.Item, "ratf", item));
+        Assert.NotNull(metadata.ErrorFor(ObjectKind.Unit, "Hpal", item));
+        Assert.Null(metadata.ErrorFor(ObjectKind.Unit, "Hpal", hero));
+        Assert.NotNull(metadata.ErrorFor(ObjectKind.Item, "ratf", hero));
+        Assert.Null(metadata.ErrorFor(ObjectKind.Buff, "BHbz", hero));
+    }
+
+    [Fact]
     public void TypedFieldsSurviveBinaryRoundTripWithoutMetadata()
     {
         List<ObjectDefinition> declarations = [];
