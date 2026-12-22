@@ -7,6 +7,8 @@ Versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-21
+
 ### Added
 - Compile-time folding of `FourCC("ABCD")` literals into integer rawcode IDs; dynamic arguments continue to use the runtime helper.
 - Moved the initial built-in unit and ability rawcode catalogs into `Warcraft3.Units` and `Warcraft3.Abilities` standard-library modules; qualified imported rawcode constants are folded at compile time, replacing the compiler-specific `J.Units` / `J.Skills` special case.
