@@ -8,6 +8,7 @@ public sealed class Codegen
     private readonly bool _headless;
     private IReadOnlySet<AssignStmt> _subscriptions = null!;
     private bool _needsDelegateCache;
+    private bool _needsObservable;
     private IReadOnlyDictionary<LambdaExpr, LambdaExpr> _boundLambdas = null!;
     private List<string> _lines = [];
     private int _indent;
@@ -323,7 +324,8 @@ function __dictionary_containskey(d, key)
 end
 ");
         if (_needsDelegateCache) _lines.Insert(0, EventRuntime.DelegateCache);
-        if (unit.Classes.Any(cls => cls.Fields.Any(field => field.IsEvent)))
+        if (_needsObservable) _lines.Insert(0, EventRuntime.Observable);
+        if (_needsObservable || unit.Classes.Any(cls => cls.Fields.Any(field => field.IsEvent)))
             _lines.Insert(0, EventRuntime.Events);
         if (finalizeHooks)
             Line("if __jasssharp_apply_hooks then __jasssharp_apply_hooks() end");
@@ -830,6 +832,14 @@ end
             Line($"local {loop.Name} = __collection_load({collectionName}[{indexName}])");
         }
         else if (TryGetGenericArguments(collectionType, out var genericName, out var genericArgs) &&
+                 genericName == "ObservableCollection")
+        {
+            Line($"for {indexName} = 0, {collectionName}.Count - 1 do");
+            _indent++;
+            _locals[loop.Name] = genericArgs[0];
+            Line($"local {loop.Name} = {collectionName}:get({indexName})");
+        }
+        else if (TryGetGenericArguments(collectionType, out genericName, out genericArgs) &&
                  (genericName is "List" or "Queue" or "Stack"))
         {
             string elementType = genericArgs[0];
@@ -923,6 +933,11 @@ end
 
     private void EmitAssign(Expr target, Expr value)
     {
+        if (target is IndexExpr index && RecvType(index.Object) is { } owner && IsGenericType(owner, "ObservableCollection"))
+        {
+            Line($"{EmitExpr(index.Object)}:set({ObservableIndex(index.Index)}, {EmitExpr(value)})");
+            return;
+        }
         if (target is IndexExpr dictionaryIndex &&
             RecvType(dictionaryIndex.Object) is { } dictionaryType &&
             IsGenericType(dictionaryType, "Dictionary"))
@@ -1158,7 +1173,7 @@ end
             return indexedType[..^2];
         if (indexedType is not null && TryGetGenericArguments(indexedType, out var collectionName, out var arguments))
         {
-            if (collectionName == "List") return arguments[0];
+            if (collectionName is "List" or "ObservableCollection") return arguments[0];
             if (collectionName == "Dictionary") return arguments[1];
         }
         return null;
@@ -1174,7 +1189,7 @@ end
             return "int";
 
         if (expression.Name == "Count" &&
-            (IsGenericType(receiverType, "List") ||
+            (IsGenericType(receiverType, "List") || IsGenericType(receiverType, "ObservableCollection") ||
              IsGenericType(receiverType, "Queue") ||
              IsGenericType(receiverType, "Stack") ||
              IsGenericType(receiverType, "Dictionary")))
@@ -1184,6 +1199,14 @@ end
             genericName == "KeyValuePair" && genericArgs.Count == 2)
             return expression.Name switch { "Key" => genericArgs[0], "Value" => genericArgs[1], _ => null };
 
+        if (genericName == "CollectionChange")
+            return expression.Name switch
+            {
+                "Kind" => "string",
+                "Index" or "OldIndex" => "int",
+                "OldItem" or "NewItem" => genericArgs[0],
+                _ => null
+            };
         if (TryGetClassField(receiverType, expression.Name, out var fieldType))
             return fieldType;
 
@@ -1278,9 +1301,10 @@ end
                 if (collectionName == "Queue" && (member.Name is "Dequeue" or "Peek")) return collectionArgs[0];
                 if (collectionName == "Stack" && member.Name == "Push") return "void";
                 if (collectionName == "Stack" && (member.Name is "Pop" or "Peek")) return collectionArgs[0];
-                if (collectionName == "List" && (member.Name is "Add" or "Clear")) return "void";
-                if (collectionName == "List" && member.Name == "IndexOf") return "int";
-                if (collectionName == "List" && member.Name == "Remove") return "bool";
+                if (collectionName == "ObservableCollection" && member.Name is "Insert" or "RemoveAt" or "Move") return "void";
+                if (collectionName is "List" or "ObservableCollection" && (member.Name is "Add" or "Clear")) return "void";
+                if (collectionName is "List" or "ObservableCollection" && member.Name == "IndexOf") return "int";
+                if (collectionName is "List" or "ObservableCollection" && member.Name == "Remove") return "bool";
                 if (collectionName == "Dictionary" && member.Name == "Add") return "void";
                 if (collectionName == "Dictionary" && (member.Name is "Remove" or "TryAdd" or "TryRemove" or "ContainsKey")) return "bool";
             }
@@ -1353,6 +1377,7 @@ end
 
         NewExpr n when n.Type.EndsWith("[]", StringComparison.Ordinal) => "{}",
 
+        NewExpr n when IsGenericType(n.Type, "ObservableCollection") => EmitObservable(),
         NewExpr n when IsGenericType(n.Type, "List") => "{}",
         NewExpr n when IsGenericType(n.Type, "Queue") => "__queue_new()",
         NewExpr n when IsGenericType(n.Type, "Stack") => "__stack_new()",
@@ -1634,6 +1659,7 @@ end
             var args = c.Args.Select(EmitExpr).ToList();
             return collectionName switch
             {
+                "ObservableCollection" => $"{collection}:{collectionMember.Name}({string.Join(", ", args)})",
                 "List" => collectionMember.Name switch
                 {
                     "Add" => $"table.insert({collection}, __collection_store({args[0]}))",
@@ -1786,8 +1812,18 @@ end
             : InferType(u.Inner),
         MemberExpr m => InferMemberType(m),
         CallExpr c => InferCallType(c),
+        IndexExpr ix => InferType(ix),
         _ => null,
     };
+
+    private string EmitObservable()
+    {
+        _needsObservable = true;
+        return "__jasssharp_observable()";
+    }
+
+    private string ObservableIndex(Expr index) => index is FromEndExpr reverse
+        ? $"{EmitExpr(reverse.Inner)}, true" : $"{EmitExpr(index)}, false";
 
     private string EmitIndex(IndexExpr ix)
     {
@@ -1805,6 +1841,9 @@ end
             var idxStr = EmitExpr(ix.Index);
             return $"string.sub({obj}, {idxStr} + 1, {idxStr} + 1)";
         }
+
+        if (t is not null && IsGenericType(t, "ObservableCollection"))
+            return $"{obj}:get({ObservableIndex(ix.Index)})";
 
         // Dictionary keys are not zero-based sequence indices.
         if (t is not null && IsGenericType(t, "Dictionary"))

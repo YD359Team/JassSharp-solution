@@ -25,7 +25,7 @@ public static class Checker
         private readonly string? _file;
         private readonly bool _hasWarcraft3;
         private readonly bool _strictUnknownCalls;
-        private readonly HashSet<string> _eventNames = new(StringComparer.Ordinal);
+        private readonly HashSet<string> _eventNames = new(StringComparer.Ordinal) { "CollectionChanged" };
         private readonly HashSet<string> _classes = new(StringComparer.Ordinal);
         private readonly HashSet<string> _interfaces = new(StringComparer.Ordinal);
         private readonly HashSet<string> _delegates = new(StringComparer.Ordinal);
@@ -556,6 +556,11 @@ public static class Checker
                             Add(operation.Right.Line, operation.Right.Col, "error", "event: неизвестный обработчик");
                         break;
                     }
+                    if (assignment.Target is MemberExpr property &&
+                        InferType(property.Object) is { } propertyOwner &&
+                        TryGetGenericArguments(propertyOwner, out var container, out _) &&
+                        (container == "CollectionChange" || container == "ObservableCollection"))
+                        Add(property.Line, property.Col, "error", $"{container}.{property.Name} доступно только для чтения");
                     CheckExpression(assignment.Target);
                     var targetType = InferType(assignment.Target);
                     CheckExpression(assignment.Value, targetType);
@@ -693,7 +698,7 @@ public static class Checker
                 return _hasWarcraft3 ? "unit" : null;
             if (TryGetGenericArguments(collectionType, out var collectionName, out var arguments))
             {
-                if (collectionName is "List" or "Queue" or "Stack")
+                if (collectionName is "List" or "ObservableCollection" or "Queue" or "Stack")
                     return arguments[0];
                 if (collectionName == "Dictionary")
                     return $"KeyValuePair<{arguments[0]},{arguments[1]}>";
@@ -960,6 +965,13 @@ public static class Checker
                     return false;
             }
             if (type is null) return false;
+            if (name == "CollectionChanged" && TryGetGenericArguments(type, out var receiver, out var args) &&
+                receiver == "ObservableCollection")
+            {
+                owner = type;
+                signature = $"Action<CollectionChange<{args[0]}>>";
+                return true;
+            }
             var visited = new HashSet<string>(StringComparer.Ordinal);
             while (type is not null && visited.Add(type) && _classDeclarations.TryGetValue(type, out var cls))
             {
@@ -1072,10 +1084,11 @@ public static class Checker
                     if (_interfaces.Contains(resolvedCreationType))
                         Add(creation.Line, creation.Col, "error", $"interface {creation.Type} cannot be instantiated");
                     else if (TryGetGenericArguments(creation.Type, out var constructedCollection, out _) &&
-                        constructedCollection == "KeyValuePair")
-                        Add(creation.Line, creation.Col, "error", "KeyValuePair can only be obtained by iterating a Dictionary");
+                        constructedCollection is "KeyValuePair" or "CollectionChange")
+                        Add(creation.Line, creation.Col, "error", constructedCollection == "KeyValuePair" ? "KeyValuePair can only be obtained by iterating a Dictionary"
+                                : "CollectionChange is supplied by CollectionChanged");
                     else if (TryGetGenericArguments(creation.Type, out constructedCollection, out _) &&
-                        (constructedCollection is "List" or "Queue" or "Stack" or "Dictionary") &&
+                        (constructedCollection is "List" or "ObservableCollection" or "Queue" or "Stack" or "Dictionary") &&
                         creation.Args.Count != 0)
                         Add(creation.Line, creation.Col, "error",
                             $"{constructedCollection} does not accept constructor arguments");
@@ -1131,7 +1144,7 @@ public static class Checker
                             indexedType is not null && indexedType.EndsWith("[]", StringComparison.Ordinal);
                         if (indexedType is not null &&
                             TryGetGenericArguments(indexedType, out var fromEndCollectionName, out _))
-                            supportsFromEnd = fromEndCollectionName == "List";
+                            supportsFromEnd = fromEndCollectionName is "List" or "ObservableCollection";
 
                         if (indexedType is not null && !supportsFromEnd)
                         {
@@ -1150,7 +1163,7 @@ public static class Checker
                     bool supportsIndex = indexedType == "string" ||
                         indexedType is not null && indexedType.EndsWith("[]", StringComparison.Ordinal);
                     if (indexedType is not null && TryGetGenericArguments(indexedType, out var indexedName, out _))
-                        supportsIndex = indexedName is "List" or "Dictionary";
+                        supportsIndex = indexedName is "List" or "ObservableCollection" or "Dictionary";
                     if (indexedType is not null && !supportsIndex && !invalidFromEndReceiver)
                         Add(index.Line, index.Col, "error", $"тип {indexedType} не поддерживает индексатор");
                     if (indexedType is not null && TryGetGenericArguments(indexedType, out var dictionaryName, out var dictionaryArgs) &&
@@ -1582,7 +1595,7 @@ public static class Checker
                     return originalSignature.ReturnType;
 
                 case CallExpr { Callee: NameExpr name }:
-                    if (TryLookup(name.Name, out var callableLocalType) &&
+                    if ((TryLookup(name.Name, out var callableLocalType) || TryGetCurrentField(name.Name, out callableLocalType)) &&
                         TryGetCallableSignature(callableLocalType, out _, out var callableReturnType))
                         return callableReturnType;
                     if (TryResolveFunction(name.Name, name.Line, name.Col, out var function, reportAmbiguity: false) &&
@@ -1618,9 +1631,10 @@ public static class Checker
                         if (collectionName == "Queue" && (member.Name is "Dequeue" or "Peek")) return collectionArgs[0];
                         if (collectionName == "Stack" && member.Name == "Push") return "void";
                         if (collectionName == "Stack" && (member.Name is "Pop" or "Peek")) return collectionArgs[0];
-                        if (collectionName == "List" && (member.Name is "Add" or "Clear")) return "void";
-                        if (collectionName == "List" && member.Name == "IndexOf") return "int";
-                        if (collectionName == "List" && member.Name == "Remove") return "bool";
+                        if (collectionName == "ObservableCollection" && member.Name is "Insert" or "RemoveAt" or "Move") return "void";
+                        if (collectionName is "List" or "ObservableCollection" && (member.Name is "Add" or "Clear")) return "void";
+                        if (collectionName is "List" or "ObservableCollection" && member.Name == "IndexOf") return "int";
+                        if (collectionName is "List" or "ObservableCollection" && member.Name == "Remove") return "bool";
                         if (collectionName == "Dictionary" && member.Name == "Add") return "void";
                         if (collectionName == "Dictionary" && (member.Name is "Remove" or "TryAdd" or "TryRemove" or "ContainsKey")) return "bool";
                     }
@@ -1662,6 +1676,8 @@ public static class Checker
                         (receiverType == "string" || receiverType.EndsWith("[]", StringComparison.Ordinal)))
                         return "int";
 
+                    if (CollectionChangeMember(receiverType, member.Name) is { } changeType)
+                        return changeType;
                     if (member.Name == "Count" && IsCollectionType(receiverType))
                         return "int";
 
@@ -1690,7 +1706,7 @@ public static class Checker
                         return indexedType[..^2];
                     if (indexedType is not null && TryGetGenericArguments(indexedType, out var collectionName, out var collectionArgs))
                     {
-                        if (collectionName == "List") return collectionArgs[0];
+                        if (collectionName is "List" or "ObservableCollection") return collectionArgs[0];
                         if (collectionName == "Dictionary") return collectionArgs[1];
                     }
                     return null;
@@ -1792,6 +1808,19 @@ public static class Checker
             return best;
         }
 
+        private static string? CollectionChangeMember(string type, string name)
+        {
+            if (!type.StartsWith("CollectionChange<", StringComparison.Ordinal) ||
+                !TryGetGenericArguments(type, out _, out var args)) return null;
+            return name switch
+            {
+                "Kind" => "string",
+                "Index" or "OldIndex" => "int",
+                "OldItem" or "NewItem" => args[0],
+                _ => null
+            };
+        }
+
         private bool HasMember(string type, string memberName)
         {
             if (memberName == "HandleId" && Warcraft3TypeHierarchy.IsHandleType(type))
@@ -1801,6 +1830,7 @@ public static class Checker
                 (type == "string" || type.EndsWith("[]", StringComparison.Ordinal)))
                 return true;
 
+            if (CollectionChangeMember(type, memberName) is not null) return true;
             if (IsCollectionType(type))
                 return memberName == "Count";
             if (TryGetGenericArguments(type, out var pairName, out _) && pairName == "KeyValuePair")
@@ -2203,7 +2233,7 @@ public static class Checker
             {
                 int expectedArity = genericName switch
                 {
-                    "List" or "Queue" or "Stack" => 1,
+                    "List" or "ObservableCollection" or "CollectionChange" or "Queue" or "Stack" => 1,
                     "Dictionary" or "KeyValuePair" => 2,
                     "Action" => genericArguments.Count is >= 1 and <= 16 ? genericArguments.Count : -1,
                     "Func" => genericArguments.Count is >= 1 and <= 17 ? genericArguments.Count : -1,
@@ -2258,12 +2288,20 @@ public static class Checker
 
         private static bool IsCollectionType(string type) =>
             TryGetGenericArguments(type, out var name, out _) &&
-            (name is "List" or "Queue" or "Stack" or "Dictionary");
+            (name is "List" or "ObservableCollection" or "Queue" or "Stack" or "Dictionary");
 
         private bool CheckCollectionCall(MemberExpr member, IReadOnlyList<Expr> args, string collectionName, IReadOnlyList<string> typeArgs)
         {
             string[] expected = collectionName switch
             {
+                "ObservableCollection" => member.Name switch
+                {
+                    "Add" or "Remove" or "IndexOf" => [typeArgs[0]],
+                    "Insert" => ["int", typeArgs[0]],
+                    "Move" => ["int", "int"],
+                    "RemoveAt" => ["int"],
+                    _ => []
+                },
                 "List" => member.Name switch
                 {
                     "Add" or "Remove" or "IndexOf" => [typeArgs[0]],
@@ -2283,6 +2321,7 @@ public static class Checker
 
             bool known = collectionName switch
             {
+                "ObservableCollection" => member.Name is "Add" or "Remove" or "IndexOf" or "Clear" or "Insert" or "RemoveAt" or "Move",
                 "List" => member.Name is "Add" or "Remove" or "IndexOf" or "Clear",
                 "Queue" => member.Name is "Enqueue" or "Dequeue" or "Peek",
                 "Stack" => member.Name is "Push" or "Pop" or "Peek",
@@ -2290,7 +2329,11 @@ public static class Checker
                 _ => false
             };
             if (!known)
-                return false;
+            {
+                if (collectionName != "ObservableCollection") return false;
+                Add(member.Line, member.Col, "error", $"ObservableCollection: неизвестный метод {member.Name}");
+                return true;
+            }
 
             if (args.Count != expected.Length)
                 Add(member.Line, member.Col, "error",

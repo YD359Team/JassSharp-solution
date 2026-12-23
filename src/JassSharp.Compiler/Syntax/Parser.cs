@@ -301,11 +301,15 @@ public sealed class Parser(List<Token> tokens)
                 arguments.Add(ParseTypeName());
             }
             while (Accept(","));
-            Expect(">");
+            // Adjacent generic closers are a single shift token outside type positions.
+            if (Check(">>"))
+                tokens[_i] = Peek with { Text = ">", Col = Peek.Col + 1 };
+            else
+                Expect(">");
 
             int expectedArity = typeName switch
             {
-                "List" or "Queue" or "Stack" => 1,
+                "List" or "ObservableCollection" or "CollectionChange" or "Queue" or "Stack" => 1,
                 "Dictionary" or "KeyValuePair" => 2,
                 "Action" => arguments.Count is >= 1 and <= 16 ? arguments.Count : -1,
                 "Func" => arguments.Count is >= 1 and <= 17 ? arguments.Count : -1,
@@ -365,7 +369,7 @@ public sealed class Parser(List<Token> tokens)
         // common types
         "int", "float", "bool", "void", "string", "var",
         // extended types
-        "List", "Queue", "Stack", "Dictionary", "KeyValuePair", "Action", "Func",
+        "List", "ObservableCollection", "CollectionChange", "Queue", "Stack", "Dictionary", "KeyValuePair", "Action", "Func",
         // warctaft 3 types
         "ability", "abilitybooleanfield", "abilitybooleanlevelarrayfield", "abilitybooleanlevelfield", "abilityintegerfield",
         "abilityintegerlevelarrayfield", "abilityintegerlevelfield", "abilityrealfield", "abilityreallevelarrayfield",
@@ -409,6 +413,7 @@ public sealed class Parser(List<Token> tokens)
             {
                 if (tokens[nameIndex].Text == "<") depth++;
                 else if (tokens[nameIndex].Text == ">") depth--;
+                else if (tokens[nameIndex].Text == ">>") depth -= 2;
                 nameIndex++;
                 if (nameIndex >= tokens.Count && depth > 0)
                     return false;

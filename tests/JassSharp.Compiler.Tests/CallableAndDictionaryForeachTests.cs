@@ -715,7 +715,7 @@ public sealed class MethodGroupTests
         Assert.Contains("globalCallback = Heal", lua);
         Assert.Contains("staticCallback = ", lua);
         Assert.Contains("__delegateReceiver:ApplyDamage(__delegateArg1)", lua);
-        Assert.Contains("end end)(self)", lua);
+        Assert.Contains("__jasssharp_bind(self, \"ApplyDamage\"", lua);
         Assert.Contains("instanceCallback(3)", lua);
     }
 

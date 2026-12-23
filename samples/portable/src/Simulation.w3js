@@ -31,6 +31,34 @@ namespace Simulation
 
     public class Simulation
     {
+        public static ObservableCollection<int> Inventory(Action<CollectionChange<int>> listener)
+        {
+            var items = new ObservableCollection<int>();
+            items.CollectionChanged += listener;
+            return items;
+        }
+
+        public static int InventoryScore()
+        {
+            var items = new ObservableCollection<int>();
+            int score = 0;
+            Action<CollectionChange<int>> changed = change =>
+            {
+                if (change.Kind == "Add") { score += change.NewItem; }
+                if (change.Kind == "Replace") { score += change.NewItem - change.OldItem; }
+            };
+            items.CollectionChanged += changed;
+            items.Add(10);
+            items.Insert(0, 20);
+            items[^1] = 7;
+            items.Move(0, 1);
+            items.CollectionChanged -= changed;
+            items.Add(1);
+            int sum = 0;
+            foreach (var item in items) { sum += item; }
+            return score + sum + items[0] + items.Count;
+        }
+
         public static int EventScore()
         {
             var source = new HitSource();
