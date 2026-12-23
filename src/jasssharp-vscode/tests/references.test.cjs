@@ -61,7 +61,7 @@ test("locals respect blocks and loop bounds while excluding comments, strings an
 
 test("rename declines opaque references, lambda captures and shadowing", () => {
     for (const body of ['Print($"hp {x}");', 'Lua.Raw("print(x)");', 'if (true) { int x = 1; }',
-        "Action cb = () => { Print(x); };"]) {
+        "Func<int, int> scale = y => y * x;", "Action cb = () => { Print(x); };"]) {
         const { refs, at } = project("namespace N { void F(int x) { " + body + " } }");
         assert.ok(refs.renameError(at(0,"x)"), "changed"), body);
     }

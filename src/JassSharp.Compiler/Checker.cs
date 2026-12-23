@@ -168,6 +168,7 @@ public static class Checker
 
         public void Run()
         {
+            _unit.BoundLambdas.Clear();
             ValidateInheritance();
 
             foreach (var field in _unit.Fields)
@@ -675,6 +676,7 @@ public static class Checker
         private void CheckLambda(LambdaExpr lambda, string? expectedType)
         {
             string? expectedReturn = null;
+            var parameters = new List<ParamDecl>(lambda.Params);
             if (expectedType is not null && TryGetCallableSignature(expectedType, out var signatureParameters, out var signatureReturn))
             {
                 expectedReturn = signatureReturn;
@@ -683,8 +685,13 @@ public static class Checker
                         $"callback: ожидалось {signatureParameters.Count} параметров, получено {lambda.Params.Count}");
                 for (int i = 0; i < Math.Min(lambda.Params.Count, signatureParameters.Count); i++)
                 {
-                    string actualParameter = ResolveQualifiedUserType(lambda.Params[i].Type);
                     string expectedParameter = ResolveQualifiedUserType(signatureParameters[i]);
+                    if (parameters[i].Type.Length == 0)
+                    {
+                        parameters[i] = parameters[i] with { Type = expectedParameter };
+                        continue;
+                    }
+                    string actualParameter = ResolveQualifiedUserType(parameters[i].Type);
                     if (!IsCompatible(actualParameter, expectedParameter))
                         Add(lambda.Line, lambda.Col, "error",
                             $"callback: параметр {i + 1}: ожидался тип {expectedParameter}, получен {actualParameter}");
@@ -701,20 +708,36 @@ public static class Checker
                     $"лямбда требует целевой тип callback (Action/Func/code), получен {expectedType}");
             }
 
-            PushScope();
-            foreach (var parameter in lambda.Params)
+            var body = lambda.Body;
+            if (lambda.ExpressionBody is { } expression)
             {
+                if (expectedReturn == "void" && expression is not CallExpr)
+                    Add(expression.Line, expression.Col, "error", "callback: лямбда без результата ожидает вызов или блок кода");
+                body = expectedReturn == "void" ? [new ExprStmt(expression)] : [new ReturnStmt(expression)];
+            }
+            _unit.BoundLambdas[lambda] = new LambdaExpr(parameters, body, lambda.Line, lambda.Col);
+
+            PushScope();
+            foreach (var parameter in parameters)
+            {
+                if (parameter.Type.Length == 0)
+                {
+                    if (expectedReturn is null || expectedType == "code")
+                        Add(lambda.Line, lambda.Col, "error", $"callback: невозможно вывести тип параметра {parameter.Name} без сигнатуры Action, Func или delegate");
+                    Declare(parameter.Name, "?", lambda.Line, lambda.Col);
+                    continue;
+                }
                 ValidateDeclaredType(parameter.Type, lambda.Line, lambda.Col, allowVoid: false);
-                Declare(parameter.Name, parameter.Type, lambda.Line, lambda.Col, reportDuplicate: false);
+                Declare(parameter.Name, parameter.Type, lambda.Line, lambda.Col);
             }
             var previousReturn = _expectedReturnType;
             var previousLoopDepth = _loopDepth;
             _expectedReturnType = expectedReturn ?? "?";
             _loopDepth = 0;
-            CheckStatements(lambda.Body);
+            CheckStatements(body);
             if (expectedReturn is not null &&
                 expectedReturn != "void" &&
-                !DefinitelyReturns(lambda.Body))
+                !DefinitelyReturns(body))
             {
                 Add(lambda.Line, lambda.Col, "error",
                     $"callback: лямбда должна возвращать значение типа {expectedReturn} на всех путях выполнения");
@@ -991,8 +1014,12 @@ public static class Checker
                             Add(creation.Line, creation.Col, "warning", $"неизвестный тип {creation.Type}");
                     }
 
-                    foreach (var argument in creation.Args)
-                        CheckExpression(argument);
+                    if (_classDeclarations.TryGetValue(resolvedCreationType, out var createdClass) &&
+                        createdClass.Ctor is { } ctor && creation.Args.Any(arg => arg is LambdaExpr))
+                        CheckMethodArguments(creation, creation.Args, ctor);
+                    else
+                        foreach (var argument in creation.Args)
+                            CheckExpression(argument);
                     break;
 
                 case MemberExpr member:

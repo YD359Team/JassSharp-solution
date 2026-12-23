@@ -6,6 +6,7 @@ namespace JassSharp.Emit;
 public sealed class Codegen
 {
     private readonly bool _headless;
+    private IReadOnlyDictionary<LambdaExpr, LambdaExpr> _boundLambdas = null!;
     private List<string> _lines = [];
     private int _indent;
     private int _foreachCounter;
@@ -48,6 +49,7 @@ public sealed class Codegen
     public string Emit(NsUnit unit, IEnumerable<NsUnit>? imports = null, bool finalizeHooks = true)
     {
         _namespaceName = unit.Name;
+        _boundLambdas = unit.BoundLambdas;
 
         if (imports is not null)
         {
@@ -1351,7 +1353,7 @@ end
 
         MemberExpr m => EmitMember(m),
         CallExpr c => EmitCall(c),
-        LambdaExpr l => EmitLambda(l),
+        LambdaExpr l => EmitLambda(_boundLambdas.GetValueOrDefault(l, l)),
 
         _ => throw new NotSupportedException(
             $"Unsupported expression node: {e.GetType().Name}")
@@ -1366,6 +1368,8 @@ end
 
     private string EmitLambda(LambdaExpr l)
     {
+        if (l.ExpressionBody is not null || l.Params.Any(p => p.Type.Length == 0))
+            throw new InvalidOperationException($"Unbound lambda at {l.Line}:{l.Col}. Run Checker.Check before emitting Lua.");
         var saved = _locals;
         _locals = new Dictionary<string, string>(saved, StringComparer.Ordinal);
         foreach (var p in l.Params)

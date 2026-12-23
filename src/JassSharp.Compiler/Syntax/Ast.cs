@@ -10,7 +10,11 @@ public sealed record NsUnit(
     List<FieldDecl> Fields,
     List<EnumDecl> Enums,
     List<InterfaceDecl>? Interfaces = null,
-    List<DelegateDecl>? Delegates = null) : Node;
+    List<DelegateDecl>? Delegates = null) : Node
+{
+    // Keep contextual types separate from syntax so repeated checks see the original parameters.
+    internal Dictionary<LambdaExpr, LambdaExpr> BoundLambdas { get; } = new(ReferenceEqualityComparer.Instance);
+}
 public sealed record ConstDecl(string Type, string Name, Expr Value);
 public sealed record FieldDecl(string Type, string Name, bool IsArray = false);
 public sealed record ParamDecl(string Type, string Name);
@@ -20,7 +24,10 @@ public sealed record DelegateDecl(string ReturnType, string Name, List<ParamDecl
 public sealed record EnumMember(string Name, Expr? Value);
 public sealed record EnumDecl(string Name, List<EnumMember> Members);
 public sealed record FnDecl(string ReturnType, string Name, List<ParamDecl> Params, List<Stmt> Body, HashSet<string> Attributes = null!, bool IsStatic = false, string? Operator = null, bool IsHook = false);
-public sealed record LambdaExpr(List<ParamDecl> Params, List<Stmt> Body, int Line = 1, int Col = 1) : Expr(Line, Col);
+public sealed record LambdaExpr(List<ParamDecl> Params, List<Stmt> Body, int Line = 1, int Col = 1) : Expr(Line, Col)
+{
+    public Expr? ExpressionBody { get; init; }
+}
 
 public abstract record Stmt;
 public sealed record VarStmt(string Type, string Name, Expr? Init, int Line = 1, int Col = 1) : Stmt;

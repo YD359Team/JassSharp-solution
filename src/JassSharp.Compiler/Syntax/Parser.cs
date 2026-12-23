@@ -598,7 +598,7 @@ public sealed class Parser(List<Token> tokens)
         return expression;
     }
 
-    private Expr ParseExpr() => ParseOr();
+    private Expr ParseExpr() => TryParseLambda() ?? ParseOr();
 
     private InterpolatedExpr ParseInterpolatedString(Token token)
     {
@@ -841,33 +841,46 @@ public sealed class Parser(List<Token> tokens)
         } 
         return e; 
     }
-    private Expr? TryParseLambda()
+    private LambdaExpr? TryParseLambda()
     {
-        if (!Check("(")) return null;
-        int save = _i;
-        try
+        var start = Peek;
+        List<ParamDecl> parameters;
+        if (start.Kind == TokKind.Id && tokens[_i + 1] is { Kind: TokKind.Sym, Text: "=>" })
         {
-            Eat(TokKind.Sym); // (
-            var ps = ParseParams();
+            parameters = [new ParamDecl("", start.Text)];
+            _i += 2;
+        }
+        else if (Check("("))
+        {
+            // Parameter types cannot contain parentheses. Leave grouped expressions untouched.
+            int close = _i + 1;
+            while (tokens[close].Kind != TokKind.Eof && tokens[close].Text is not ("(" or ")" or ";" or "{"))
+                close++;
+            if (tokens[close].Text != ")" || tokens[close + 1] is not { Kind: TokKind.Sym, Text: "=>" })
+                return null;
+
+            _i++;
+            if (Peek.Kind == TokKind.Id && tokens[_i + 1].Text is "," or ")")
+            {
+                parameters = [];
+                do { parameters.Add(new ParamDecl("", Eat(TokKind.Id).Text)); }
+                while (Accept(","));
+            }
+            else
+                parameters = ParseParams();
             Expect(")");
-            if (!Accept("=>")) { _i = save; return null; }
-            Expect("{");
-            var body = ParseBlock();
-            var tok = tokens[save];
-            return new LambdaExpr(ps, body, tok.Line, tok.Col);
+            Expect("=>");
         }
-        catch
-        {
-            _i = save;
+        else
             return null;
-        }
+
+        if (Accept("{"))
+            return new LambdaExpr(parameters, ParseBlock(), start.Line, start.Col);
+        return new LambdaExpr(parameters, [], start.Line, start.Col) { ExpressionBody = ParseExpr() };
     }
 
-    // в ParsePrimary:
     private Expr ParsePrimary()
     {
-        var lambda = TryParseLambda();
-        if (lambda is not null) return lambda;
         if (Accept("("))
         {
             var grouped = ParseExpr();

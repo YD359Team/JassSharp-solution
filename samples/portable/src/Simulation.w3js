@@ -21,13 +21,25 @@ namespace Simulation
         public static PointGrid Targets(float size) => new PointGrid(size);
         public static GridPathfinder Board(int width, int height) => new GridPathfinder(width, height);
 
+        // A host can supply any damage formula without changing the signal or the game loop.
+        public static int HitScore(int amount, int multiplier)
+        {
+            Func<int, int> scale = value => value * multiplier;
+            IntSignal hits = new IntSignal();
+            int score = 0;
+            hits.Subscribe(damage => { score = score + scale(damage); });
+            hits.Emit(amount);
+            hits.Emit(1);
+            return score;
+        }
+
         public static int PoisonDamage(float delta)
         {
             EffectSet effects = new EffectSet();
             effects.Apply(7, 3.0, 2, 0.5);
             effects.Apply(7, 3.0, 2, 0.5);
             int damage = 0;
-            effects.Advance(delta, (int id, int stacks, int ticks) => {
+            effects.Advance(delta, (id, stacks, ticks) => {
                 damage = damage + 5 * stacks * ticks;
             });
             return damage;
