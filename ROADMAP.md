@@ -26,7 +26,8 @@ The [sensor example](samples/telemetry/src/Telemetry.w3js) accepts ordinary Lua 
 
 ## Libraries and adapters
 
-- [ ] Extend portable events and effects with typed payloads, stacking policies and cancellation.
+- [x] Support typed instance events, observable collections, button clicks and timer ticks.
+- [ ] Extend portable effects with stacking policies and cancellation.
 - [ ] Implement projectile movement and collision. Verify the same simulation with fixed time steps and reproducible inputs.
 - [ ] Add serialization and versioned save data, followed by Warcraft-specific storage and multiplayer synchronization.
 - [ ] Extend map data support with region catalogs, resource validation and editor navigation.

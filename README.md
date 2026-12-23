@@ -16,6 +16,18 @@ JASS# — язык с C#-подобным синтаксисом для разр
 
 ## 0.3.0 в разработке
 
+[События и наблюдаемые коллекции](docs/wiki/ru/events.md) · `event`, `+=`, `-=`, `ObservableCollection<T>`, `ButtonFrame.Clicked`, `GameTimer.Tick`
+
+~~~csharp
+var items = new ObservableCollection<int>();
+Action<CollectionChange<int>> log = change => Print(change.Kind);
+items.CollectionChanged += log;
+items.Add(10);
+items[^1] = 20;
+items.CollectionChanged -= log;
+items.Clear();
+~~~
+
 [План развития языка и переносимых модулей](ROADMAP.md)
 
 В обоих режимах проекта сигнатура `Action`, `Func` или именованного делегата задаёт типы параметров лямбды. Для `Action` используйте вызов или блок, для `Func` — выражение или блок с возвратом значения.

@@ -148,12 +148,13 @@ for (int i = 0; i < 10; i++)
 }
 ~~~
 
-The foreach construct supports arrays, Warcraft group values, List<T>, Queue<T>, Stack<T>, and Dictionary<TKey, TValue>. For a Dictionary, var infers KeyValuePair<TKey, TValue>; the pair exposes read-only Key and Value properties. Dictionary iteration uses Lua pairs(), so element order is not guaranteed.
+The foreach construct supports arrays, Warcraft group values, List<T>, ObservableCollection<T>, Queue<T>, Stack<T>, and Dictionary<TKey, TValue>. For a Dictionary, var infers KeyValuePair<TKey, TValue>; the pair exposes read-only Key and Value properties. Dictionary iteration uses Lua pairs(), so element order is not guaranteed.
 
 ## Collections
 
 Built-in generic collections:
 
+- [ObservableCollection<T>](events.md) — `CollectionChanged`, `CollectionChange<T>`.
 - List<T> — sequence.
 - Queue<T> — FIFO queue.
 - Stack<T> — LIFO stack.

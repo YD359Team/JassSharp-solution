@@ -56,6 +56,8 @@ Lambda parameter count and types are checked against the expected callback type.
 
 ## 0.3.0 preview
 
+[Events and observable collections](wiki/en/events.md)
+
 In either project mode, an `Action`, `Func` or named delegate supplies the lambda parameter types. Use a call or a block for an action. For a function, use an expression or a block that returns a value.
 
 ~~~csharp

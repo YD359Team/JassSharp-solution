@@ -959,6 +959,8 @@ public static class Checker
                     break;
                 case MemberExpr member when _eventNames.Contains(member.Name):
                     type = InferType(member.Object);
+                    if (type is null && TryGetQualifiedName(member.Object, out var className))
+                        type = ResolveQualifiedUserType(className);
                     name = member.Name;
                     break;
                 default:
@@ -991,7 +993,11 @@ public static class Checker
         private void CheckEventReceiver(Expr target)
         {
             if (target is MemberExpr member)
+            {
                 CheckExpression(member.Object);
+                if (InferType(member.Object) is null)
+                    Add(member.Line, member.Col, "error", "event: требуется экземпляр класса");
+            }
             if (_currentMethodIsStatic && target is NameExpr or MemberExpr { Object: ThisExpr })
                 Add(target.Line, target.Col, "error", "event: требуется экземпляр класса");
         }

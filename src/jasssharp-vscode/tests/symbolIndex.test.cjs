@@ -81,3 +81,17 @@ test("manifest provides an Explorer view with refresh and focus commands", () =>
     assert.ok(contributes.commands.some(c => c.command === "jasssharp.showSymbols"));
     assert.ok(contributes.menus["view/title"].some(c => c.command === "jasssharp.refreshSymbols"));
 });
+
+test("event members keep their delegate types and coexist with native event handles", () => {
+    const source = indexSource("test", `namespace UI { class C {
+        private event handle;
+        event Handle() => handle;
+        public event Action<CollectionChange<int>> Items;
+        public event HitHandler Hit;
+    } }`);
+    const members = source.root.children[0].children;
+    assert.deepEqual(members.map(d => [d.kind, d.name]), [
+        ["field", "handle"], ["method", "Handle"], ["event", "Items"], ["event", "Hit"]
+    ]);
+    assert.equal(members[2].detail, "public Action<CollectionChange<int>>");
+});

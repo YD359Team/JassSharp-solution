@@ -1,5 +1,7 @@
 # Timer standard library
 
+0.3.0 preview — [GameTimer.Tick and delegate subscriptions](wiki/en/events.md)
+
 The compiler embeds `standard-library/Timers.w3js`. This module wraps Warcraft III's native timer handle and therefore requires the Warcraft III API:
 
 ```csharp

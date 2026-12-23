@@ -20,7 +20,7 @@ export function callable(binding: Binding): boolean {
     return ["method", "function", "constructor"].includes(binding.node.kind);
 }
 
-const keywords = new Set(("namespace using private public class enum interface const delegate static hook " +
+const keywords = new Set(("namespace using private public class enum interface const delegate event static hook " +
     "new this base if else while do foreach for in return continue break true false null var nameof " +
     "void int float string bool code operator as is integer real boolean and end function goto local " +
     "nil not or repeat then until elseif self _ENV _G").split(" "));

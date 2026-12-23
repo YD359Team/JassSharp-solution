@@ -7,7 +7,7 @@ const kinds: Record<Kind, vscode.SymbolKind> = {
     interface: vscode.SymbolKind.Interface, enum: vscode.SymbolKind.Enum,
     enumMember: vscode.SymbolKind.EnumMember, delegate: vscode.SymbolKind.Event,
     function: vscode.SymbolKind.Function, method: vscode.SymbolKind.Method,
-    constructor: vscode.SymbolKind.Constructor, field: vscode.SymbolKind.Field,
+    constructor: vscode.SymbolKind.Constructor, field: vscode.SymbolKind.Field, event: vscode.SymbolKind.Event,
     constant: vscode.SymbolKind.Constant, local: vscode.SymbolKind.Variable,
     parameter: vscode.SymbolKind.Variable
 };

@@ -1,5 +1,7 @@
 # Frame API standard library
 
+0.3.0 preview — [ButtonFrame.Clicked and delegate subscriptions](wiki/en/events.md)
+
 The compiler embeds `standard-library/Frames.w3js`. Import `Frames` and `Warcraft3`:
 
 ```csharp

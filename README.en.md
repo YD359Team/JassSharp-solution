@@ -16,6 +16,18 @@ The repository contains a .NET 11 compiler/CLI and a Visual Studio Code extensio
 
 ## 0.3.0 preview
 
+[Events and observable collections](docs/wiki/en/events.md) · `event`, `+=`, `-=`, `ObservableCollection<T>`, `ButtonFrame.Clicked`, `GameTimer.Tick`
+
+~~~csharp
+var items = new ObservableCollection<int>();
+Action<CollectionChange<int>> log = change => Print(change.Kind);
+items.CollectionChanged += log;
+items.Add(10);
+items[^1] = 20;
+items.CollectionChanged -= log;
+items.Clear();
+~~~
+
 [Language and portable library roadmap](ROADMAP.md)
 
 In either project mode, an `Action`, `Func` or named delegate supplies the lambda parameter types. Use a call or a block for an action. For a function, use an expression or a block that returns a value.

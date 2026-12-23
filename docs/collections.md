@@ -3,6 +3,7 @@
 JASS# provides generic collection types on the Lua backend:
 
 - `List<T>`
+- [ObservableCollection<T> and change notifications](wiki/en/events.md) (0.3.0 preview)
 - `Queue<T>`
 - `Stack<T>`
 - `Dictionary<TKey, TValue>`

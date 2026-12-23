@@ -2,6 +2,9 @@
 
 ## 0.3.0 preview
 
+- [События и наблюдаемые коллекции](ru/events.md)
+- [Events and observable collections](en/events.md)
+
 - [Короткие лямбды и автономный пример с датчиком](ru/language-reference.md)
 - [Contextual lambdas and a standalone sensor example](en/language-reference.md)
 

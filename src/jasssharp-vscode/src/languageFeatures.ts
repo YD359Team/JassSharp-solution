@@ -63,14 +63,40 @@ const BITWISE_OPERATORS = [
 ] as const;
 
 const KEYWORDS = new Set([
-    "namespace", "using", "class", "interface", "enum", "const", "public", "private", "static",
+    "namespace", "using", "class", "interface", "enum", "const", "public", "private", "static", "event", "delegate",
     "void", "int", "integer", "float", "real", "bool", "boolean", "string", "code",
     "new", "this", "if", "else", "do", "while", "for", "foreach", "return", "break", "continue",
     "true", "false", "null", "var", "in", "is", "as", "get", "set"
 ]);
 
 const PRIMITIVE_TYPES = new Set(["void", "int", "integer", "float", "real", "bool", "boolean", "string", "code"]);
-const STANDARD_LIBRARY_MEMBERS: Record<string, Array<{ name: string; ret: string; kind: "Method" | "Property"; parameters: string[] }>> = {
+const STANDARD_LIBRARY_MEMBERS: Record<string, Array<{ name: string; ret: string; kind: "Method" | "Property" | "Event"; parameters: string[] }>> = {
+    ObservableCollection: [
+        { name: "CollectionChanged", ret: "Action<CollectionChange<T>>", kind: "Event", parameters: [] },
+        { name: "Count", ret: "int", kind: "Property", parameters: [] },
+        { name: "Add", ret: "void", kind: "Method", parameters: ["T item"] },
+        { name: "Insert", ret: "void", kind: "Method", parameters: ["int index", "T item"] },
+        { name: "Remove", ret: "bool", kind: "Method", parameters: ["T item"] },
+        { name: "RemoveAt", ret: "void", kind: "Method", parameters: ["int index"] },
+        { name: "IndexOf", ret: "int", kind: "Method", parameters: ["T item"] },
+        { name: "Move", ret: "void", kind: "Method", parameters: ["int from", "int to"] },
+        { name: "Clear", ret: "void", kind: "Method", parameters: [] }
+    ],
+    CollectionChange: [
+        { name: "Kind", ret: "string", kind: "Property", parameters: [] },
+        { name: "Index", ret: "int", kind: "Property", parameters: [] },
+        { name: "OldIndex", ret: "int", kind: "Property", parameters: [] },
+        { name: "OldItem", ret: "T", kind: "Property", parameters: [] },
+        { name: "NewItem", ret: "T", kind: "Property", parameters: [] }
+    ],
+    GameTimer: [
+        { name: "Tick", ret: "Action<GameTimer>", kind: "Event", parameters: [] },
+        { name: "StartTicks", ret: "void", kind: "Method", parameters: ["float interval"] }
+    ],
+    ButtonFrame: [
+        { name: "Clicked", ret: "Action<ButtonFrame, player>", kind: "Event", parameters: [] },
+        { name: "ListenForClicks", ret: "void", kind: "Method", parameters: [] }
+    ],
     Ease: [
         { name: "Progress", ret: "float", kind: "Method", parameters: ["float elapsed", "float duration"] },
         { name: "InQuad", ret: "float", kind: "Method", parameters: ["float t"] },
@@ -310,6 +336,15 @@ const STANDARD_LIBRARY_MEMBERS: Record<string, Array<{ name: string; ret: string
 };
 
 const DECLARATION_STOPWORDS = new Set(["namespace", "using", "class", "enum", "const", "public", "private", "static", "new", "this", "if", "else", "do", "while", "for", "return", "break", "true", "false", "null", "var", "in", "is", "as", "get", "set"]);
+
+function standardMembers(type: string) {
+    const match = /^(ObservableCollection|CollectionChange)<(.+)>$/.exec(type);
+    if (!match) return STANDARD_LIBRARY_MEMBERS[type] ?? [];
+    const specialize = (value: string) => value.replace(/\bT\b/g, match[2]);
+    return STANDARD_LIBRARY_MEMBERS[match[1]].map(m => ({
+        ...m, ret: specialize(m.ret), parameters: m.parameters.map(specialize)
+    }));
+}
 
 const BUILTIN_TYPES = new Set((`
 ability abilitybooleanfield abilitybooleanlevelarrayfield abilitybooleanlevelfield abilityintegerfield
@@ -605,7 +640,7 @@ function readVariables(text: string, classes = readClasses(text), functions = re
     const result: VariableInfo[] = [];
     const source = maskNonCode(text);
     const classNames = new Set(classes.map(c => c.name));
-    const typePattern = /\b([A-Za-z_]\w*(?:\[\])*)\s+([A-Za-z_]\w*)\s*(?==|;|,|\)|\bin\b)/g;
+    const typePattern = /\b([A-Za-z_]\w*(?:<[\w.\[\]]+>)?(?:\[\])*)\s+([A-Za-z_]\w*)\s*(?==|;|,|\)|\bin\b)/g;
 
     for (const match of source.matchAll(typePattern)) {
         const type = match[1];
@@ -690,6 +725,7 @@ function readVariables(text: string, classes = readClasses(text), functions = re
 
         let elementType: string | undefined;
         if (collectionType?.endsWith("[]")) elementType = collectionType.slice(0, -2);
+        else if (collectionType?.startsWith("ObservableCollection<")) elementType = collectionType.slice("ObservableCollection<".length, -1);
         else if (collectionType === "group" && hasWarcraft3Using(text)) elementType = "unit";
         if (!elementType) continue;
 
@@ -732,7 +768,7 @@ function readVariables(text: string, classes = readClasses(text), functions = re
 
         const initializer = declaration.initializer;
         let inferred: string | undefined;
-        const creation = /^new\s+([A-Za-z_]\w*(?:\[\])*)/.exec(initializer);
+        const creation = /^new\s+([A-Za-z_]\w*(?:<[\w.\[\]]+>)?(?:\[\])*)/.exec(initializer);
         if (creation) inferred = creation[1];
         else if (/^(?:true|false)$/.test(initializer)) inferred = "bool";
         else if (/^null$/.test(initializer)) inferred = undefined;
@@ -746,7 +782,8 @@ function readVariables(text: string, classes = readClasses(text), functions = re
                 const indexCount = (indexed[2].match(/\[/g) ?? []).length;
                 for (let i = 0; i < indexCount && inferred; i++) {
                     if (inferred === "string") continue;
-                    if (inferred.endsWith("[]")) inferred = inferred.slice(0, -2);
+                    if (inferred.startsWith("ObservableCollection<")) inferred = inferred.slice("ObservableCollection<".length, -1);
+                    else if (inferred.endsWith("[]")) inferred = inferred.slice(0, -2);
                     else inferred = undefined;
                 }
             }
@@ -791,7 +828,7 @@ function readVariables(text: string, classes = readClasses(text), functions = re
     return result;
 }
 
-function readClassMembers(text: string, classInfo: ClassInfo): Array<{ name: string; type: string; kind: "Method" | "Property"; parameters: string[] }> {
+function readClassMembers(text: string, classInfo: ClassInfo): Array<{ name: string; type: string; kind: "Method" | "Property" | "Event"; parameters: string[] }> {
     const body = maskNonCode(text.slice(classInfo.bodyStart, classInfo.bodyEnd));
     const depthAt = new Int32Array(body.length);
     let depth = 0;
@@ -801,7 +838,12 @@ function readClassMembers(text: string, classInfo: ClassInfo): Array<{ name: str
         else if (body[i] === "}") depth = Math.max(0, depth - 1);
     }
 
-    const result: Array<{ name: string; type: string; kind: "Method" | "Property"; parameters: string[] }> = [];
+    const result: Array<{ name: string; type: string; kind: "Method" | "Property" | "Event"; parameters: string[] }> = [];
+    const events = /\bevent\s+([A-Za-z_]\w*(?:\.\w+)*(?:<[\w.,<>\[\] ]+>)?)\s+([A-Za-z_]\w*)\s*;/g;
+    for (const match of body.matchAll(events)) {
+        if (depthAt[match.index ?? 0] === 0)
+            result.push({ name: match[2], type: match[1], kind: "Event", parameters: [] });
+    }
     const destructor = /~([A-Za-z_]\w*)\s*\(\s*\)/g;
     for (const match of body.matchAll(destructor)) {
         const matchOffset = match.index ?? 0;
@@ -813,6 +855,7 @@ function readClassMembers(text: string, classInfo: ClassInfo): Array<{ name: str
     for (const match of body.matchAll(re)) {
         const matchOffset = match.index ?? 0;
         if (depthAt[matchOffset] !== 0 || DECLARATION_STOPWORDS.has(match[1])) continue;
+        if (match[1] === "event" && !match[3] && !body.slice(matchOffset + match[0].length).trimStart().startsWith(";")) continue;
         result.push({
             name: match[2],
             type: match[1],
@@ -868,6 +911,8 @@ function inferExpressionType(expression: string, documentText: string, offset: n
     const expr = expression.trim().replace(/^\(+|\)+$/g, "");
     if (!expr) return undefined;
     if (expr === "this") return getCurrentClass(documentText, offset)?.name;
+    const observable = /^new\s+(ObservableCollection<[\w.\[\]]+>)/.exec(expr);
+    if (observable) return observable[1];
     const newArray = /^new\s+([A-Za-z_]\w*(?:\[\])+)$/.exec(expr);
     if (newArray) return newArray[1];
     if (/^new\s+([A-Za-z_]\w*)/.test(expr)) return /^new\s+([A-Za-z_]\w*)/.exec(expr)?.[1];
@@ -882,7 +927,8 @@ function inferExpressionType(expression: string, documentText: string, offset: n
         const indexCount = (indexedExpression[2].match(/\[/g) ?? []).length;
         for (let i = 0; i < indexCount && indexedType; i++) {
             if (indexedType === "string") continue;
-            if (indexedType.endsWith("[]")) indexedType = indexedType.slice(0, -2);
+            if (indexedType.startsWith("ObservableCollection<")) indexedType = indexedType.slice("ObservableCollection<".length, -1);
+            else if (indexedType.endsWith("[]")) indexedType = indexedType.slice(0, -2);
             else return undefined;
         }
         return indexedType;
@@ -944,7 +990,8 @@ function collectLiveAssignmentDiagnostics(document: vscode.TextDocument): vscode
         const indexCount = (targetExpression.match(/\[/g) ?? []).length;
         for (let i = 0; i < indexCount && expectedType; i++) {
             if (expectedType === "string") continue;
-            if (expectedType.endsWith("[]")) expectedType = expectedType.slice(0, -2);
+            if (expectedType.startsWith("ObservableCollection<")) expectedType = expectedType.slice("ObservableCollection<".length, -1);
+            else if (expectedType.endsWith("[]")) expectedType = expectedType.slice(0, -2);
             else expectedType = undefined;
         }
         if (!expectedType) continue;
@@ -1144,7 +1191,7 @@ export function registerLanguageFeatures(context: vscode.ExtensionContext): void
 
                 const classInfo = readClasses(fullText).find(c => c.name === receiverType);
                 const custom = classInfo ? readClassMembers(fullText, classInfo) : [];
-                const standard = STANDARD_LIBRARY_MEMBERS[receiverType] ?? [];
+                const standard = standardMembers(receiverType);
                 if (hasWarcraft3Using(fullText) && HANDLE_TYPES.has(receiverType.toLowerCase())) {
                     addCompletion(items, seen, "HandleId", vscode.CompletionItemKind.Property,
                         `${receiverType}.HandleId : int (GetHandleId)`, range, "00");
@@ -1152,14 +1199,14 @@ export function registerLanguageFeatures(context: vscode.ExtensionContext): void
                 for (const member of [...(hasWarcraft3Using(fullText) ? MEMBERS : []).filter(m => m.type === receiverType), ...standard]) {
                     const isMethod = member.kind === "Method";
                     addCompletion(items, seen, member.name,
-                        isMethod ? vscode.CompletionItemKind.Method : vscode.CompletionItemKind.Property,
+                        isMethod ? vscode.CompletionItemKind.Method : member.kind === "Event" ? vscode.CompletionItemKind.Event : vscode.CompletionItemKind.Property,
                         `${receiverType}.${member.name} : ${member.ret}${isMethod ? " (method)" : ""}`,
                         range, "00", isMethod ? new vscode.SnippetString(`${member.name}($0)`) : undefined);
                 }
                 for (const member of custom) {
                     const isMethod = member.kind === "Method";
                     addCompletion(items, seen, member.name,
-                        isMethod ? vscode.CompletionItemKind.Method : vscode.CompletionItemKind.Property,
+                        isMethod ? vscode.CompletionItemKind.Method : member.kind === "Event" ? vscode.CompletionItemKind.Event : vscode.CompletionItemKind.Property,
                         `${member.name} : ${member.type}${isMethod ? " (method)" : ""}`,
                         range, "01", isMethod ? new vscode.SnippetString(`${member.name}($0)`) : undefined);
                 }
@@ -1242,6 +1289,8 @@ export function registerLanguageFeatures(context: vscode.ExtensionContext): void
             for (const operator of BITWISE_OPERATORS)
                 addCompletion(items, seen, operator.token, vscode.CompletionItemKind.Operator,
                     operator.detail, range, "08", new vscode.SnippetString(`${operator.token} $0`), operator.documentation);
+            for (const generic of ["ObservableCollection", "CollectionChange", "Action", "Func"])
+                addCompletion(items, seen, generic, vscode.CompletionItemKind.Class, "JASS# callback or collection type", range, "06");
             for (const keyword of KEYWORDS)
                 addCompletion(items, seen, keyword, vscode.CompletionItemKind.Keyword, "JASS# keyword", range, "09");
 
@@ -1266,7 +1315,7 @@ export function registerLanguageFeatures(context: vscode.ExtensionContext): void
             const member = hasWarcraft3 ? MEMBERS.find(m => m.name === call.name && m.kind === "Method") : undefined;
             const ownerType = call.owner && (inferExpressionType(call.owner, text, document.offsetAt(position)) ?? call.owner);
             const standardMember = ownerType
-                ? STANDARD_LIBRARY_MEMBERS[ownerType]?.find(m => m.name === call.name && m.kind === "Method")
+                ? standardMembers(ownerType).find(m => m.name === call.name && m.kind === "Method")
                 : undefined;
             let label: string;
             let parameters: string[];

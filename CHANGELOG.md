@@ -8,6 +8,9 @@ Versions follow Semantic Versioning.
 ## [Unreleased]
 
 ### Added
+- Instance events with Action or named void delegates, ordered snapshot dispatch, duplicate subscriptions and removal by bound method identity.
+- ObservableCollection<T> with typed CollectionChanged notifications, indexed replacement, moves and iteration in either build mode.
+- ButtonFrame.Clicked and GameTimer.Tick adapters, a Warcraft example with Lua runtime tests, and VS Code event symbols and completions.
 - Infer lambda parameters from Action, Func and named delegate signatures. Accept expression bodies and preserve block lambdas in both project modes.
 - Exercise two-way Lua callbacks in a standalone telemetry example and inferred event handlers in the portable simulation.
 

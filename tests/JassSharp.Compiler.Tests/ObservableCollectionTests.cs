@@ -28,6 +28,16 @@ public sealed class ObservableCollectionTests
         Assert.Contains("16 >> 2", lua);
     }
 
+    [Fact]
+    public void ParsingNestedCallbacksDoesNotRewriteTheSharedTokenStream()
+    {
+        var tokens = new Lexer("namespace N { void Run(Action<CollectionChange<int>> handler) {} }").Lex();
+        var snapshot = tokens.ToArray();
+        new Parser(tokens).ParseNamespace();
+        Assert.Equal(snapshot, tokens.ToArray());
+        new Parser(tokens).ParseNamespace();
+    }
+
     [Theory]
     [InlineData("items.Add(true);", "аргумент")]
     [InlineData("items[0] = true;", "присваивание")]

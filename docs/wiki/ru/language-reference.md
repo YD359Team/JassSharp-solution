@@ -148,12 +148,13 @@ for (int i = 0; i < 10; i++)
 }
 ~~~
 
-foreach поддерживает массивы, Warcraft group, List<T>, Queue<T>, Stack<T> и Dictionary<TKey, TValue>. Для Dictionary переменная var получает тип KeyValuePair<TKey, TValue>; пара предоставляет доступные только для чтения Key и Value. Обход словаря выполняется через pairs() в Lua, поэтому порядок элементов не гарантируется.
+foreach поддерживает массивы, Warcraft group, List<T>, ObservableCollection<T>, Queue<T>, Stack<T> и Dictionary<TKey, TValue>. Для Dictionary переменная var получает тип KeyValuePair<TKey, TValue>; пара предоставляет доступные только для чтения Key и Value. Обход словаря выполняется через pairs() в Lua, поэтому порядок элементов не гарантируется.
 
 ## Коллекции
 
 Встроенные generic-коллекции:
 
+- [ObservableCollection<T>](events.md) — `CollectionChanged`, `CollectionChange<T>`.
 - List<T> — последовательность.
 - Queue<T> — FIFO-очередь.
 - Stack<T> — LIFO-стек.

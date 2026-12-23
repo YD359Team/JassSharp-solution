@@ -3,7 +3,10 @@ namespace JassSharp.Syntax;
 public sealed class Parser(List<Token> tokens)
 {
     private int _i;
-    private Token Peek => tokens[_i];
+    private int _secondGenericClose = -1;
+    private Token Peek => _i == _secondGenericClose
+        ? tokens[_i] with { Text = ">", Col = tokens[_i].Col + 1 }
+        : tokens[_i];
 
     public NsUnit ParseNamespace()
     {
@@ -288,7 +291,7 @@ public sealed class Parser(List<Token> tokens)
         return new EnumDecl(name, members);
     }
 
-    private string ParseTypeName()
+    private string ParseTypeName(int nesting = 0)
     {
         string typeName = Eat(TokKind.Id).Text;
         while (Accept("."))
@@ -298,12 +301,12 @@ public sealed class Parser(List<Token> tokens)
             var arguments = new List<string>();
             do
             {
-                arguments.Add(ParseTypeName());
+                arguments.Add(ParseTypeName(nesting + 1));
             }
             while (Accept(","));
             // Adjacent generic closers are a single shift token outside type positions.
-            if (Check(">>"))
-                tokens[_i] = Peek with { Text = ">", Col = Peek.Col + 1 };
+            if (nesting > 0 && Check(">>"))
+                _secondGenericClose = _i;
             else
                 Expect(">");
 

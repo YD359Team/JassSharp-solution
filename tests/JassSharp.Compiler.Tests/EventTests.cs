@@ -29,6 +29,7 @@ public sealed class EventTests
     }
 
     [Theory]
+    [InlineData("Source.Changed += OnHit;", "требуется экземпляр")]
     [InlineData("s.Changed(1);", "только объявивший")]
     [InlineData("s.Changed = null;", "только += и -=")]
     [InlineData("s.Changed = s.Changed + OnHit;", "только += и -=")]

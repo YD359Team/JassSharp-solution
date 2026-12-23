@@ -128,11 +128,11 @@
     },
     "keyword": {
       "name": "keyword.control.jasssharp",
-      "match": "\\b(namespace|using|class|interface|enum|const|public|private|static|if|else|do|while|for|foreach|return|break|continue|new|this|in|is|as|get|set|nameof)\\b"
+      "match": "\\b(namespace|using|class|interface|enum|delegate|event|const|public|private|static|if|else|do|while|for|foreach|return|break|continue|new|this|in|is|as|get|set|nameof)\\b"
     },
     "type": {
       "name": "storage.type.jasssharp",
-      "match": "\\b(void|int|float|bool|string|List|Queue|Stack|Dictionary|KeyValuePair)\\b"
+      "match": "\\b(void|int|float|bool|string|Action|Func|ObservableCollection|CollectionChange|List|Queue|Stack|Dictionary|KeyValuePair)\\b"
     },
     "constant": {
       "patterns": [

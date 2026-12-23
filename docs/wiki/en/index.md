@@ -4,6 +4,8 @@ JASS# is a statically checked, C#-style language for standalone Lua projects and
 
 ## 0.3.0 preview
 
+[Events and observable collections](events.md)
+
 [Lambdas and Lua hosts](language-reference.md)
 
 ## New in 0.2.0

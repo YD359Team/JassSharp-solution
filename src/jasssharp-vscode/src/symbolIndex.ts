@@ -62,7 +62,7 @@ export function tokenize(text: string): LexToken[] {
 }
 
 export type Kind = "namespace" | "class" | "interface" | "enum" | "enumMember" | "delegate" |
-    "function" | "method" | "constructor" | "field" | "constant" | "parameter" | "local";
+    "function" | "method" | "constructor" | "event" | "field" | "constant" | "parameter" | "local";
 
 export interface Declaration {
     kind: Kind;
@@ -177,6 +177,9 @@ export function indexSource(uri: string, text: string): Source | undefined {
             while (at(i) === "[" && pairs.has(i)) i = pairs.get(i)! + 1;
             const mods = new Set<string>();
             while (modifiers.has(at(i))) mods.add(at(i++));
+            // Native Warcraft event handles (event handle, event Get()) remain ordinary members.
+            const isEvent = owner.kind === "class" && at(i) === "event" && id(i + 1) && id(typeEnd(i + 1));
+            if (isEvent) i++;
             const keyword = at(i);
             if (owner.kind === "namespace" && (keyword === "class" || keyword === "interface" || keyword === "enum") && id(i + 1)) {
                 const n = i + 1;
@@ -225,7 +228,7 @@ export function indexSource(uri: string, text: string): Source | undefined {
                 i = last + 1;
             } else if (id(n) && n > i && [";", "=", "}", ""].includes(at(after))) {
                 const last = at(after) === "=" ? terminator(after, limit, ";") : at(after) === ";" ? after : n;
-                owner.children.push(decl(mods.has("const") ? "constant" : "field", first, n, last, detail));
+                owner.children.push(decl(isEvent ? "event" : mods.has("const") ? "constant" : "field", first, n, last, detail));
                 i = last + 1;
             } else i++;
         }
