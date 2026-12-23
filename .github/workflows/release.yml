@@ -1,219 +1,45 @@
-name: CI and Release
+name: Publish corrected JASS# 0.2.0 VSIX
 
 on:
   push:
-    branches: ["**"]
-    tags: ["v*"]
-  pull_request:
-  workflow_dispatch:
+    branches: ['publish/jasssharp-0.2.0-icon']
 
 permissions:
   contents: read
+  actions: read
+  id-token: write
 
 env:
   VSCE_PUBLISH_VERSION: '4.1.1'
 
-concurrency:
-  group: jasssharp-release-${{ github.ref }}
-  cancel-in-progress: false
-
 jobs:
-  build-and-package:
-    name: Validate and package JASS#
-    runs-on: windows-latest
-
-    steps:
-      - name: Check out source
-        uses: actions/checkout@v4
-
-      - name: Set up .NET SDK
-        uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 11.0.x
-
-      - name: Read version and verify release tag
-        id: version
-        shell: pwsh
-        run: |
-          [xml]$document = Get-Content -LiteralPath Version.props -Raw
-          $version = $document.Project.PropertyGroup.Version
-          if ($env:GITHUB_REF -like 'refs/tags/v*' -and $env:GITHUB_REF_NAME -cne "v$version") {
-              throw "Release tag '$env:GITHUB_REF_NAME' does not match Version.props ($version)."
-          }
-          "value=$version" >> $env:GITHUB_OUTPUT
-
-      - name: Run compiler unit tests
-        run: dotnet test tests/JassSharp.Compiler.Tests/JassSharp.Compiler.Tests.csproj --configuration Release
-
-      - name: Run compiler smoke tests
-        shell: pwsh
-        run: ./tests/run-smoke.ps1
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: src/jasssharp-vscode/package-lock.json
-
-      - name: Verify changelog extraction
-        shell: pwsh
-        run: node --test .github/scripts/extract-release-notes.test.cjs
-
-      - name: Verify release notes for the current version
-        if: github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v')
-        shell: pwsh
-        env:
-          VERSION: ${{ steps.version.outputs.value }}
-        run: node .github/scripts/extract-release-notes.cjs "$env:VERSION" CHANGELOG.md "$env:RUNNER_TEMP/release-notes.md"
-
-      - name: Synchronize extension version from Version.props
-        working-directory: src/jasssharp-vscode
-        shell: pwsh
-        run: |
-          npm.cmd run sync-version
-          if ($LASTEXITCODE -ne 0) {
-              throw "Could not synchronize VS Code extension version."
-          }
-
-      - name: Install extension dependencies
-        working-directory: src/jasssharp-vscode
-        shell: pwsh
-        run: npm.cmd ci
-
-      - name: Test VS Code extension and brace formatter
-        working-directory: src/jasssharp-vscode
-        shell: pwsh
-        run: |
-          npm.cmd test
-          if ($LASTEXITCODE -ne 0) {
-              throw "VS Code extension tests failed."
-          }
-
-      - name: Compile and package VSIX
-        working-directory: src/jasssharp-vscode
-        shell: pwsh
-        run: |
-          npm.cmd run package
-          if ($LASTEXITCODE -ne 0) {
-              throw "VS Code extension packaging failed."
-          }
-
-      - name: Publish compiler
-        shell: pwsh
-        run: |
-          dotnet publish src/JassSharp.Compiler/JassSharp.Compiler.csproj --configuration Release --runtime win-x64 --self-contained false --output artifacts/compiler
-          if ($LASTEXITCODE -ne 0) {
-              throw "Compiler publish failed."
-          }
-          Compress-Archive -Path artifacts/compiler/* -DestinationPath artifacts/jasssharp-compiler-win-x64.zip -Force
-
-      - name: Stage release assets
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force artifacts/release | Out-Null
-          Copy-Item src/jasssharp-vscode/*.vsix artifacts/release/
-          Copy-Item artifacts/jasssharp-compiler-win-x64.zip artifacts/release/
-
-      - name: Upload release assets
-        uses: actions/upload-artifact@v4
-        with:
-          name: jasssharp-release-assets
-          path: artifacts/release/*
-          if-no-files-found: error
-          retention-days: 30
-
-  lua-runtime-integration:
-    name: Execute generated Lua hook chains
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Check out source
-        uses: actions/checkout@v4
-
-      - name: Set up .NET SDK
-        uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 11.0.x
-
-      - name: Install Lua 5.3
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes lua5.3
-
-      - name: Run Lua runtime integration tests
-        run: bash ./tests/run-lua-runtime-smoke.sh
-
-
-  verify-marketplace-cli:
-    name: Verify Marketplace CLI
-    if: github.ref == 'refs/heads/master' || (startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-'))
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - run: npx --yes "@vscode/vsce@$VSCE_PUBLISH_VERSION" --version
-
   publish-vscode-marketplace:
-    name: Publish VS Code extension to Marketplace
-    if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-')
-    needs: [build-and-package, lua-runtime-integration, verify-marketplace-cli]
+    name: Publish the tested 0.2.0 extension from master
+    if: github.repository == 'YD359Team/JassSharp-solution' && github.ref == 'refs/heads/publish/jasssharp-0.2.0-icon'
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
-
     steps:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
 
-      - name: Download tested VSIX
+      - name: Download the fixed release package built by master CI
         uses: actions/download-artifact@v4
         with:
           name: jasssharp-release-assets
+          run-id: 51403931094
+          github-token: ${{ github.token }}
           path: dist
 
-      - name: Publish using Marketplace Trusted Publishing (OIDC)
-        run: npx --yes "@vscode/vsce@$VSCE_PUBLISH_VERSION" publish --oidc --packagePath dist/*.vsix
-
-  publish-release:
-    name: Attach binaries and publish changelog notes
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [build-and-package, lua-runtime-integration]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-
-    steps:
-      - name: Check out source
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.ref_name }}
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
-      - name: Extract release notes from CHANGELOG.md
+      - name: Verify the extension identity and the packaged icon
         shell: bash
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
-          node .github/scripts/extract-release-notes.cjs "$VERSION" CHANGELOG.md "$RUNNER_TEMP/release-notes.md"
+          set -euo pipefail
+          file=dist/jasssharp-0.2.0.vsix
+          unzip -p "$file" extension/package.json | jq -e '.name == "jasssharp" and .publisher == "YD359Team" and .version == "0.2.0" and .icon == "image.png"'
+          unzip -p "$file" extension/image.png > icon.png
+          echo 'aa6922cb585b6e89076040dbab39625620a491899aaa996a66773e5f6593aba6  icon.png' | sha256sum --check
+          wc -c icon.png
+          sha256sum "$file"
 
-      - name: Download release assets
-        uses: actions/download-artifact@v4
-        with:
-          name: jasssharp-release-assets
-          path: dist
-
-      - name: Attach binaries and update GitHub Release notes
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ github.ref_name }}
-          name: JASS# ${{ github.ref_name }}
-          body_path: ${{ runner.temp }}/release-notes.md
-          files: dist/*
-          fail_on_unmatched_files: true
+      - name: Publish using Marketplace Trusted Publishing (OIDC)
+        run: npx --yes "@vscode/vsce@$VSCE_PUBLISH_VERSION" publish --oidc --packagePath dist/jasssharp-0.2.0.vsix
