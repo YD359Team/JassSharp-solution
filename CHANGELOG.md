@@ -7,6 +7,13 @@ Versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+### Added
+- Infer lambda parameters from Action, Func and named delegate signatures. Accept expression bodies and preserve block lambdas in both project modes.
+- Exercise two-way Lua callbacks in a standalone telemetry example and inferred event handlers in the portable simulation.
+
+### Fixed
+- Decline local renames that could change a captured name in an expression lambda.
+
 ## [0.2.0] - 2026-12-23
 
 ### Added

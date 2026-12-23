@@ -1,5 +1,10 @@
 # JASS# Wiki
 
+## 0.3.0 preview
+
+- [Короткие лямбды и автономный пример с датчиком](ru/language-reference.md)
+- [Contextual lambdas and a standalone sensor example](en/language-reference.md)
+
 ## 0.2.0
 
 - [Создать объект карты и запустить автономный пример](../object-data.md)

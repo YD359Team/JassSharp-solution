@@ -60,7 +60,26 @@ string fieldName = nameof(unit.Life);
 
 ## Delegates and callbacks
 
-Typed callbacks are supported through the built-in Action and Func types. Action describes a void-returning function; Func describes a function with a result. Generic signatures are specified through type arguments. Lambda parameters must be explicitly typed, and lambda bodies must use block syntax.
+**0.3.0 preview.** In either project mode, an `Action`, `Func` or named delegate supplies the lambda parameter types. Use a call or a block for an action. For a function, use an expression or a block that returns a value.
+
+~~~csharp
+Func<int, int> twice = x => x * 2;
+Func<int, int, int> sum = (a, b) => a + b;
+Action<int> log = value => Print(value);
+~~~
+
+Omit all parameter types or specify every type. A single inferred parameter can omit parentheses. The declaration `var f = x => x + 1;` has no target signature. Declare `Func<int, int>` instead of `var`.
+
+The [sensor example](../../../samples/telemetry/src/Telemetry.w3js) runs in `headless` mode. A [standalone Lua script](../../../samples/telemetry/run.lua) supplies readings and receives alerts. Run from the repository root with the .NET 11 SDK and Lua 5.3. No Warcraft III installation, MPQ tools or game APIs are required.
+
+~~~sh
+dotnet run --project src/JassSharp.Compiler -- map --project samples/telemetry
+lua5.3 samples/telemetry/run.lua
+~~~
+
+At a threshold of 75, the readings 70, 75, 80, 90, 75, 78 trigger alerts at 80 and 78. The second sensor uses Lua functions for both callbacks.
+
+For 0.2.0, use the explicit block form.
 
 ~~~csharp
 Action<unit> onUnit = (unit target) =>

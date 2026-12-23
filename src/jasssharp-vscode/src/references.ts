@@ -170,7 +170,8 @@ export class References {
             return "JASS# can rename local variables and parameters only.";
         const body = source.tokens.filter(t => t.start >= owner.node.start && t.end <= owner.node.end);
         if (body.some((t, i) => t.text === "$" || t.text === "Lua" ||
-            (t.text === ">" && body[i - 1]?.text === "=")))
+            // An arrow directly after this method's parameter list belongs to the method.
+            (t.text === ">" && body[i - 1]?.text === "=" && body[i - 2]?.end !== node.scopeStart)))
             return "Rename is unavailable in bodies with lambdas, interpolation or embedded Lua.";
         if (owner.node.children.some(v => v !== node && v.name === node.name))
             return "This name is shadowed in the same function.";

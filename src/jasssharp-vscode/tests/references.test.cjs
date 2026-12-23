@@ -67,6 +67,13 @@ test("rename declines opaque references, lambda captures and shadowing", () => {
     }
 });
 
+test("expression methods keep parameter renaming unless they contain another arrow", () => {
+    const plain = project("namespace N { int Twice(int x) => x * 2; }");
+    assert.equal(plain.refs.renameError(plain.at(0, "x)"), "amount"), undefined);
+    const closure = project("namespace N { Func<int, int> Scale(int x) => y => y * x; }");
+    assert.ok(closure.refs.renameError(closure.at(0, "x)"), "amount"));
+});
+
 test("foreach variable scope excludes the collection expression and the next statement", () => {
     const { at } = project("namespace N { int[] values; void F() { foreach (var values in values) { Print(values); } Print(values); } }");
     assert.equal(at(0, "values;").uses.length, 2);

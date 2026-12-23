@@ -2213,7 +2213,7 @@ public static class Checker
 
             for (int i = 0; i < Math.Min(args.Count, expected.Length); i++)
             {
-                CheckExpression(args[i]);
+                CheckExpression(args[i], expected[i]);
                 string? actual = InferType(args[i]);
                 if (collectionName == "Dictionary" && i == 0 && actual == "null")
                     Add(args[i].Line, args[i].Col, "error", "ключ Dictionary не может быть null");

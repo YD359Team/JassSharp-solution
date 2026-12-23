@@ -2,11 +2,11 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync, lstatS
 import { posix as path } from 'node:path';
 
 const repo = 'https://github.com/' + (process.env.GITHUB_REPOSITORY || 'YD359Team/JassSharp-solution');
-const revision = process.env.GITHUB_SHA || '0.2.0';
 const output = process.argv[2];
 const pages = new Map([['docs/wiki/README.md', 'Home']]);
 const read = file => readFileSync(file, 'utf8');
 const version = read('Version.props').match(/<Version>([^<]+)<\/Version>/)[1];
+const revision = process.env.GITHUB_SHA || version;
 const languages = ['ru', 'en'];
 for (const lang of languages) {
     const dir = 'docs/wiki/' + lang;

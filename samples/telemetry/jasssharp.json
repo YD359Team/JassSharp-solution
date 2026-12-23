@@ -1,0 +1,6 @@
+{
+  "mode": "headless",
+  "entry": "src/Telemetry.w3js",
+  "output": "bin/Telemetry.lua",
+  "strictUnknownCalls": true
+}

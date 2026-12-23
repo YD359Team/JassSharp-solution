@@ -20,6 +20,8 @@ public sealed class ContextualLambdaTests
                 int Run()
                 {
                     Selector select = Build(1);
+                    List<Selector> selectors = new List<Selector>();
+                    selectors.Add(item => item.Price());
                     Func<int, int, int> sum = (a, b) => a + b;
                     sum = (x, y) => { return (x + y); };
                     return sum(select(new Item()), 2);

@@ -7,7 +7,7 @@ The comparison targets Lua 5.3 specifically: this is the version used by JASS# r
 ## What JASS# already provides
 
 - Functions, methods, static methods, classes, and interfaces.
-- Lambda expressions with explicitly typed parameters and block bodies.
+- Block and expression lambdas with contextual typing (0.3.0 preview).
 - Built-in callable types Action and Func: lambda arity and parameter-type checks, Func return-type checks, callback-variable invocation, and callback passing.
 - Closures at the generated Lua level: Lua functions can capture local values.
 - Operator overloading, arrays, and built-in generic collections.
@@ -21,7 +21,7 @@ Named delegates and method groups are supported. See [supported callback scenari
 
 | Lua 5.3 capability | Current JASS# state | Possible support |
 |---|---|---|
-| Functions as values | Action, Func, delegates and typed lambdas | Contextual lambda parameter inference |
+| Functions as values | Action, Func, delegates, lambdas | Inferring the delegate type itself |
 | Varargs (...) | No syntax | params T[] or a dedicated vararg parameter with constraints |
 | Multiple return values | Not supported | Tuple/record or restricted multi-return |
 | Table constructors | No general literal | Array and dictionary initializers |
@@ -34,9 +34,9 @@ Named delegates and method groups are supported. See [supported callback scenari
 
 ## Proposed priorities
 
-### P0 — contextual lambda parameter inference
+### P0 — overload resolution with lambdas
 
-Explore parameter inference when the delegate signature is known and diagnostics for ambiguous overloads.
+Define overload selection and ambiguity diagnostics when more than one callback signature might apply.
 
 ### P1 — initializers and data ergonomics
 
@@ -59,7 +59,6 @@ The syntax must be aligned across the parser, type checker, and Lua code generat
 Candidates:
 
 - Local functions with lexical scope.
-- Expression-bodied lambdas.
 - params T[] for variable-arity functions.
 - Null-coalescing and null-conditional operators.
 - switch with basic pattern matching.
@@ -86,6 +85,6 @@ JASS# should provide stronger guarantees than Lua. Lua is the target runtime, no
 
 ## Decisions to discuss
 
-1. Should lambdas be target-typed, and should var infer callable types?
+1. When can var infer a callable type without a target signature?
 2. Should try/catch be a language construct, or should errors be handled through a separate library?
 3. Do we need a coroutine scheduler on top of Warcraft timers, or should asynchronous behavior remain event-driven for now?

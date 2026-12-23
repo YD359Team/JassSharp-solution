@@ -1,8 +1,8 @@
 name: Documentation and Wiki
 on:
   push:
-    branches: [master, '0.2.0']
-    paths: ['docs/**', 'samples/portable/src/**', 'README*.md', 'Version.props', '.github/workflows/wiki.yml', '.github/scripts/wiki.mjs']
+    branches: [master, '0.3.0']
+    paths: ['docs/**', 'samples/portable/src/**', 'samples/telemetry/**', 'README*.md', 'Version.props', '.github/workflows/wiki.yml', '.github/scripts/wiki.mjs']
   pull_request:
   workflow_dispatch:
 
@@ -24,7 +24,7 @@ jobs:
 
   publish:
     needs: check
-    if: github.event_name != 'pull_request' && github.repository == 'YD359Team/JassSharp-solution' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/0.2.0')
+    if: github.event_name != 'pull_request' && github.repository == 'YD359Team/JassSharp-solution' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/0.3.0')
     runs-on: ubuntu-latest
     concurrency: jasssharp-wiki
     permissions:

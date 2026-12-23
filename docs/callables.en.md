@@ -54,10 +54,21 @@ Action<int> bound = unit.ApplyDamage;
 
 Lambda parameter count and types are checked against the expected callback type. Return statements inside the lambda are checked as well. Global functions and methods can also be passed as method groups without an explicit lambda:
 
+## 0.3.0 preview
+
+In either project mode, an `Action`, `Func` or named delegate supplies the lambda parameter types. Use a call or a block for an action. For a function, use an expression or a block that returns a value.
+
+~~~csharp
+Func<int, int> twice = x => x * 2;
+Func<int, int, int> sum = (a, b) => a + b;
+Action<int> log = value => Print(value);
+~~~
+
+Omit all parameter types or specify every type. A single inferred parameter can omit parentheses. The declaration `var f = x => x + 1;` has no target signature. Declare `Func<int, int>` instead of `var`.
+
 ## Current implementation limits
 
-- Lambda parameters must have explicit types.
-- Lambdas must use a block body enclosed in braces.
+- Version 0.2.0 requires explicit parameter types and a block body.
 - \`var\` does not infer the delegate type from a lambda itself; declare \`Action<T>\` or \`Func<T, TResult>\` explicitly. The result type of an invocation on a typed \`Func\` or named-delegate variable is inferred.
 - \`Action\` and \`Func\` support up to 16 parameters. \`Func<TResult>\` is the parameterless \`Func\` form; other forms use the last type argument as the result type.
 - User-defined `delegate` declarations provide named callback signatures and work with lambdas, global functions, and method groups. Example: `delegate int DamageCalculator(unit target, int amount);`. Delegate types are erased during code generation; no runtime object is created. The compiler still retains their signatures for call checking and result-type inference.

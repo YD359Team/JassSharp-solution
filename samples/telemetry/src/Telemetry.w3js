@@ -1,0 +1,18 @@
+namespace Telemetry
+{
+    // The host owns the input stream, clock and output device.
+    public Func<float, bool> Above(float limit) => value => value > limit;
+
+    // Emit once on entry, then rearm after a measurement leaves the range.
+    public Action<float> Watch(Func<float, bool> matches, Action<float> notify)
+    {
+        bool active = false;
+        return value =>
+        {
+            bool next = matches(value);
+            bool entered = next && !active;
+            active = next;
+            if (entered) { notify(value); }
+        };
+    }
+}
