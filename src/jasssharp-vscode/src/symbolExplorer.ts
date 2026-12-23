@@ -1,3 +1,4 @@
+import { Binding, callable, Occurrence, References } from "./references";
 import * as vscode from "vscode";
 import { Declaration, hierarchy, indexSource, Kind, Source, TypeRef } from "./symbolIndex";
 
@@ -48,10 +49,17 @@ function projectRoot(uri: vscode.Uri): vscode.Uri | undefined {
 }
 
 // Lazy per-source cache. Changes invalidate one entry, not every file in the workspace.
+interface Snapshot {
+    sources: Source[];
+    types: TypeRef[];
+    references?: References;
+}
+
 class ProjectIndex {
+    readonly lensChanges = new vscode.EventEmitter<void>();
     private cache = new Map<string, Promise<Source | undefined>>();
     private files = new Map<string, Thenable<vscode.Uri[]>>();
-    private snapshots = new Map<string, Promise<{ sources: Source[]; types: TypeRef[] }>>();
+    private snapshots = new Map<string, Promise<Snapshot>>();
 
     invalidate(uri?: vscode.Uri, membership = false) {
         if (uri) this.cache.delete(uri.toString());
@@ -83,6 +91,11 @@ class ProjectIndex {
             this.snapshots.set(key, snapshot);
         }
         return snapshot;
+    }
+
+    async references(uri: vscode.Uri): Promise<References> {
+        const snapshot = await this.project(uri);
+        return snapshot.references ??= new References(snapshot.sources, snapshot.types);
     }
 
     private async scan(root: vscode.Uri | undefined, active: vscode.Uri) {
@@ -118,6 +131,7 @@ interface Row {
 
 export function registerSymbolExplorer(context: vscode.ExtensionContext) {
     const index = new ProjectIndex();
+    registerNavigation(context, index);
     const selector = { language: "jasssharp" };
     const changes = new vscode.EventEmitter<Row | undefined>();
     const current = () => vscode.window.activeTextEditor?.document;
@@ -187,11 +201,11 @@ export function registerSymbolExplorer(context: vscode.ExtensionContext) {
     function refresh(uri?: vscode.Uri, membership = false) {
         index.invalidate(uri, membership);
         if (timer) clearTimeout(timer);
-        timer = setTimeout(() => changes.fire(undefined), 180);
+        timer = setTimeout(() => { changes.fire(undefined); index.lensChanges.fire(); }, 180);
     }
     const watcher = vscode.workspace.createFileSystemWatcher("**/*.w3js");
     context.subscriptions.push(
-        changes, watcher, { dispose() { if (timer) clearTimeout(timer); } },
+        changes, index.lensChanges, watcher, { dispose() { if (timer) clearTimeout(timer); } },
         vscode.window.registerTreeDataProvider("jasssharp.symbols", provider),
         vscode.commands.registerCommand("jasssharp.refreshSymbols", () => refresh()),
         vscode.commands.registerCommand("jasssharp.showSymbols", () => vscode.commands.executeCommand("jasssharp.symbols.focus")),
@@ -213,6 +227,9 @@ export function registerSymbolExplorer(context: vscode.ExtensionContext) {
             provideTypeHierarchySubtypes: item => related(item, "children")
         }),
         vscode.window.onDidChangeActiveTextEditor(() => changes.fire(undefined)),
+        vscode.workspace.onDidChangeConfiguration(e => {
+            if (e.affectsConfiguration("jasssharp.referencesCodeLens")) index.lensChanges.fire();
+        }),
         vscode.workspace.onDidChangeWorkspaceFolders(() => refresh()),
         vscode.workspace.onDidChangeTextDocument(e => { if (isJass(e.document)) refresh(e.document.uri); }),
         vscode.workspace.onDidOpenTextDocument(d => { if (isJass(d)) refresh(d.uri); }),
@@ -220,5 +237,110 @@ export function registerSymbolExplorer(context: vscode.ExtensionContext) {
         watcher.onDidCreate(uri => refresh(uri, true)),
         watcher.onDidDelete(uri => refresh(uri, true)),
         watcher.onDidChange(uri => refresh(uri))
+    );
+}
+
+function registerNavigation(context: vscode.ExtensionContext, index: ProjectIndex) {
+    const selector = { language: "jasssharp" };
+    const locate = async (document: vscode.TextDocument, pos: vscode.Position) => {
+        const version = document.version;
+        const offset = document.offsetAt(pos);
+        const refs = await index.references(document.uri);
+        return document.version === version ? refs.at(document.uri.toString(), offset) : undefined;
+    };
+    const definition = (binding: Binding) => new vscode.Location(
+        vscode.Uri.parse(binding.source.uri), ranges(binding.source, binding.node)[1]);
+    const location = (site: Occurrence) => new vscode.Location(vscode.Uri.parse(site.source.uri),
+        new vscode.Range(position(site.source, site.start), position(site.source, site.end)));
+    const callItem = (binding: Binding) => new vscode.CallHierarchyItem(kinds[binding.node.kind],
+        binding.node.name, binding.owner?.node.name ?? binding.source.root.name,
+        vscode.Uri.parse(binding.source.uri), ...ranges(binding.source, binding.node));
+    const fromItem = async (item: vscode.CallHierarchyItem) => {
+        const refs = await index.references(item.uri);
+        return refs.declarations.find(b => b.source.uri === item.uri.toString() && b.node.name === item.name &&
+            position(b.source, b.node.nameStart).isEqual(item.selectionRange.start));
+    };
+    const group = (sites: Occurrence[], incoming: boolean) => {
+        const result = new Map<Binding, vscode.Range[]>();
+        for (const site of sites) {
+            const other = incoming ? site.caller : site.target;
+            if (!other) continue;
+            if (!result.has(other)) result.set(other, []);
+            result.get(other)!.push(location(site).range);
+        }
+        return [...result];
+    };
+    context.subscriptions.push(
+        vscode.languages.registerDefinitionProvider(selector, {
+            async provideDefinition(doc, pos) {
+                const binding = await locate(doc, pos);
+                return binding && definition(binding);
+            }
+        }),
+        vscode.languages.registerReferenceProvider(selector, {
+            async provideReferences(doc, pos, options) {
+                const binding = await locate(doc, pos);
+                if (!binding) return [];
+                const sites = binding.uses.map(location);
+                if (options.includeDeclaration) sites.unshift(definition(binding));
+                return sites;
+            }
+        }),
+        vscode.languages.registerRenameProvider(selector, {
+            async prepareRename(doc, pos) {
+                const binding = await locate(doc, pos);
+                if (!binding) throw new Error("Unresolved JASS# symbol.");
+                const reason = (await index.references(doc.uri)).renameError(binding);
+                if (reason) throw new Error(reason);
+                return doc.getWordRangeAtPosition(pos, /[\p{L}_][\p{L}\p{Nd}_]*/u);
+            },
+            async provideRenameEdits(doc, pos, name) {
+                const version = doc.version;
+                const refs = await index.references(doc.uri);
+                if (doc.version !== version) throw new Error("The source changed. Retry rename.");
+                const binding = refs.at(doc.uri.toString(), doc.offsetAt(pos));
+                if (!binding) throw new Error("Unresolved JASS# symbol.");
+                const reason = refs.renameError(binding, name);
+                if (reason) throw new Error(reason);
+                const edits = new vscode.WorkspaceEdit();
+                for (const site of [definition(binding), ...binding.uses.map(location)])
+                    edits.replace(site.uri, site.range, name);
+                return edits;
+            }
+        }),
+        vscode.languages.registerCallHierarchyProvider(selector, {
+            async prepareCallHierarchy(doc, pos) {
+                const binding = await locate(doc, pos);
+                return binding && callable(binding) ? callItem(binding) : undefined;
+            },
+            async provideCallHierarchyIncomingCalls(item) {
+                const binding = await fromItem(item);
+                return group(binding?.uses ?? [], true).map(([caller, sites]) =>
+                    new vscode.CallHierarchyIncomingCall(callItem(caller), sites));
+            },
+            async provideCallHierarchyOutgoingCalls(item) {
+                const binding = await fromItem(item);
+                return group(binding?.calls ?? [], false).map(([target, sites]) =>
+                    new vscode.CallHierarchyOutgoingCall(callItem(target), sites));
+            }
+        }),
+        vscode.languages.registerCodeLensProvider(selector, {
+            onDidChangeCodeLenses: index.lensChanges.event,
+            async provideCodeLenses(doc, token) {
+                if (!vscode.workspace.getConfiguration("jasssharp", doc.uri).get("referencesCodeLens", true)) return [];
+                const refs = await index.references(doc.uri);
+                if (token.isCancellationRequested) return [];
+                return refs.declarations.filter(b => b.source.uri === doc.uri.toString() && callable(b))
+                    .map(b => {
+                        const range = ranges(b.source, b.node)[1];
+                        const count = b.uses.length;
+                        return new vscode.CodeLens(range, {
+                            title: count === 1 ? "1 reference" : count + " references",
+                            command: "editor.action.showReferences",
+                            arguments: [doc.uri, range.start, b.uses.map(location)]
+                        });
+                    });
+            }
+        })
     );
 }

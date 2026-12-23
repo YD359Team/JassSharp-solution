@@ -1,6 +1,6 @@
 # JASS# Wiki
 
-## 0.2.0 · В разработке / In development
+## 0.2.0
 
 - [Создать объект карты и запустить автономный пример](../object-data.md)
 - [Create a map object and run the standalone example](../object-data.en.md)

@@ -285,6 +285,8 @@ Source-level JASS# arrays use zero-based indices; the Lua backend applies the re
 
 Open a .w3js file and choose **Explorer → JASS# Symbols** to browse project declarations, type relationships and locals. See [code navigation](docs/wiki/en/tooling-and-tests.md#symbol-explorer).
 
+Use F12 for definitions, Shift+F12 for references and Show Call Hierarchy for callers and callees. F2 renames local variables and parameters after conflict checks.
+
 The extension source is in <code>src/jasssharp-vscode</code>.
 
 ~~~powershell

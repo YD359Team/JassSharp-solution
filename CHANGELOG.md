@@ -7,7 +7,10 @@ Versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-23
+
 ### Added
+- Go to Definition, Find All References, incoming and outgoing call hierarchy, reference CodeLens and scoped rename for parameters and local variables in VS Code.
 - Prototype-aware SLK field snippets in VS Code and the independent `objects fields` metadata query.
 - Portable Scheduler, StatusEffects, SpatialGrid and four-way A* Pathfinding with VS Code completions.
 - JASS# Symbols project explorer, live document outline, breadcrumbs and VS Code type hierarchy for classes and interfaces.

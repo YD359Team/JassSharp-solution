@@ -70,6 +70,19 @@ The view indexes .w3js files under the active src directory. Outside src it uses
 
 The index reads source text without launching the CLI. It skips ambiguous links and types without source. The declaration `var x = new T()` shows T. Other inferred types may appear as var. The tree lists declarations and does not display runtime values.
 
+### Navigation and rename
+
+| Action | Command |
+|---|---|
+| Go to Definition | F12 |
+| Find All References | Shift+F12 |
+| Inspect callers and callees | Show Call Hierarchy |
+| Rename a local variable or parameter | F2 |
+
+Click a reference count above a method or function to see uses. Disable counts with `"jasssharp.referencesCodeLens": false`. Methods resolve through the receiver’s static type and its base types. The graph includes direct calls. Indirect delegate calls, complex chains, interpolation and embedded Lua can be missed.
+
+F2 operates within one function or method and checks names, block scopes and loop scopes. Shadowing, conflicting names, block lambdas, interpolation and embedded Lua prevent automatic edits. For fields, methods and types review references and edit manually.
+
 ## Compiler tests
 
 Unit tests:

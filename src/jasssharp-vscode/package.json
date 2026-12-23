@@ -92,6 +92,11 @@
           "type": "string",
           "default": "jasssharp.json",
           "description": "Имя файла проекта карты."
+        },
+        "jasssharp.referencesCodeLens": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show reference counts above JASS# functions and methods."
         }
       }
     },

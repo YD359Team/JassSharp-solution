@@ -10,12 +10,22 @@ test("Explorer, Outline and Type Hierarchy share live definitions and navigation
     const noop = () => subscription;
     const active = uri("/map/src/Hero.w3js");
     const parent = uri("/map/src/Base.w3js");
-    let edits, tree, outline, hierarchy;
-    let buffer = "namespace Units { using Core; class Hero : Base { void Run() { int speed = 5; } } }";
+    let edits, tree, outline, hierarchy, definitions, references, rename, calls, lenses;
+    let buffer = "namespace Units { using Core; class Hero : Base { void Run() { int speed = 5; Print(speed); this.Run(); } } }";
     const doc = { uri: active, languageId: "jasssharp", getText: () => buffer, offsetAt: p => p.character };
     const vscode = {
         Uri: { parse: uri }, RelativePattern: class {}, ThemeIcon: class {},
-        Position: class { constructor(line, character) { Object.assign(this, { line, character }); } },
+        Location: class { constructor(uri, range) { Object.assign(this, { uri, range }); } },
+        WorkspaceEdit: class { changes = []; replace(uri, range, name) { this.changes.push({ uri, range, name }); } },
+        CallHierarchyItem: class {
+            constructor(kind, name, detail, uri, range, selectionRange) {
+                Object.assign(this, { kind, name, detail, uri, range, selectionRange });
+            }
+        },
+        CallHierarchyIncomingCall: class { constructor(from, fromRanges) { Object.assign(this, {from,fromRanges}); } },
+        CallHierarchyOutgoingCall: class { constructor(to, fromRanges) { Object.assign(this, {to,fromRanges}); } },
+        CodeLens: class { constructor(range, command) { Object.assign(this, {range,command}); } },
+        Position: class { isEqual(other) { return this.line === other.line && this.character === other.character; } constructor(line, character) { Object.assign(this, { line, character }); } },
         Range: class { constructor(start, end) { Object.assign(this, { start, end }); } },
         DocumentSymbol: class { constructor(name) { this.name = name; } },
         TypeHierarchyItem: class { constructor(kind, name, detail, uri) { Object.assign(this, { name, uri }); } },
@@ -29,10 +39,17 @@ test("Explorer, Outline and Type Hierarchy share live definitions and navigation
             registerTreeDataProvider: (_, provider) => { tree = provider; return subscription; }
         },
         languages: {
+            registerDefinitionProvider: (_, p) => { definitions = p; return subscription; },
+            registerReferenceProvider: (_, p) => { references = p; return subscription; },
+            registerRenameProvider: (_, p) => { rename = p; return subscription; },
+            registerCallHierarchyProvider: (_, p) => { calls = p; return subscription; },
+            registerCodeLensProvider: (_, p) => { lenses = p; return subscription; },
             registerDocumentSymbolProvider: (_, provider) => { outline = provider; return subscription; },
             registerTypeHierarchyProvider: (_, provider) => { hierarchy = provider; return subscription; }
         },
         workspace: {
+            getConfiguration: () => ({ get: (_, fallback) => fallback }),
+            onDidChangeConfiguration: noop,
             textDocuments: [doc], asRelativePath: u => u.path,
             getWorkspaceFolder: () => ({ uri: uri("/map") }),
             findFiles: async () => [parent, active, uri("/map/subproject/src/Base.w3js")],
@@ -51,6 +68,17 @@ test("Explorer, Outline and Type Hierarchy share live definitions and navigation
     const context = { subscriptions: [] };
     exports.registerSymbolExplorer(context);
     try {
+        const speed = { character: buffer.lastIndexOf("speed") };
+        const go = await definitions.provideDefinition(doc, speed);
+        assert.equal(go.range.start.character, buffer.indexOf("speed"));
+        assert.equal((await references.provideReferences(doc, speed, { includeDeclaration: true })).length, 2);
+        const renamed = await rename.provideRenameEdits(doc, speed, "velocity");
+        assert.equal(renamed.changes.length, 2);
+        await assert.rejects(() => rename.provideRenameEdits(doc, speed, "Run"));
+        const run = await calls.prepareCallHierarchy(doc, { character: buffer.indexOf("Run") });
+        assert.equal((await calls.provideCallHierarchyIncomingCalls(run))[0].from.name, "Run");
+        assert.equal((await calls.provideCallHierarchyOutgoingCalls(run))[0].to.name, "Run");
+        assert.equal((await lenses.provideCodeLenses(doc, {}))[0].command.title, "1 reference");
         const roots = await tree.getChildren();
         assert.equal(roots.length, 2);
         const [hero] = await tree.getChildren(roots.find(r => r.node.name === "Units"));

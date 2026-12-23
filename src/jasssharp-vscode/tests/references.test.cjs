@@ -1,0 +1,74 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { indexSource, hierarchy } = require("../out/symbolIndex");
+const { References } = require("../out/references");
+
+function project(...texts) {
+    const sources = texts.map((text, i) => indexSource(String(i), text));
+    const refs = new References(sources, hierarchy(sources));
+    const at = (file, text, offset = 0) => {
+        const pos = texts[file].indexOf(text);
+        assert.ok(pos >= 0, text);
+        return refs.at(String(file), pos + offset);
+    };
+    return { refs, at };
+}
+
+test("namespace, inherited members, static and instance calls bind to declarations", () => {
+    const { at } = project(
+        "namespace Game.Core { class Base { int hp; void Heal() { this.hp++; } } void Reset() {} }",
+        "namespace Player { using Game.Core; class Hero : Base { Hero() {} void Run() { this.Heal(); Heal(); Game.Core.Reset(); } } }",
+        "namespace App { using Player; void Main() { var h = new Hero(); h.Run(); } }"
+    );
+    const run = at(1, "Run()");
+    assert.equal(at(2, "Run()"), run);
+    assert.equal(at(0, "Heal()").uses.length, 2);
+    assert.equal(at(0, "hp;").uses.length, 1);
+    assert.equal(at(0, "Reset()").uses[0].caller, run);
+    assert.deepEqual(run.calls.map(site => site.target.node.name), ["Heal", "Heal", "Reset"]);
+    assert.deepEqual(at(2, "Main()").calls.map(site => site.target.node.kind), ["constructor","method"]);
+});
+
+test("ambiguous names and unknown receivers do not fall back to unrelated declarations", () => {
+    const { at } = project("namespace A { void Run() {} }", "namespace B { void Run() {} }",
+        "namespace C { using A; using B; void Start() { Run(); A.Run(); B.Run(); x.Run(); } }");
+    assert.equal(at(2, "Run();"), undefined);
+    assert.equal(at(2, "x.Run", 2), undefined);
+    assert.equal(at(0, "Run()").uses.length, 1);
+    assert.equal(at(1, "Run()").uses.length, 1);
+});
+
+test("locals respect blocks and loop bounds while excluding comments, strings and member names", () => {
+    const { at, refs } = project(`namespace Test { class C { int x;
+        void Run(int p) {
+            if (true) { int x = p; Print(x); }
+            this.x = x + p; // x
+            Print("p");
+            for (int i = 0; i < p; i++) { Print(i); }
+            Print(i);
+        }
+    } }`);
+    const field = at(0, "x;");
+    assert.equal(field.uses.length, 2);
+    assert.equal(at(0, "x = p").uses.length, 1);
+    assert.equal(at(0, "i = 0").uses.length, 3);
+    const param = at(0, "p) {");
+    assert.equal(param.uses.length, 3);
+    assert.equal(refs.renameError(param, "amount"), undefined);
+    for (const name of ["x","i","if","end","42","a.b"]) assert.ok(refs.renameError(param, name));
+    assert.ok(refs.renameError(field, "damage"));
+});
+
+test("rename declines opaque references, lambda captures and shadowing", () => {
+    for (const body of ['Print($"hp {x}");', 'Lua.Raw("print(x)");', 'if (true) { int x = 1; }',
+        "Action cb = () => { Print(x); };"]) {
+        const { refs, at } = project("namespace N { void F(int x) { " + body + " } }");
+        assert.ok(refs.renameError(at(0,"x)"), "changed"), body);
+    }
+});
+
+test("foreach variable scope excludes the collection expression and the next statement", () => {
+    const { at } = project("namespace N { int[] values; void F() { foreach (var values in values) { Print(values); } Print(values); } }");
+    assert.equal(at(0, "values;").uses.length, 2);
+    assert.equal(at(0, "values in").uses.length, 1);
+});

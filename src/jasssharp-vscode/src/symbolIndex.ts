@@ -1,4 +1,4 @@
-interface LexToken {
+export interface LexToken {
     kind: "identifier" | "number" | "string" | "comment" | "punctuation";
     text: string;
     start: number;
@@ -74,6 +74,8 @@ export interface Declaration {
     nameEnd: number;
     children: Declaration[];
     bases: string[];
+    scopeStart?: number;
+    scopeEnd?: number;
 }
 
 export interface Source {
@@ -81,6 +83,7 @@ export interface Source {
     root: Declaration;
     imports: string[];
     lines: number[];
+    tokens: LexToken[];
 }
 
 const modifiers = new Set(["public", "private", "static", "hook", "const", "delegate"]);
@@ -127,7 +130,10 @@ export function indexSource(uri: string, text: string): Source | undefined {
             nameStart: start(name), nameEnd: end(nameLast), children: [], bases: [] };
     }
     function variables(owner: Declaration, from: number, limit: number, params: boolean) {
+        const scopes = [limit];
         for (let i = from; i < limit; i++) {
+            if (at(i) === "{") scopes.push(pairs.get(i) ?? limit);
+            if (at(i) === "}" && scopes.length > 1) scopes.pop();
             if (!id(i) || statements.has(at(i))) continue;
             if (params ? i !== from && at(i - 1) !== "," :
                 !["{", "}", ";"].includes(at(i - 1)) &&
@@ -138,7 +144,13 @@ export function indexSource(uri: string, text: string): Source | undefined {
             let type = join(i, n);
             if (type === "var" && at(n + 1) === "=" && at(n + 2) === "new" && id(n + 3))
                 type = join(n + 3, typeEnd(n + 3)) || type;
-            owner.children.push(decl(params ? "parameter" : "local", i, n, n, type));
+            const variable = decl(params ? "parameter" : "local", i, n, n, type);
+            const loop = !params && at(i - 1) === "(" ? pairs.get(i - 1) : undefined;
+            const block = loop === undefined ? undefined : pairs.get(loop + 1);
+            variable.scopeStart = params ? end(limit) :
+                loop !== undefined && at(i - 2) === "foreach" ? end(loop) : end(n);
+            variable.scopeEnd = params ? owner.end : start(block ?? scopes[scopes.length - 1]);
+            owner.children.push(variable);
             i = n;
         }
     }
@@ -226,7 +238,7 @@ export function indexSource(uri: string, text: string): Source | undefined {
     if (at(brace) === "{") members(root, brace + 1, limit);
     const lines = [0];
     for (const match of text.matchAll(/\r\n|\n|\r/g)) lines.push(match.index! + match[0].length);
-    return { uri, root, imports, lines };
+    return { uri, root, imports, lines, tokens };
 }
 
 export interface TypeRef {
