@@ -235,7 +235,7 @@
     "precompile": "npm run sync-version",
     "compile": "tsc -p .",
     "watch": "tsc -p . -w",
-    "prepackage": "npm run sync-version",
+    "prepackage": "npm run sync-version && node --test tests/marketplaceIcon.test.cjs",
     "package": "vsce package",
     "pretest": "npm run sync-version",
     "test": "npm run compile && node --test tests/*.test.cjs",
