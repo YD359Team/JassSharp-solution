@@ -14,8 +14,42 @@ namespace Simulation
     using Timing;
     using Randomness;
 
+    public delegate void HitHandler(int damage);
+
+    public class HitSource
+    {
+        public event HitHandler Hit;
+        public void Raise(int damage) { Hit(damage); }
+    }
+
+    public class HitCounter
+    {
+        public int Total;
+        public HitCounter() { Total = 0; }
+        public void CountHit(int damage) { Total += damage; }
+    }
+
     public class Simulation
     {
+        public static int EventScore()
+        {
+            var source = new HitSource();
+            var counter = new HitCounter();
+            source.Raise(100);
+            source.Hit += counter.CountHit;
+            source.Hit += counter.CountHit;
+            source.Hit -= counter.CountHit;
+            source.Raise(3);
+            source.Hit -= counter.CountHit;
+            source.Raise(100);
+            HitHandler once = damage => { counter.CountHit(damage * 2); };
+            source.Hit += damage => { source.Hit -= once; };
+            source.Hit += once;
+            source.Raise(5);
+            source.Raise(100);
+            return counter.Total;
+        }
+
         public static Timeline Clock() => new Timeline();
         public static EffectSet Statuses() => new EffectSet();
         public static PointGrid Targets(float size) => new PointGrid(size);

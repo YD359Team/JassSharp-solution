@@ -47,6 +47,9 @@ dotnet run --configuration Release --no-build --project "$COMPILER" -- map --pro
 dotnet run --configuration Release --no-build --project "$COMPILER" -- map --project "$ROOT/samples/telemetry"
 "$LUA_BIN" "$ROOT/samples/telemetry/run.lua" "$ROOT/samples/telemetry/bin/Telemetry.lua"
 
+dotnet run --configuration Release --no-build --project "$COMPILER" -- build "$ROOT/samples/FrameEventsDemo.w3js"
+"$LUA_BIN" "$ROOT/tests/lua/warcraft-events.lua" "$ROOT/samples/bin/FrameEventsDemo.lua"
+
 OBJECTS="$ROOT/samples/objects"
 dotnet run --configuration Release --no-build --project "$COMPILER" -- objects "$OBJECTS"
 for ext in w3u w3t w3a; do

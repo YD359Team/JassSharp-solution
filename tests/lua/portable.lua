@@ -1,5 +1,6 @@
 dofile(assert(arg[1]))
 assert(main == nil and config == nil and CreateUnit == nil)
+assert(Simulation.EventScore() == 13)
 assert(Simulation.HitScore(6, 3) == 21)
 assert(Simulation.HitScore(0, 2) == 2)
 assert(Simulation.FirstRoll(1) == 48271)

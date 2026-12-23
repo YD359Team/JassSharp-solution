@@ -25,6 +25,7 @@ public static class Checker
         private readonly string? _file;
         private readonly bool _hasWarcraft3;
         private readonly bool _strictUnknownCalls;
+        private readonly HashSet<string> _eventNames = new(StringComparer.Ordinal);
         private readonly HashSet<string> _classes = new(StringComparer.Ordinal);
         private readonly HashSet<string> _interfaces = new(StringComparer.Ordinal);
         private readonly HashSet<string> _delegates = new(StringComparer.Ordinal);
@@ -113,7 +114,11 @@ public static class Checker
                 _classMethods[identity] = new Dictionary<string, FnDecl>(StringComparer.Ordinal);
                 if (cls.Ctor is not null) _declarationNamespaces[cls.Ctor] = unit.Name;
                 foreach (var method in cls.Methods) _declarationNamespaces[method] = unit.Name;
-                foreach (var field in cls.Fields) _classFields[identity][field.Name] = field.Type;
+                foreach (var field in cls.Fields)
+                {
+                    _classFields[identity][field.Name] = field.Type;
+                    if (field.IsEvent) _eventNames.Add(field.Name);
+                }
                 foreach (var method in cls.Methods)
                 {
                     if (method.Operator is { } op)
@@ -169,6 +174,7 @@ public static class Checker
         public void Run()
         {
             _unit.BoundLambdas.Clear();
+            _unit.Subscriptions.Clear();
             ValidateInheritance();
 
             foreach (var field in _unit.Fields)
@@ -217,6 +223,13 @@ public static class Checker
             foreach (var cls in _unit.Classes)
             {
                 ValidateOperators(cls);
+                foreach (var field in cls.Fields.Where(f => f.IsEvent))
+                {
+                    if (!TryGetCallableSignature(field.Type, out _, out var result) || result != "void")
+                        Add(1, 1, "error", $"event {cls.Name}.{field.Name}: требуется Action или delegate с результатом void");
+                    if (cls.Fields.Count(f => f.Name == field.Name) != 1 || cls.Methods.Any(m => m.Name == field.Name))
+                        Add(1, 1, "error", $"event {cls.Name}.{field.Name}: повторное объявление члена");
+                }
                 foreach (var field in cls.Fields)
                     ValidateDeclaredType(field.Type, 1, 1, allowVoid: false);
                 _currentClass = GetTypeIdentity(_unit.Name, cls.Name);
@@ -528,6 +541,21 @@ public static class Checker
 
                 case AssignStmt assignment:
                 {
+                    if (TryResolveEvent(assignment.Target, out _, out var handlerType))
+                    {
+                        CheckEventReceiver(assignment.Target);
+                        if (!assignment.IsAddOrRemove || assignment.Value is not BinaryExpr operation)
+                        {
+                            Add(assignment.Target.Line, assignment.Target.Col, "error", "event: разрешены только += и -=");
+                            break;
+                        }
+                        _unit.Subscriptions.Add(assignment);
+                        CheckArguments(assignment.Target, [operation.Right], [handlerType]);
+                        if (operation.Right is not LambdaExpr && InferType(operation.Right) is null &&
+                            !TryResolveMethodGroup(operation.Right, out _))
+                            Add(operation.Right.Line, operation.Right.Col, "error", "event: неизвестный обработчик");
+                        break;
+                    }
                     CheckExpression(assignment.Target);
                     var targetType = InferType(assignment.Target);
                     CheckExpression(assignment.Value, targetType);
@@ -913,8 +941,56 @@ public static class Checker
                 Add(condition.Line, condition.Col, "error", $"условие должно иметь тип bool, получен {type}");
         }
 
+        private bool TryResolveEvent(Expr target, out string owner, out string signature)
+        {
+            owner = signature = "";
+            string? type;
+            string name;
+            switch (target)
+            {
+                case NameExpr id when _eventNames.Contains(id.Name) && !TryLookup(id.Name, out _):
+                    type = _currentClass;
+                    name = id.Name;
+                    break;
+                case MemberExpr member when _eventNames.Contains(member.Name):
+                    type = InferType(member.Object);
+                    name = member.Name;
+                    break;
+                default:
+                    return false;
+            }
+            if (type is null) return false;
+            var visited = new HashSet<string>(StringComparer.Ordinal);
+            while (type is not null && visited.Add(type) && _classDeclarations.TryGetValue(type, out var cls))
+            {
+                var field = cls.Fields.FirstOrDefault(f => f.Name == name);
+                if (field is not null)
+                {
+                    if (!field.IsEvent) return false;
+                    owner = type;
+                    signature = ResolveQualifiedUserType(field.Type, _classNamespaces[type]);
+                    return true;
+                }
+                type = _classBaseTypes.GetValueOrDefault(type);
+            }
+            return false;
+        }
+
+        private void CheckEventReceiver(Expr target)
+        {
+            if (target is MemberExpr member)
+                CheckExpression(member.Object);
+            if (_currentMethodIsStatic && target is NameExpr or MemberExpr { Object: ThisExpr })
+                Add(target.Line, target.Col, "error", "event: требуется экземпляр класса");
+        }
+
         private void CheckExpression(Expr expression, string? expectedType = null)
         {
+            if (TryResolveEvent(expression, out _, out _))
+            {
+                Add(expression.Line, expression.Col, "error", "event: чтение события как значения недоступно");
+                return;
+            }
             if (expectedType is not null &&
                 TryGetCallableSignature(expectedType, out var expectedParameters, out var expectedReturn) &&
                 TryResolveMethodGroup(expression, out var methodGroup))
@@ -1241,6 +1317,15 @@ public static class Checker
                 return;
             }
 
+            if (TryResolveEvent(call.Callee, out var owner, out var eventType))
+            {
+                CheckEventReceiver(call.Callee);
+                if (owner != _currentClass)
+                    Add(call.Line, call.Col, "error", "event: вызывать событие может только объявивший его класс");
+                if (TryGetCallableSignature(eventType, out var eventParameters, out _))
+                    CheckArguments(call.Callee, call.Args, eventParameters);
+                return;
+            }
             string? callableType = InferType(call.Callee);
             if (TryGetCallableSignature(callableType, out var callbackParameters, out _))
             {

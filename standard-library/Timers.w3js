@@ -6,6 +6,7 @@ namespace Timers
     // Owns one Warcraft III timer handle. Dispose() is generated from the destructor.
     public class GameTimer
     {
+        public event Action<GameTimer> Tick;
         private timer _handle;
         private bool _disposed;
 
@@ -32,6 +33,16 @@ namespace Timers
         {
             if (_disposed || callback == null) { return; }
             TimerStart(_handle, Math.Max(timeout, 0.0), true, callback);
+        }
+
+        // Uses the same native timer and replaces any previous schedule.
+        public void StartTicks(float interval)
+        {
+            if (_disposed) { return; }
+            TimerStart(_handle, Math.Max(interval, 0.0), true, () =>
+            {
+                if (!_disposed) { Tick(this); }
+            });
         }
 
         public void Pause()

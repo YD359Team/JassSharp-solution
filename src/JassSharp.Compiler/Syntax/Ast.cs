@@ -13,10 +13,14 @@ public sealed record NsUnit(
     List<DelegateDecl>? Delegates = null) : Node
 {
     // Keep contextual types separate from syntax so repeated checks see the original parameters.
+    internal HashSet<AssignStmt> Subscriptions { get; } = new(ReferenceEqualityComparer.Instance);
     internal Dictionary<LambdaExpr, LambdaExpr> BoundLambdas { get; } = new(ReferenceEqualityComparer.Instance);
 }
 public sealed record ConstDecl(string Type, string Name, Expr Value);
-public sealed record FieldDecl(string Type, string Name, bool IsArray = false);
+public sealed record FieldDecl(string Type, string Name, bool IsArray = false)
+{
+    public bool IsEvent { get; init; }
+}
 public sealed record ParamDecl(string Type, string Name);
 public sealed record ClassDecl(string Name, List<FieldDecl> Fields, FnDecl? Ctor, List<FnDecl> Methods, List<string>? BaseTypes = null);
 public sealed record InterfaceDecl(string Name, List<string> BaseInterfaces, List<FnDecl> Methods);
@@ -31,7 +35,10 @@ public sealed record LambdaExpr(List<ParamDecl> Params, List<Stmt> Body, int Lin
 
 public abstract record Stmt;
 public sealed record VarStmt(string Type, string Name, Expr? Init, int Line = 1, int Col = 1) : Stmt;
-public sealed record AssignStmt(Expr Target, Expr Value) : Stmt;
+public sealed record AssignStmt(Expr Target, Expr Value) : Stmt
+{
+    public bool IsAddOrRemove { get; init; }
+}
 public sealed record ExprStmt(Expr Expr) : Stmt;
 public sealed record ReturnStmt(Expr? Expr) : Stmt;
 public sealed record BreakStmt(int Line = 1, int Col = 1) : Stmt;

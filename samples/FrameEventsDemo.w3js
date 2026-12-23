@@ -1,0 +1,25 @@
+namespace FrameEventsDemo
+{
+    using Warcraft3;
+    using Frames;
+    using Timers;
+
+    public class FrameEventsDemo
+    {
+        public static ButtonFrame Bind(framehandle handle)
+        {
+            var button = new ButtonFrame(handle, false);
+            button.Clicked += (sender, who) => { sender.SetText(GetPlayerName(who)); };
+            button.ListenForClicks();
+            return button;
+        }
+
+        public static GameTimer Start()
+        {
+            var clock = new GameTimer();
+            clock.Tick += sender => sender.Pause();
+            clock.StartTicks(1.0);
+            return clock;
+        }
+    }
+}

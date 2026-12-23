@@ -353,6 +353,8 @@ namespace Frames
     // Owns its frame by default; the advanced constructor can wrap a borrowed handle.
     public class ButtonFrame
     {
+        public event Action<ButtonFrame, player> Clicked;
+        private FrameEventSubscription _clicks;
         private framehandle _handle;
         private bool _ownsHandle;
         private bool _disposed;
@@ -383,10 +385,21 @@ namespace Frames
             if (_disposed) { return null; }
             return new FrameEventSubscription(_handle, eventType, callback);
         }
+        // Register once, explicitly, so constructing a borrowed wrapper allocates no trigger.
+        public void ListenForClicks()
+        {
+            if (_disposed || _clicks != null) { return; }
+            _clicks = this.Subscribe(FRAMEEVENT_CONTROL_CLICK, () =>
+            {
+                if (!_disposed) { Clicked(this, GetTriggerPlayer()); }
+            });
+        }
+
         ~ButtonFrame()
         {
             if (!_disposed)
             {
+                if (_clicks != null) { _clicks.Dispose(); _clicks = null; }
                 if (_ownsHandle) { BlzDestroyFrame(_handle); }
                 _disposed = true;
             }

@@ -6,6 +6,8 @@ namespace JassSharp.Emit;
 public sealed class Codegen
 {
     private readonly bool _headless;
+    private IReadOnlySet<AssignStmt> _subscriptions = null!;
+    private bool _needsDelegateCache;
     private IReadOnlyDictionary<LambdaExpr, LambdaExpr> _boundLambdas = null!;
     private List<string> _lines = [];
     private int _indent;
@@ -50,6 +52,7 @@ public sealed class Codegen
     {
         _namespaceName = unit.Name;
         _boundLambdas = unit.BoundLambdas;
+        _subscriptions = unit.Subscriptions;
 
         if (imports is not null)
         {
@@ -319,6 +322,9 @@ function __dictionary_containskey(d, key)
     return rawget(d._items, key) ~= nil
 end
 ");
+        if (_needsDelegateCache) _lines.Insert(0, EventRuntime.DelegateCache);
+        if (unit.Classes.Any(cls => cls.Fields.Any(field => field.IsEvent)))
+            _lines.Insert(0, EventRuntime.Events);
         if (finalizeHooks)
             Line("if __jasssharp_apply_hooks then __jasssharp_apply_hooks() end");
         return string.Join("\n", _lines) + "\n";
@@ -422,6 +428,8 @@ end
         _indent++;
         if (_classBaseStableSymbols.TryGetValue(_classIdentity, out baseClassName))
             Line($"{baseClassName}.__init(self)");
+        foreach (var field in cls.Fields.Where(field => field.IsEvent))
+            Line($"self.{field.Name} = __jasssharp_event()");
         foreach (var field in cls.Fields.Where(field => field.IsArray))
             Line($"self.{field.Name} = {{}}");
         if (constructor is not null)
@@ -657,6 +665,10 @@ end
                         Line($"local {v.Name} = {{}}");
                     else
                         Line($"local {v.Name}");
+                    break;
+                case AssignStmt a when _subscriptions.Contains(a) && a.Value is BinaryExpr operation:
+                    var subscribe = operation.Op == "+" ? "add" : "remove";
+                    Line($"{EmitExpr(a.Target)}:{subscribe}({EmitExpr(operation.Right)})");
                     break;
                 case AssignStmt a:
                     EmitAssign(a.Target, a.Value);
@@ -1083,7 +1095,8 @@ end
 
         // Capture the receiver once. This preserves bound-method semantics even when
         // the receiver expression has side effects or the callback outlives the scope.
-        return $"(function({receiverName}) return function({arguments}) {body} end end)({EmitExpr(receiverExpression)})";
+        _needsDelegateCache = true;
+        return $"__jasssharp_bind({EmitExpr(receiverExpression)}, \"{method.Name}\", function({receiverName}) return function({arguments}) {body} end end)";
     }
 
     private bool TryGetClassField(string className, string fieldName, out string type)
@@ -1730,6 +1743,8 @@ end
         if (c.Callee is NameExpr id)
         {
             var arguments = string.Join(", ", c.Args.Select(EmitExpr));
+            if (CurrentFieldType(id.Name) is { } fieldType && TryGetCallableSignature(fieldType, out _, out _))
+                return $"self.{id.Name}({arguments})";
             if (_className is not null &&
                 FindClassMethod(_classIdentity ?? _className, id.Name) is { } classMethod)
             {
