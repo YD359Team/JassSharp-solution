@@ -116,7 +116,29 @@ public class UnitController : IDamageable
 }
 ~~~
 
-Parameterized base constructors are not automatically invoked from derived constructors. A base class must currently provide a parameterless constructor.
+### Overloads and constructor chains in 0.3.0
+
+~~~csharp
+public class Counter
+{
+    public int Value { get; set; }
+    public Counter(int initial) { Value = initial; }
+    public int Add(int n) => Value + n;
+}
+
+public class Meter : Counter
+{
+    public Meter() : this(10) { }
+    public Meter(int initial) : base(initial) { }
+    public float Add(float n) => Value + n + 0.5;
+}
+~~~
+
+For a `Meter` variable, `meter.Add(1)` calls the inherited integer method. `meter.Add(1.0)` calls the float overload. The compiler prefers exact matches to compatible conversions. If no signature wins across all arguments, the call is an error. For example, `null` alone cannot distinguish two equally applicable reference types.
+
+A constructor may forward to another constructor with `this(...)` or initialize its base with `base(...)`. Omitting the initializer in a derived class requires a parameterless base constructor. Cycles are errors. The chain shares one instance. Base initialization runs first, then the derived fields and events are initialized once, then the constructor bodies finish from the inside out.
+
+Overloading applies to class constructors, instance methods and static methods. Changing only the return type is insufficient. VS Code lists signatures from the current file. Lua calls a statically selected method name through ordinary member lookup, without runtime argument checks or a dispatch table for overloads. Class construction still allocates a Lua table.
 
 See [Classes and interfaces](../../classes-and-interfaces.md).
 

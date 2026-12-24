@@ -16,6 +16,15 @@ The repository contains a .NET 11 compiler/CLI and a Visual Studio Code extensio
 
 ## 0.3.0 preview
 
+[Method and constructor overloads](samples/overloads/src/Overloads.w3js) work in both modes. The compiler selects a signature from the argument types and emits a direct Lua call. The `this(10)` → `base(initial)` chain initializes a single instance. Scripts include only the collection helpers they use.
+
+Run the example without Warcraft III from the repository root
+
+~~~sh
+dotnet run --project src/JassSharp.Compiler -- map --project samples/overloads
+lua5.3 samples/overloads/run.lua
+~~~
+
 [Generic classes](docs/wiki/en/generics.md) let you store and exchange typed data. Use `Signal<T>`, `Pool<T>`, `Result<T>` and `ObservableValue<T>` in either mode. The [standalone sample](samples/generics/src/Generics.w3js) sends readings through a `Signal<Pair<string, Result<int>>>`.
 
 [Properties](docs/wiki/en/language-reference.md#properties) work in `headless` and `wc3`. In the [sensor example](samples/telemetry/src/Telemetry.w3js), assigning `gauge.Value = 25` calls the setter and notifies observers when the reading changes. VS Code offers `prop` for auto-properties and `propnotify` for properties with change notifications.

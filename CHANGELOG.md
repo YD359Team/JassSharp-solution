@@ -8,6 +8,9 @@ Versions follow Semantic Versioning.
 ## [Unreleased]
 
 ### Added
+- Compile-time overload resolution for instance methods, static methods and constructors. Constructor chains support `base(...)` and `this(...)` on a single instance.
+- VS Code signature help for local class overloads and constructor initializers. A headless sample checks inheritance, event subscriptions and overloads in Lua 5.3.
+- On-demand emission of collection helpers with shared dependencies and a single null sentinel per Lua script.
 - User-defined generic classes with invariant type arguments, typed constructors, instance members, events and nested type substitution. Lua shares one implementation per class.
 - Portable Signal<T>, Pool<T>, Result<T> and ObservableValue<T> modules. CI runs a standalone example with nested messages and pooled objects.
 - VS Code generic class navigation, type argument substitution for completions and signature help.

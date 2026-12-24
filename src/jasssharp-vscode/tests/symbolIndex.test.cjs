@@ -130,3 +130,32 @@ test("properties keep complete ranges without leaking accessor locals into the c
     assert.equal(text.slice(ready.start, ready.end), "bool Ready => Value > 0;");
     assert.equal(sensor.children[3].detail, "List<int>");
 });
+
+test("signature help follows constructor chains and includes inherited overloads once", () => {
+    const { localSignatures } = require("../out/symbolIndex");
+    const text = `namespace N {
+        class A {
+            A(int n) {}
+            int Add(int n) => n;
+            float Add(float n) => n;
+            private void Add(bool n) {}
+        }
+        class B : A {
+            B() : this(2) {}
+            B(int n) : base((n + 1)) { int tmp = n; }
+            int Add(int x) => x + 1;
+            static int Add(int a, int b) => a + b;
+        }
+    }`;
+    const source = indexSource("a", text);
+    const b = source.root.children[1];
+    assert.deepEqual(b.children.map(m => m.kind), ["constructor", "constructor", "method", "method"]);
+    assert.deepEqual(b.children[1].children.map(p => p.name), ["n", "tmp"]);
+    const labels = (...args) => localSignatures(source, ...args).map(s =>
+        s.owner.name + "(" + s.parameters.map(p => p.detail).join(",") + ")");
+    assert.deepEqual(labels(text.indexOf("base("), "base"), ["A(int)"]);
+    assert.deepEqual(labels(text.indexOf("this("), "this"), ["B(int)"]);
+    assert.deepEqual(labels(0, "B", "B", "new"), ["B()", "B(int)"]);
+    assert.deepEqual(labels(0, "Add", "B", "instance"), ["B(int)", "A(float)"]);
+    assert.deepEqual(labels(0, "Add", "B", "static"), ["B(int,int)"]);
+});

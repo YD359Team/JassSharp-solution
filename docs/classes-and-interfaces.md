@@ -35,7 +35,29 @@ A class may inherit from one class. Base fields and instance/static methods are 
 
 Lua generation uses metatable inheritance. Each class has an `__index` table; the class table itself delegates missing members to its base class. Constructors are emitted as `Class.__init(self, ...)` and `Class.new(...)`. Base initialization is invoked before derived field initialization and constructor body execution.
 
-For now, an inherited base class must have a parameterless constructor. The compiler reports a diagnostic when the base constructor requires arguments; constructor chaining with `base(args)` is not yet part of the syntax.
+### Overloads and constructor chains in 0.3.0
+
+~~~csharp
+public class Counter
+{
+    public int Value { get; set; }
+    public Counter(int initial) { Value = initial; }
+    public int Add(int n) => Value + n;
+}
+
+public class Meter : Counter
+{
+    public Meter() : this(10) { }
+    public Meter(int initial) : base(initial) { }
+    public float Add(float n) => Value + n + 0.5;
+}
+~~~
+
+For a `Meter` variable, `meter.Add(1)` calls the inherited integer method. `meter.Add(1.0)` calls the float overload. The compiler prefers exact matches to compatible conversions. If no signature wins across all arguments, the call is an error. For example, `null` alone cannot distinguish two equally applicable reference types.
+
+A constructor may forward to another constructor with `this(...)` or initialize its base with `base(...)`. Omitting the initializer in a derived class requires a parameterless base constructor. Cycles are errors. The chain shares one instance. Base initialization runs first, then the derived fields and events are initialized once, then the constructor bodies finish from the inside out.
+
+Overloading applies to class constructors, instance methods and static methods. Changing only the return type is insufficient. VS Code lists signatures from the current file. Lua calls a statically selected method name through ordinary member lookup, without runtime argument checks or a dispatch table for overloads. Class construction still allocates a Lua table.
 
 ## Interfaces
 
@@ -82,7 +104,7 @@ The checker verifies:
 - Every required interface method is implemented by the class or a base class.
 - Implementations are instance methods with matching return and parameter types.
 - Inherited interfaces may form a diamond, but two inherited declarations with the same method name must have identical signatures; conflicting contracts are rejected.
-- A derived class may replace an inherited method only with the same return type, parameter types and static/instance kind. Method overloading and signature-changing hiding are not supported.
+- Overrides preserve return type, parameter types and static/instance kind. New parameter lists introduce overloads.
 - Interface methods are callable through variables typed as the interface.
 - Interface types cannot be instantiated with `new`.
 
@@ -99,7 +121,7 @@ See [property examples](wiki/en/language-reference.md#properties) and [event bin
 - No multiple class inheritance.
 - No default interface method bodies, generic interfaces or explicit interface implementation.
 - No `abstract`, `virtual`, `override` or `sealed` modifiers yet.
-- Base constructors must be parameterless; explicit `base(args)` chaining is not supported yet.
+- Overload sets are limited to class members. Free functions and interface contracts still require distinct names.
 - Access modifiers are parsed for existing syntax compatibility but are not yet enforced as a complete C# accessibility model.
 
 These are deliberate boundaries of the current implementation, not claims of full C# language compatibility.

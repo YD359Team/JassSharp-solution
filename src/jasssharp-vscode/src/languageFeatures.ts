@@ -1,5 +1,5 @@
 import { constructedType, createdType, specializeType } from "./genericTypes";
-import { tokenize } from "./symbolIndex";
+import { tokenize, indexSource, localSignatures } from "./symbolIndex";
 import * as vscode from "vscode";
 import { execFile } from "child_process";
 import * as path from "path";
@@ -1179,7 +1179,7 @@ function parameterNames(parameters: string[]): string[] {
     });
 }
 
-function parseOpenCall(text: string, offset: number): { name: string; owner?: string; argumentIndex: number; start: number } | undefined {
+function parseOpenCall(text: string, offset: number): { name: string; owner?: string; creation?: string; argumentIndex: number; start: number } | undefined {
     const stack: Array<{ start: number; commas: number }> = [];
     let state: "normal" | "string" | "char" | "lineComment" | "blockComment" = "normal";
     let escaped = false;
@@ -1206,6 +1206,8 @@ function parseOpenCall(text: string, offset: number): { name: string; owner?: st
     const open = stack[stack.length - 1];
     if (!open) return undefined;
     const before = text.slice(0, open.start).trimEnd();
+    const creation = /\bnew\s+([A-Za-z_]\w*(?:\.\w+)*(?:<[\w.\[\],<>\s]+>)?)$/.exec(before)?.[1];
+    if (creation) return { name: constructedType(creation).name, creation, start: open.start, argumentIndex: open.commas };
     const match = /([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)$/.exec(before);
     if (!match) return undefined;
     const segments = match[1].split(".");
@@ -1389,12 +1391,38 @@ export function registerLanguageFeatures(context: vscode.ExtensionContext): void
             const call = parseOpenCall(text, document.offsetAt(position));
             if (!call) return undefined;
 
+            const inferred = call.owner ? inferExpressionType(call.owner, text, call.start) : undefined;
+            const ownerType = inferred ?? call.owner;
+            const source = indexSource(document.uri.toString(), text);
+            if (source) {
+                const { name, args } = constructedType(call.creation ?? ownerType ?? "");
+                const candidates = localSignatures(source, call.start, call.name, name,
+                    call.creation ? "new" : !call.owner ? "implicit" : inferred ? "instance" : "static");
+                if (candidates.length) {
+                    const help = new vscode.SignatureHelp();
+                    help.signatures = candidates.map(({ owner, member, parameters }) => {
+                        const typeParameters = constructedType(owner.name + owner.detail.split(":")[0]).args;
+                        const bind = (type: string) => specializeType(type, typeParameters, args);
+                        const params = parameters.map(p => bind(p.detail) + " " + p.name);
+                        const ctor = member.kind === "constructor";
+                        const method = ctor ? owner.name : owner.name + "." + member.name;
+                        const result = ctor ? "" : " : " + bind(member.detail.split(" · ")[1]?.split(" ").pop() ?? "");
+                        const sig = new vscode.SignatureInformation(method + "(" + params.join(", ") + ")" + result);
+                        sig.parameters = params.map(p => new vscode.ParameterInformation(p));
+                        return sig;
+                    });
+                    const active = help.signatures.findIndex(s => s.parameters.length > call.argumentIndex);
+                    help.activeSignature = Math.max(0, active);
+                    help.activeParameter = active < 0 ? 0 : call.argumentIndex;
+                    return help;
+                }
+            }
+
             const functions = buildFunctionSignatures(document);
             const functionInfo = functions.get(call.name);
             const hasWarcraft3 = hasWarcraft3Using(text);
             const native = hasWarcraft3 ? nativeByName.get(call.name) : undefined;
             const member = hasWarcraft3 ? MEMBERS.find(m => m.name === call.name && m.kind === "Method") : undefined;
-            const ownerType = call.owner && (inferExpressionType(call.owner, text, document.offsetAt(position)) ?? call.owner);
             const customMember = ownerType
                 ? customMembersFor(text, ownerType).find(m => m.name === call.name && m.kind === "Method")
                 : undefined;

@@ -219,7 +219,9 @@ export function indexSource(uri: string, text: string): Source | undefined {
             const detail = [prefix, type].filter(Boolean).join(" ");
             if (at(after) === "(") {
                 const close = pairs.get(after) ?? limit;
-                const body = close + 1;
+                let body = close + 1;
+                if (ctor && at(body) === ":" && ["base", "this"].includes(at(body + 1)) && at(body + 2) === "(")
+                    body = (pairs.get(body + 2) ?? limit - 1) + 1;
                 const block = at(body) === "{";
                 const last = block ? pairs.get(body) ?? limit :
                     at(body) === "=" ? terminator(body, limit, ";") : Math.min(limit, close + Number(at(body) === ";"));
@@ -291,4 +293,38 @@ export function hierarchy(sources: Source[]): TypeRef[] {
         }
     }
     return types;
+}
+
+// Collect declarations from the current file, keeping only the nearest override.
+// Signature help may run before the user finishes typing the argument list.
+export function localSignatures(source: Source, offset: number, name: string, receiver?: string,
+    mode: "static" | "instance" | "new" | "implicit" = "implicit") {
+    const classes = source.root.children.filter(c => c.kind === "class");
+    const find = (type: string) => classes.find(c => c.name === type || source.root.name + "." + c.name === type);
+    const current = classes.find(c => c.start <= offset && offset <= c.end);
+    let owner = receiver ? find(receiver) : current;
+    const init = mode === "implicit" && (name === "this" || name === "base");
+    if (init && name === "base") owner = find(current?.bases[0] ?? "");
+    const constructors = init || mode === "new";
+    const seen = new Set<Declaration>();
+    const signatures = new Set<string>();
+    const result: { owner: Declaration; member: Declaration; parameters: Declaration[] }[] = [];
+    while (owner && !seen.has(owner)) {
+        seen.add(owner);
+        for (const member of owner.children) {
+            if (constructors ? member.kind !== "constructor" : member.kind !== "method" || member.name !== name) continue;
+            if (init && name === "this" && member.start <= offset && offset <= member.end) continue;
+            const modifiers = member.detail.split(" · ")[1]?.split(" ") ?? [];
+            if (owner !== current && modifiers.includes("private")) continue;
+            if (mode === "static" && !modifiers.includes("static") || mode === "instance" && modifiers.includes("static")) continue;
+            const parameters = member.children.filter(p => p.kind === "parameter");
+            const key = parameters.map(p => p.detail).join(",");
+            if (signatures.has(key)) continue;
+            signatures.add(key);
+            result.push({ owner, member, parameters });
+        }
+        if (constructors) break;
+        owner = find(owner.bases[0] ?? "");
+    }
+    return result;
 }
