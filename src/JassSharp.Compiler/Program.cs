@@ -320,13 +320,14 @@ try
         Path.GetFileNameWithoutExtension(file) + ".lua");
 
     var generatedParts = new List<string>();
+    var emitter = new LuaEmitter(sharedChunk: true);
     foreach (var imported in imports)
-        generatedParts.Add(new LuaEmitter().Emit(
+        generatedParts.Add(emitter.Emit(
             imported,
             imports.Where(dependency => dependency.Name != imported.Name),
             headless: mode == "headless",
             finalizeHooks: false));
-    generatedParts.Add(new LuaEmitter().Emit(
+    generatedParts.Add(emitter.Emit(
         unit, imports, headless: mode == "headless", finalizeHooks: false));
     generatedParts.Add(LuaEmitter.EmitHookFinalizer());
     File.WriteAllText(outputPath, string.Join("\n", generatedParts), new UTF8Encoding(false));

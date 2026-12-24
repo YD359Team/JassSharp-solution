@@ -6,6 +6,7 @@ namespace JassSharp.Emit;
 
 public sealed partial class Codegen
 {
+    internal CollectionRuntime Runtime { get; init; } = new();
     private readonly bool _headless;
     private readonly GenericClasses _generics = new();
     private IReadOnlySet<AssignStmt> _subscriptions = null!;
@@ -224,113 +225,7 @@ public sealed partial class Codegen
         if (!_headless)
             EmitLuaEntry(hasInit);
 
-        Line(@"
-local __collection_null = {}
-local function __collection_store(value)
-    if value == nil then return __collection_null end
-    return value
-end
-local function __collection_load(value)
-    if value == __collection_null then return nil end
-    return value
-end
-
-function __list_remove(t, v)
-    v = __collection_store(v)
-    for i = 1, #t do
-        if t[i] == v then
-            table.remove(t, i)
-            return true
-        end
-    end
-    return false
-end
-function __list_indexof(t, v)
-    v = __collection_store(v)
-    for i = 1, #t do
-        if t[i] == v then return i - 1 end
-    end
-    return -1
-end
-
-function __queue_new()
-    return { _items = {}, _first = 1, _last = 0 }
-end
-function __queue_count(q)
-    return q._last - q._first + 1
-end
-function __queue_enqueue(q, value)
-    q._last = q._last + 1
-    q._items[q._last] = __collection_store(value)
-end
-function __queue_dequeue(q)
-    if __queue_count(q) <= 0 then error(""Queue is empty"") end
-    local value = __collection_load(q._items[q._first])
-    q._items[q._first] = nil
-    q._first = q._first + 1
-    if q._first > q._last then q._first = 1; q._last = 0 end
-    return value
-end
-function __queue_peek(q)
-    if __queue_count(q) <= 0 then error(""Queue is empty"") end
-    return __collection_load(q._items[q._first])
-end
-
-function __stack_new()
-    return { _items = {} }
-end
-function __stack_push(s, value)
-    table.insert(s._items, __collection_store(value))
-end
-function __stack_pop(s)
-    if #s._items == 0 then error(""Stack is empty"") end
-    return __collection_load(table.remove(s._items))
-end
-function __stack_peek(s)
-    if #s._items == 0 then error(""Stack is empty"") end
-    return __collection_load(s._items[#s._items])
-end
-
-function __dictionary_new()
-    local items = {}
-    setmetatable(items, {
-        __index = function(_, key)
-            error(""The given key was not present in the dictionary: "" .. tostring(key))
-        end
-    })
-    return { _items = items, _count = 0 }
-end
-function __dictionary_add(d, key, value)
-    if key == nil then error(""Dictionary key cannot be nil"") end
-    if value == nil then error(""Dictionary value cannot be nil"") end
-    if rawget(d._items, key) ~= nil then error(""An item with the same key already exists"") end
-    d._items[key] = __collection_store(value)
-    d._count = d._count + 1
-end
-function __dictionary_remove(d, key)
-    if rawget(d._items, key) == nil then return false end
-    d._items[key] = nil
-    d._count = d._count - 1
-    return true
-end
-function __dictionary_tryadd(d, key, value)
-    if key == nil or rawget(d._items, key) ~= nil then return false end
-    d._items[key] = __collection_store(value)
-    d._count = d._count + 1
-    return true
-end
-function __dictionary_tryremove(d, key)
-    return __dictionary_remove(d, key)
-end
-function __dictionary_set(d, key, value)
-    if key == nil then error(""Dictionary key cannot be nil"") end
-    if rawget(d._items, key) == nil then d._count = d._count + 1 end
-    d._items[key] = __collection_store(value)
-end
-function __dictionary_containskey(d, key)
-    return rawget(d._items, key) ~= nil
-end
-");
+        Runtime.PrependTo(_lines);
         if (_needsDelegateCache) _lines.Insert(0, EventRuntime.DelegateCache);
         if (_needsObservable) _lines.Insert(0, EventRuntime.Observable);
         if (_needsObservable || unit.Classes.Any(cls => cls.Fields.Any(field => field.IsEvent)))
@@ -853,7 +748,7 @@ end
             Line($"for {indexName} = 1, #{collectionName} do");
             _indent++;
             _locals[loop.Name] = elementType;
-            Line($"local {loop.Name} = __collection_load({collectionName}[{indexName}])");
+            Line($"local {loop.Name} = {Runtime.Require("__collection_load")}({collectionName}[{indexName}])");
         }
         else if (TryGetGenericArguments(collectionType, out var genericName, out var genericArgs) &&
                  genericName == "ObservableCollection")
@@ -876,10 +771,10 @@ end
             _indent++;
             _locals[loop.Name] = elementType;
             Line(genericName == "Queue"
-                ? $"local {loop.Name} = __collection_load({collectionName}._items[{indexName}])"
+                ? $"local {loop.Name} = {Runtime.Require("__collection_load")}({collectionName}._items[{indexName}])"
                 : genericName == "Stack"
-                    ? $"local {loop.Name} = __collection_load({collectionName}._items[{indexName}])"
-                    : $"local {loop.Name} = __collection_load({collectionName}[{indexName}])");
+                    ? $"local {loop.Name} = {Runtime.Require("__collection_load")}({collectionName}._items[{indexName}])"
+                    : $"local {loop.Name} = {Runtime.Require("__collection_load")}({collectionName}[{indexName}])");
         }
         else if (TryGetGenericArguments(collectionType, out genericName, out genericArgs) &&
                  genericName == "Dictionary")
@@ -888,7 +783,7 @@ end
             Line($"for {indexName}, {valueName} in pairs({collectionName}._items) do");
             _indent++;
             _locals[loop.Name] = pairType;
-            Line($"local {loop.Name} = {{ Key = {indexName}, Value = __collection_load({valueName}) }}");
+            Line($"local {loop.Name} = {{ Key = {indexName}, Value = {Runtime.Require("__collection_load")}({valueName}) }}");
         }
         else
             throw new NotSupportedException(
@@ -966,7 +861,7 @@ end
             RecvType(dictionaryIndex.Object) is { } dictionaryType &&
             IsGenericType(dictionaryType, "Dictionary"))
         {
-            Line($"__dictionary_set({EmitExpr(dictionaryIndex.Object)}, {EmitExpr(dictionaryIndex.Index)}, {EmitExpr(value)})");
+            Line($"{Runtime.Require("__dictionary_set")}({EmitExpr(dictionaryIndex.Object)}, {EmitExpr(dictionaryIndex.Index)}, {EmitExpr(value)})");
             return;
         }
 
@@ -1416,9 +1311,9 @@ end
 
         NewExpr n when IsGenericType(n.Type, "ObservableCollection") => EmitObservable(),
         NewExpr n when IsGenericType(n.Type, "List") => "{}",
-        NewExpr n when IsGenericType(n.Type, "Queue") => "__queue_new()",
-        NewExpr n when IsGenericType(n.Type, "Stack") => "__stack_new()",
-        NewExpr n when IsGenericType(n.Type, "Dictionary") => "__dictionary_new()",
+        NewExpr n when IsGenericType(n.Type, "Queue") => $"{Runtime.Require("__queue_new")}()",
+        NewExpr n when IsGenericType(n.Type, "Stack") => $"{Runtime.Require("__stack_new")}()",
+        NewExpr n when IsGenericType(n.Type, "Dictionary") => $"{Runtime.Require("__dictionary_new")}()",
 
         NewExpr n when NativeTable.Constructors.TryGetValue(n.Type, out var ctor) =>
             $"{ctor}({string.Join(", ", n.Args.Select(EmitExpr))})",
@@ -1645,7 +1540,7 @@ end
         {
             return collectionName switch
             {
-                "Queue" => $"__queue_count({receiver})",
+                "Queue" => $"{Runtime.Require("__queue_count")}({receiver})",
                 "Stack" => $"#{receiver}._items",
                 "Dictionary" => $"{receiver}._count",
                 "List" => $"#{receiver}",
@@ -1704,33 +1599,33 @@ end
                 "ObservableCollection" => $"{collection}:{collectionMember.Name}({string.Join(", ", args)})",
                 "List" => collectionMember.Name switch
                 {
-                    "Add" => $"table.insert({collection}, __collection_store({args[0]}))",
-                    "Remove" => $"__list_remove({collection}, {args[0]})",
-                    "IndexOf" => $"__list_indexof({collection}, {args[0]})",
+                    "Add" => $"table.insert({collection}, {Runtime.Require("__collection_store")}({args[0]}))",
+                    "Remove" => $"{Runtime.Require("__list_remove")}({collection}, {args[0]})",
+                    "IndexOf" => $"{Runtime.Require("__list_indexof")}({collection}, {args[0]})",
                     "Clear" => $"for __i = #{collection}, 1, -1 do {collection}[__i] = nil end",
                     _ => throw new NotSupportedException($"List.{collectionMember.Name}")
                 },
                 "Queue" => collectionMember.Name switch
                 {
-                    "Enqueue" => $"__queue_enqueue({collection}, {args[0]})",
-                    "Dequeue" => $"__queue_dequeue({collection})",
-                    "Peek" => $"__queue_peek({collection})",
+                    "Enqueue" => $"{Runtime.Require("__queue_enqueue")}({collection}, {args[0]})",
+                    "Dequeue" => $"{Runtime.Require("__queue_dequeue")}({collection})",
+                    "Peek" => $"{Runtime.Require("__queue_peek")}({collection})",
                     _ => throw new NotSupportedException($"Queue.{collectionMember.Name}")
                 },
                 "Stack" => collectionMember.Name switch
                 {
-                    "Push" => $"__stack_push({collection}, {args[0]})",
-                    "Pop" => $"__stack_pop({collection})",
-                    "Peek" => $"__stack_peek({collection})",
+                    "Push" => $"{Runtime.Require("__stack_push")}({collection}, {args[0]})",
+                    "Pop" => $"{Runtime.Require("__stack_pop")}({collection})",
+                    "Peek" => $"{Runtime.Require("__stack_peek")}({collection})",
                     _ => throw new NotSupportedException($"Stack.{collectionMember.Name}")
                 },
                 "Dictionary" => collectionMember.Name switch
                 {
-                    "Add" => $"__dictionary_add({collection}, {args[0]}, {args[1]})",
-                    "Remove" => $"__dictionary_remove({collection}, {args[0]})",
-                    "TryAdd" => $"__dictionary_tryadd({collection}, {args[0]}, {args[1]})",
-                    "TryRemove" => $"__dictionary_tryremove({collection}, {args[0]})",
-                    "ContainsKey" => $"__dictionary_containskey({collection}, {args[0]})",
+                    "Add" => $"{Runtime.Require("__dictionary_add")}({collection}, {args[0]}, {args[1]})",
+                    "Remove" => $"{Runtime.Require("__dictionary_remove")}({collection}, {args[0]})",
+                    "TryAdd" => $"{Runtime.Require("__dictionary_tryadd")}({collection}, {args[0]}, {args[1]})",
+                    "TryRemove" => $"{Runtime.Require("__dictionary_tryremove")}({collection}, {args[0]})",
+                    "ContainsKey" => $"{Runtime.Require("__dictionary_containskey")}({collection}, {args[0]})",
                     _ => throw new NotSupportedException($"Dictionary.{collectionMember.Name}")
                 },
                 _ => throw new NotSupportedException($"Collection {collectionName}")
@@ -1891,7 +1786,7 @@ end
         if (t is not null && IsGenericType(t, "Dictionary"))
         {
             var key = EmitExpr(ix.Index);
-            return $"__collection_load({obj}._items[{key}])";
+            return $"{Runtime.Require("__collection_load")}({obj}._items[{key}])";
         }
 
         // List uses a sentinel so null elements remain representable in Lua tables.
@@ -1900,10 +1795,10 @@ end
             if (ix.Index is FromEndExpr listFromEnd)
             {
                 var k = EmitExpr(listFromEnd.Inner);
-                return $"__collection_load({obj}[#{obj} - {k} + 1])";
+                return $"{Runtime.Require("__collection_load")}({obj}[#{obj} - {k} + 1])";
             }
             var listIndex = EmitExpr(ix.Index);
-            return $"__collection_load({obj}[{listIndex} + 1])";
+            return $"{Runtime.Require("__collection_load")}({obj}[{listIndex} + 1])";
         }
 
         // array / List

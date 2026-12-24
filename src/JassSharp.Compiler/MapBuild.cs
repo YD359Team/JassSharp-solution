@@ -138,6 +138,7 @@ static class MapBuild
             var metadata = ObjectMetadata.Load(project, root);
             List<ObjectDefinition> definitions = [];
             List<string> chunks = new();
+            var emitter = new LuaEmitter(sharedChunk: true);
             List<string> onInits = new();
             HashSet<string> seenInitializers = new(StringComparer.Ordinal);
 
@@ -161,7 +162,7 @@ static class MapBuild
                     if (diagnostics.Any(diagnostic => diagnostic.Severity == "error"))
                         return Fail($"semantic analysis failed for '{file}'");
 
-                    string emitted = new LuaEmitter().Emit(unit, imports, finalizeHooks: false);
+                    string emitted = emitter.Emit(unit, imports, finalizeHooks: false);
 
                     if (target == "lua" && unit.Functions.Any(fn => fn.Name == "OnInit"))
                     {
@@ -336,6 +337,7 @@ static class MapBuild
         }
 
         List<string> chunks = new();
+        var emitter = new LuaEmitter(sharedChunk: true);
         foreach (string file in ordered)
         {
             try
@@ -355,7 +357,7 @@ static class MapBuild
                 if (diagnostics.Any(diagnostic => diagnostic.Severity == "error"))
                     return Fail($"headless semantic analysis failed for '{file}'");
 
-                chunks.Add(new LuaEmitter().Emit(unit, imports, headless: true, finalizeHooks: false));
+                chunks.Add(emitter.Emit(unit, imports, headless: true, finalizeHooks: false));
             }
             catch (ParseException ex)
             {
