@@ -8,6 +8,7 @@ Versions follow Semantic Versioning.
 ## [Unreleased]
 
 ### Added
+- Expand small `[Inline]` numeric expressions at compile time. Calls with side effects retain single evaluation, and discarding a result no longer returns from the caller.
 - Compile-time overload resolution for instance methods, static methods and constructors. Constructor chains support `base(...)` and `this(...)` on a single instance.
 - VS Code signature help for local class overloads and constructor initializers. A headless sample checks inheritance, event subscriptions and overloads in Lua 5.3.
 - On-demand emission of collection helpers with shared dependencies and a single null sentinel per Lua script.

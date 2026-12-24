@@ -573,7 +573,8 @@ public sealed partial class Codegen
                         break;
                     if (!EmitChain(e.Expr))
                     {
-                        var ex = EmitExpr(e.Expr);
+                        // Lua accepts a call statement, but not a bare arithmetic expression.
+                        var ex = e.Expr is CallExpr call ? EmitCall(call) : EmitExpr(e.Expr);
                         Line(ex);
                     }
                     break;
@@ -796,7 +797,10 @@ public sealed partial class Codegen
         }
         else return false;
 
-        if (meth is null) return false;
+        // Never splice a callee's return into the containing function.
+        if (meth is null || meth.ReturnType != "void" || meth.Attributes?.Contains("Trace") == true ||
+            meth.Body.Any(s => s is not (VarStmt or AssignStmt or ExprStmt)))
+            return false;
 
         // save locals
         var saved = new Dictionary<string, string>(_locals, StringComparer.Ordinal);
@@ -1301,7 +1305,7 @@ public sealed partial class Codegen
             $"{ResolveQualifiedClassLuaName(n.Type)}.{_unit.Targets.GetValueOrDefault(n)?.LuaName ?? "new"}({string.Join(", ", n.Args.Select(EmitExpr))})",
 
         MemberExpr m => EmitMember(m),
-        CallExpr c => EmitCall(c),
+        CallExpr c => InlineArithmetic(c) ?? EmitCall(c),
         LambdaExpr l => EmitLambda(_boundLambdas.GetValueOrDefault(l, l)),
 
         _ => throw new NotSupportedException(

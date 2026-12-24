@@ -25,6 +25,8 @@ dotnet run --project src/JassSharp.Compiler -- map --project samples/overloads
 lua5.3 samples/overloads/run.lua
 ~~~
 
+With `[Inline]`, the compiler can translate `Square(dx) + Square(dy)` into `((dx * dx) + (dy * dy))`. The [inlining rules](docs/wiki/en/language-reference.md#arithmetic-inlining) preserve single evaluation of arguments.
+
 [Generic classes](docs/wiki/en/generics.md) let you store and exchange typed data. Use `Signal<T>`, `Pool<T>`, `Result<T>` and `ObservableValue<T>` in either mode. The [standalone sample](samples/generics/src/Generics.w3js) sends readings through a `Signal<Pair<string, Result<int>>>`.
 
 [Properties](docs/wiki/en/language-reference.md#properties) work in `headless` and `wc3`. In the [sensor example](samples/telemetry/src/Telemetry.w3js), assigning `gauge.Value = 25` calls the setter and notifies observers when the reading changes. VS Code offers `prop` for auto-properties and `propnotify` for properties with change notifications.

@@ -1,5 +1,14 @@
 namespace Overloads
 {
+    [Inline] public int Square(int x) => x * x;
+    public int DistanceSquared(int dx, int dy) => Square(dx) + Square(dy);
+    public int ReadSquared(Func<int> next) => Square(next());
+    public int IgnoreSquare(int x)
+    {
+        Square(x);
+        return 42;
+    }
+
     public class Counter
     {
         public int Value { get; set; }

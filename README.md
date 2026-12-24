@@ -25,6 +25,8 @@ dotnet run --project src/JassSharp.Compiler -- map --project samples/overloads
 lua5.3 samples/overloads/run.lua
 ~~~
 
+Атрибут `[Inline]` позволяет писать `Square(dx) + Square(dy)` и получить `((dx * dx) + (dy * dy))` в Lua. [Условия встраивания](docs/wiki/ru/language-reference.md#встраивание-арифметики) сохраняют однократное вычисление аргументов.
+
 [Обобщённые классы](docs/wiki/ru/generics.md) позволяют хранить и передавать типизированные данные. Модули `Signal<T>`, `Pool<T>`, `Result<T>` и `ObservableValue<T>` работают в обоих режимах. [Автономный пример](samples/generics/src/Generics.w3js) передаёт показания через `Signal<Pair<string, Result<int>>>`.
 
 [Свойства](docs/wiki/ru/language-reference.md#свойства) работают в `headless` и `wc3`. В [примере с датчиком](samples/telemetry/src/Telemetry.w3js) присваивание `gauge.Value = 25` вызывает сеттер и уведомляет подписчиков об изменении. В VS Code используйте сниппет `prop` для автосвойства или `propnotify` для свойства с уведомлением.

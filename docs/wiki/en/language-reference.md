@@ -58,6 +58,17 @@ string methodName = nameof(Unit.TakeDamage);
 string fieldName = nameof(unit.Life);
 ~~~
 
+## Arithmetic inlining
+
+~~~csharp
+[Inline] int Square(int x) => x * x;
+int DistanceSquared(int dx, int dy) => Square(dx) + Square(dy);
+~~~
+
+In either mode, `[Inline]` lets the compiler expand calls to free functions in the same module. Parameters and the result must be `int` or `float`. The body must return a single expression made of parameters, numeric literals and the operators `+`, `-`, `*`, `/` or `%`. The compiler limits expansion to 15 expression nodes to bound code growth.
+
+For numeric locals and literals, the body of `DistanceSquared` becomes `return ((dx * dx) + (dy * dy))`. Lua hosts and delegates can still call `Square`. The compiler keeps `Square(Next())` as a call so that `Next()` runs once. It also preserves calls when `[Trace]` is present or the return value is discarded.
+
 ## Delegates and callbacks
 
 **0.3.0 preview.** In either project mode, an `Action`, `Func` or named delegate supplies the lambda parameter types. Use a call or a block for an action. For a function, use an expression or a block that returns a value.
