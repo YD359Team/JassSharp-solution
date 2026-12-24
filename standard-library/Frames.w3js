@@ -393,6 +393,7 @@ namespace Frames
             {
                 if (!_disposed) { Clicked(this, GetTriggerPlayer()); }
             });
+            if (_clicks.IsDisposed()) { _clicks = null; }
         }
 
         ~ButtonFrame()
@@ -455,6 +456,8 @@ namespace Frames
 
     public class SliderFrame
     {
+        public event Action<SliderFrame, player, float> ValueChanged;
+        private FrameEventSubscription _changes;
         private framehandle _handle;
         private bool _ownsHandle;
         private bool _disposed;
@@ -496,10 +499,24 @@ namespace Frames
             if (_disposed) { return null; }
             return new FrameEventSubscription(_handle, eventType, callback);
         }
+
+        public bool ListenForChanges()
+        {
+            if (_disposed) { return false; }
+            if (_changes != null) { return true; }
+            _changes = this.Subscribe(FRAMEEVENT_SLIDER_VALUE_CHANGED, () =>
+            {
+                if (!_disposed) { ValueChanged(this, GetTriggerPlayer(), BlzGetTriggerFrameValue()); }
+            });
+            if (_changes.IsDisposed()) { _changes = null; return false; }
+            return true;
+        }
+
         ~SliderFrame()
         {
             if (!_disposed)
             {
+                if (_changes != null) { _changes.Dispose(); _changes = null; }
                 if (_ownsHandle) { BlzDestroyFrame(_handle); }
                 _disposed = true;
             }
@@ -508,6 +525,8 @@ namespace Frames
 
     public class EditBoxFrame
     {
+        public event Action<EditBoxFrame, player, string> TextChanged;
+        private FrameEventSubscription _changes;
         private framehandle _handle;
         private bool _ownsHandle;
         private bool _disposed;
@@ -545,10 +564,24 @@ namespace Frames
             if (_disposed) { return null; }
             return new FrameEventSubscription(_handle, eventType, callback);
         }
+
+        public bool ListenForChanges()
+        {
+            if (_disposed) { return false; }
+            if (_changes != null) { return true; }
+            _changes = this.Subscribe(FRAMEEVENT_EDITBOX_TEXT_CHANGED, () =>
+            {
+                if (!_disposed) { TextChanged(this, GetTriggerPlayer(), BlzGetTriggerFrameText()); }
+            });
+            if (_changes.IsDisposed()) { _changes = null; return false; }
+            return true;
+        }
+
         ~EditBoxFrame()
         {
             if (!_disposed)
             {
+                if (_changes != null) { _changes.Dispose(); _changes = null; }
                 if (_ownsHandle) { BlzDestroyFrame(_handle); }
                 _disposed = true;
             }
@@ -559,6 +592,9 @@ namespace Frames
     // Warcraft III does not expose a checked-state getter/setter in the native API.
     public class CheckBoxFrame
     {
+        public event Action<CheckBoxFrame, player, bool> CheckedChanged;
+        private FrameEventSubscription _changes;
+        private FrameEventSubscription _unchecked;
         private framehandle _handle;
         private bool _ownsHandle;
         private bool _disposed;
@@ -601,10 +637,36 @@ namespace Frames
             return Subscribe(FRAMEEVENT_CHECKBOX_UNCHECKED, callback);
         }
 
+
+        public bool ListenForChanges()
+        {
+            if (_disposed) { return false; }
+            if (_changes != null) { return true; }
+            _changes = this.Subscribe(FRAMEEVENT_CHECKBOX_CHECKED, () =>
+            {
+                if (!_disposed) { CheckedChanged(this, GetTriggerPlayer(), true); }
+            });
+            if (_changes.IsDisposed()) { _changes = null; return false; }
+            _unchecked = this.Subscribe(FRAMEEVENT_CHECKBOX_UNCHECKED, () =>
+            {
+                if (!_disposed) { CheckedChanged(this, GetTriggerPlayer(), false); }
+            });
+            if (_unchecked.IsDisposed())
+            {
+                _changes.Dispose();
+                _changes = null;
+                _unchecked = null;
+                return false;
+            }
+            return true;
+        }
+
         ~CheckBoxFrame()
         {
             if (!_disposed)
             {
+                if (_changes != null) { _changes.Dispose(); _changes = null; }
+                if (_unchecked != null) { _unchecked.Dispose(); _unchecked = null; }
                 if (_ownsHandle) { BlzDestroyFrame(_handle); }
                 _disposed = true;
             }
@@ -714,10 +776,18 @@ namespace Frames
 
         public FrameEventSubscription(framehandle frame, frameeventtype eventType, code callback)
         {
-            _trigger = CreateTrigger();
-            _event = BlzTriggerRegisterFrameEvent(_trigger, frame, eventType);
-            _action = TriggerAddAction(_trigger, callback);
-            _disposed = false;
+            _disposed = true;
+            if (frame != null && callback != null)
+            {
+                _trigger = CreateTrigger();
+                if (_trigger != null)
+                {
+                    _event = BlzTriggerRegisterFrameEvent(_trigger, frame, eventType);
+                    if (_event != null) { _action = TriggerAddAction(_trigger, callback); }
+                    if (_action == null) { DestroyTrigger(_trigger); }
+                    else { _disposed = false; }
+                }
+            }
         }
 
         public event Event()

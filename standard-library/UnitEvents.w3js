@@ -1,0 +1,137 @@
+namespace UnitEvents
+{
+    using Warcraft3;
+
+    // A subscription owns its trigger, never the unit it observes.
+    public class UnitEventSubscription
+    {
+        private trigger _trigger;
+        private triggeraction _action;
+        private bool _disposed;
+
+        public UnitEventSubscription(unit owner, unitevent kind, code callback)
+        {
+            _disposed = true;
+            if (owner != null && callback != null)
+            {
+                _trigger = CreateTrigger();
+                if (_trigger != null)
+                {
+                    if (TriggerRegisterUnitEvent(_trigger, owner, kind) != null)
+                    {
+                        _action = TriggerAddAction(_trigger, callback);
+                    }
+                    if (_action == null) { DestroyTrigger(_trigger); }
+                    else { _disposed = false; }
+                }
+            }
+        }
+
+        public bool IsDisposed() { return _disposed; }
+
+        ~UnitEventSubscription()
+        {
+            if (!_disposed)
+            {
+                _disposed = true;
+                TriggerRemoveAction(_trigger, _action);
+                DestroyTrigger(_trigger);
+            }
+        }
+    }
+
+    // Opt in per event. This keeps e.g. a death listener independent of damage traffic.
+    public class UnitEvents
+    {
+        public event Action<UnitEvents, unit> Died;
+        public event Action<UnitEvents, unit, float> Damaged;
+        public event Action<UnitEvents, int> LevelChanged;
+        public event Action<UnitEvents, int, unit> AbilityCast;
+        public event Action<UnitEvents, int, unit> AbilityEffect;
+
+        private unit _handle;
+        private UnitEventSubscription _death;
+        private UnitEventSubscription _damage;
+        private UnitEventSubscription _levelChanges;
+        private UnitEventSubscription _casts;
+        private UnitEventSubscription _effects;
+
+        public UnitEvents(unit owner)
+        {
+            _handle = owner;
+        }
+
+        public unit Handle() { return _handle; }
+        public bool IsDisposed() { return _handle == null; }
+
+        public bool ListenForDeath()
+        {
+            if (_handle == null) { return false; }
+            if (_death != null) { return true; }
+            _death = new UnitEventSubscription(_handle, EVENT_UNIT_DEATH, () =>
+            {
+                if (_handle != null) { Died(this, GetKillingUnit()); }
+            });
+            if (_death.IsDisposed()) { _death = null; return false; }
+            return true;
+        }
+
+        public bool ListenForDamage()
+        {
+            if (_handle == null) { return false; }
+            if (_damage != null) { return true; }
+            _damage = new UnitEventSubscription(_handle, EVENT_UNIT_DAMAGED, () =>
+            {
+                if (_handle != null) { Damaged(this, GetEventDamageSource(), GetEventDamage()); }
+            });
+            if (_damage.IsDisposed()) { _damage = null; return false; }
+            return true;
+        }
+
+        public bool ListenForLevelChanges()
+        {
+            if (_handle == null) { return false; }
+            if (_levelChanges != null) { return true; }
+            _levelChanges = new UnitEventSubscription(_handle, EVENT_UNIT_HERO_LEVEL, () =>
+            {
+                if (_handle != null) { LevelChanged(this, GetHeroLevel(_handle)); }
+            });
+            if (_levelChanges.IsDisposed()) { _levelChanges = null; return false; }
+            return true;
+        }
+
+        public bool ListenForCasts()
+        {
+            if (_handle == null) { return false; }
+            if (_casts != null) { return true; }
+            _casts = new UnitEventSubscription(_handle, EVENT_UNIT_SPELL_CAST, () =>
+            {
+                if (_handle != null) { AbilityCast(this, GetSpellAbilityId(), GetSpellTargetUnit()); }
+            });
+            if (_casts.IsDisposed()) { _casts = null; return false; }
+            return true;
+        }
+
+        public bool ListenForEffects()
+        {
+            if (_handle == null) { return false; }
+            if (_effects != null) { return true; }
+            _effects = new UnitEventSubscription(_handle, EVENT_UNIT_SPELL_EFFECT, () =>
+            {
+                if (_handle != null) { AbilityEffect(this, GetSpellAbilityId(), GetSpellTargetUnit()); }
+            });
+            if (_effects.IsDisposed()) { _effects = null; return false; }
+            return true;
+        }
+
+        ~UnitEvents()
+        {
+            _handle = null;
+            if (_death != null) { _death.Dispose(); _death = null; }
+            if (_damage != null) { _damage.Dispose(); _damage = null; }
+            if (_levelChanges != null) { _levelChanges.Dispose(); _levelChanges = null; }
+            if (_casts != null) { _casts.Dispose(); _casts = null; }
+            if (_effects != null) { _effects.Dispose(); _effects = null; }
+        }
+    }
+}

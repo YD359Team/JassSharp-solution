@@ -3,6 +3,7 @@ namespace FrameEventsDemo
     using Warcraft3;
     using Frames;
     using Timers;
+    using UnitEvents;
 
     public class FrameEventsDemo
     {
@@ -12,6 +13,42 @@ namespace FrameEventsDemo
             button.Clicked += (sender, who) => { sender.SetText(GetPlayerName(who)); };
             button.ListenForClicks();
             return button;
+        }
+
+        public static SliderFrame BindSlider(framehandle handle, Action<SliderFrame, player, float> onValue)
+        {
+            var slider = new SliderFrame(handle, false);
+            slider.ValueChanged += onValue;
+            slider.ListenForChanges();
+            return slider;
+        }
+
+        public static CheckBoxFrame BindCheckbox(framehandle handle, Action<CheckBoxFrame, player, bool> onCheck)
+        {
+            var box = new CheckBoxFrame(handle, false);
+            box.CheckedChanged += onCheck;
+            box.ListenForChanges();
+            return box;
+        }
+
+        public static EditBoxFrame BindEditor(framehandle handle, Action<EditBoxFrame, player, string> onText)
+        {
+            var editor = new EditBoxFrame(handle, false);
+            editor.TextChanged += onText;
+            editor.ListenForChanges();
+            return editor;
+        }
+
+        public static UnitEvents WatchHero(unit owner, Action<UnitEvents, unit, float> onDamage)
+        {
+            var hero = new UnitEvents(owner);
+            hero.Damaged += onDamage;
+            hero.ListenForDamage();
+            hero.ListenForDeath();
+            hero.ListenForLevelChanges();
+            hero.ListenForCasts();
+            hero.ListenForEffects();
+            return hero;
         }
 
         public static GameTimer Start()
