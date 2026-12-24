@@ -178,7 +178,7 @@ export function indexSource(uri: string, text: string): Source | undefined {
             const mods = new Set<string>();
             while (modifiers.has(at(i))) mods.add(at(i++));
             // Native Warcraft event handles (event handle, event Get()) remain ordinary members.
-            const isEvent = owner.kind === "class" && at(i) === "event" && id(i + 1) && id(typeEnd(i + 1));
+            const isEvent = (owner.kind === "class" || owner.kind === "interface") && at(i) === "event" && id(i + 1) && id(typeEnd(i + 1));
             if (isEvent) i++;
             const keyword = at(i);
             if (owner.kind === "namespace" && (keyword === "class" || keyword === "interface" || keyword === "enum") && id(i + 1)) {

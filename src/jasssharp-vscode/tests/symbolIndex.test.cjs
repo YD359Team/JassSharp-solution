@@ -95,3 +95,15 @@ test("event members keep their delegate types and coexist with native event hand
     ]);
     assert.equal(members[2].detail, "public Action<CollectionChange<int>>");
 });
+
+test("interfaces distinguish event contracts from methods returning native event handles", () => {
+    const source = indexSource("test", `namespace UI { interface IView {
+        event Action<string> PropertyChanged;
+        event Handle();
+    } }`);
+    const members = source.root.children[0].children;
+    assert.deepEqual(members.map(d => [d.kind, d.name]), [
+        ["event", "PropertyChanged"], ["method", "Handle"]
+    ]);
+    assert.equal(members[0].detail, "Action<string>");
+});

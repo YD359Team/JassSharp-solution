@@ -41,6 +41,21 @@ items.Clear();
 
 [Примеры EventScore и InventoryScore](../../../samples/portable/src/Simulation.w3js) выполняются в Lua 5.3 без Warcraft III.
 
+## Односторонняя привязка
+
+Подключите `using Bindings;`. Интерфейс `INotifyPropertyChanged` объявляет `event Action<string> PropertyChanged;`. Реализующий класс объявляет событие с той же сигнатурой и сам сообщает об изменении. Через интерфейс можно подписаться и отписаться. Вызвать событие может только класс, в котором оно объявлено.
+
+В [примере с датчиком](../../../samples/telemetry/src/Telemetry.w3js) метод `SetValue` сравнивает показания, записывает новое значение и вызывает `PropertyChanged(nameof(this.Value))`. Аргумент `render` передаёт приложение на Lua.
+
+~~~csharp
+public PropertyBinding BindGauge(Gauge gauge, Action<float> render)
+{
+    return new PropertyBinding(gauge, nameof(gauge.Value), () => render(gauge.Value()));
+}
+~~~
+
+Привязка сразу вызывает `render`, затем реагирует на совпадающее имя или пустую строку (обновить всё). Метод `Refresh()` обновляет значение вручную. Пока идёт обновление, эта же привязка игнорирует вложенные вызовы. Вызовите `Dispose()`, когда получатель больше не нужен. [Проверка на Lua](../../../samples/telemetry/run.lua) работает без игры.
+
 ## Warcraft III
 
 Подключите `Warcraft3`, `Frames` и `Timers`. Параметр `handle` — существующая кнопка. Вызов `ListenForClicks` создаёт одну подписку на нативное событие. Повторный вызов безопасен. Метод `Click()` сохраняет своё прежнее назначение.
@@ -57,4 +72,30 @@ clock.StartTicks(1.0);
 
 Храните ссылки на обёртки, пока они нужны, затем вызовите `button.Dispose()` и `clock.Dispose()`. Обёртка с `ownsHandle = false` освобождает собственный триггер и оставляет исходную кнопку. У таймера один активный режим. Вызов `StartTicks` заменяет текущий график. Прежние `StartOnce`, `StartPeriodic`, `Subscribe` и нативный тип `event` доступны.
 
-[Пример с кнопкой и таймером](../../../samples/FrameEventsDemo.w3js) проверяется в CI на имитациях нативных функций.
+### Элементы интерфейса
+
+Вызовите `ListenForChanges()` на обёртке. Обработчик получает обёртку, игрока и новое значение. У `SliderFrame.ValueChanged` это `float`, у `EditBoxFrame.TextChanged` — `string`, у `CheckBoxFrame.CheckedChanged` — `bool`. Чекбокс регистрирует два триггера. Если вторая регистрация не удалась, первая отменяется.
+
+### Юниты
+
+Подключите `using Warcraft3;` и `using UnitEvents;`. Если `owner` — существующий юнит, а `onDamage` имеет тип `Action<UnitEvents, unit, float>`, можно слушать только входящий урон.
+
+~~~csharp
+var hero = new UnitEvents(owner);
+hero.Damaged += onDamage;
+bool listening = hero.ListenForDamage();
+~~~
+
+| Событие | Включить | Аргументы после отправителя |
+| --- | --- | --- |
+| `Died` | `ListenForDeath()` | `unit killer` |
+| `Damaged` | `ListenForDamage()` | `unit source`, `float damage` |
+| `LevelChanged` | `ListenForLevelChanges()` | `int level` |
+| `AbilityCast` | `ListenForCasts()` | `int abilityId`, `unit target` |
+| `AbilityEffect` | `ListenForEffects()` | `int abilityId`, `unit target` |
+
+Первый аргумент — `UnitEvents`. Метод `sender.Handle()` возвращает юнита. `AbilityCast` соответствует `EVENT_UNIT_SPELL_CAST`, а `AbilityEffect` — `EVENT_UNIT_SPELL_EFFECT`. Для способности без цели-юнита `target` может быть `null`.
+
+Повторный вызов методов из таблицы и `ListenForChanges()` не создаёт дополнительных триггеров. При ошибке регистрации они возвращают `false`, и попытку можно повторить. Оператор `-=` снимает обработчик. Вызов `hero.Dispose()` освобождает триггеры и оставляет юнита в игре.
+
+[Пример для Warcraft III](../../../samples/FrameEventsDemo.w3js) проверяется в CI на имитациях нативных функций.

@@ -16,7 +16,9 @@ The repository contains a .NET 11 compiler/CLI and a Visual Studio Code extensio
 
 ## 0.3.0 preview
 
-[Events and observable collections](docs/wiki/en/events.md) · `event`, `+=`, `-=`, `ObservableCollection<T>`, `ButtonFrame.Clicked`, `GameTimer.Tick`
+[Events and observable collections](docs/wiki/en/events.md) · `event`, `+=`, `-=`, `ObservableCollection<T>`
+
+Interfaces can declare events in both modes. The `Bindings` module connects a model to a refresh callback through `INotifyPropertyChanged` and `PropertyBinding`. The [Warcraft III example](samples/FrameEventsDemo.w3js) covers damage, death, level changes, spells, frame events and timer ticks.
 
 ~~~csharp
 var items = new ObservableCollection<int>();

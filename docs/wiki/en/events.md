@@ -41,6 +41,21 @@ Use zero-based indices, `Count`, `IndexOf`, `foreach` and `^1`. Removing a missi
 
 [EventScore and InventoryScore](../../../samples/portable/src/Simulation.w3js) run on Lua 5.3 without Warcraft III.
 
+## One-way binding
+
+Import `using Bindings;`. The `INotifyPropertyChanged` interface declares `event Action<string> PropertyChanged;`. The implementing class provides a matching event and explicitly reports changes. Consumers can subscribe and unsubscribe through the interface. Only the declaring class can raise the event.
+
+In the [sensor example](../../../samples/telemetry/src/Telemetry.w3js), `SetValue` compares readings, stores the new value and calls `PropertyChanged(nameof(this.Value))`. The Lua host supplies `render`.
+
+~~~csharp
+public PropertyBinding BindGauge(Gauge gauge, Action<float> render)
+{
+    return new PropertyBinding(gauge, nameof(gauge.Value), () => render(gauge.Value()));
+}
+~~~
+
+Construction invokes `render` immediately. A matching name or the empty string (refresh all) triggers another update. Call `Refresh()` to update manually. The binding ignores recursive refreshes while its callback runs. Call `Dispose()` to detach it when the target goes away. The [Lua test](../../../samples/telemetry/run.lua) runs without the game.
+
 ## Warcraft III
 
 Import `Warcraft3`, `Frames` and `Timers`. Pass an existing button as `handle`. Calling `ListenForClicks` repeatedly creates just one native subscription. The existing `Click()` method still performs a click.
@@ -57,4 +72,30 @@ clock.StartTicks(1.0);
 
 Keep both wrappers alive and call `button.Dispose()` and `clock.Dispose()` when done. A borrowed button wrapper releases its own trigger and leaves the frame intact. The timer has a single schedule. Calling `StartTicks` replaces the current one. The native `event` handle type and existing `StartOnce`, `StartPeriodic` and `Subscribe` methods remain available.
 
-CI exercises the [button and timer example](../../../samples/FrameEventsDemo.w3js) with stub natives.
+### Frame controls
+
+Call `ListenForChanges()` on the wrapper. Handlers receive the wrapper, the player and the new value. The final argument is a `float` for `SliderFrame.ValueChanged`, a `string` for `EditBoxFrame.TextChanged` and a `bool` for `CheckBoxFrame.CheckedChanged`. Checkboxes register two triggers. If the second registration fails, the first is rolled back.
+
+### Units
+
+Import `using Warcraft3;` and `using UnitEvents;`. Given an existing unit `owner` and an `Action<UnitEvents, unit, float>` handler named `onDamage`, opt in to incoming damage alone.
+
+~~~csharp
+var hero = new UnitEvents(owner);
+hero.Damaged += onDamage;
+bool listening = hero.ListenForDamage();
+~~~
+
+| Event | Enable with | Arguments after sender |
+| --- | --- | --- |
+| `Died` | `ListenForDeath()` | `unit killer` |
+| `Damaged` | `ListenForDamage()` | `unit source`, `float damage` |
+| `LevelChanged` | `ListenForLevelChanges()` | `int level` |
+| `AbilityCast` | `ListenForCasts()` | `int abilityId`, `unit target` |
+| `AbilityEffect` | `ListenForEffects()` | `int abilityId`, `unit target` |
+
+The first argument is the `UnitEvents` wrapper. Use `sender.Handle()` to access the unit. `AbilityCast` maps to `EVENT_UNIT_SPELL_CAST` and `AbilityEffect` to `EVENT_UNIT_SPELL_EFFECT`. A spell without a unit target may pass `null` as `target`.
+
+Repeated calls to the methods in the table and to `ListenForChanges()` reuse existing triggers. A registration failure returns `false` and allows a retry. Use `-=` to detach a handler. Calling `hero.Dispose()` releases the triggers and leaves the unit in the game.
+
+CI runs the [Warcraft III example](../../../samples/FrameEventsDemo.w3js) with stub natives.

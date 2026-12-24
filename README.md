@@ -16,7 +16,9 @@ JASS# — язык с C#-подобным синтаксисом для разр
 
 ## 0.3.0 в разработке
 
-[События и наблюдаемые коллекции](docs/wiki/ru/events.md) · `event`, `+=`, `-=`, `ObservableCollection<T>`, `ButtonFrame.Clicked`, `GameTimer.Tick`
+[События и наблюдаемые коллекции](docs/wiki/ru/events.md) · `event`, `+=`, `-=`, `ObservableCollection<T>`
+
+В обоих режимах интерфейс может объявить событие. Модуль `Bindings` связывает модель с функцией обновления через `INotifyPropertyChanged` и `PropertyBinding`. В [примере для Warcraft III](samples/FrameEventsDemo.w3js) можно подписаться на урон, смерть, повышение уровня, применение способности, события элементов интерфейса и тики таймера.
 
 ~~~csharp
 var items = new ObservableCollection<int>();

@@ -27,6 +27,8 @@ The [sensor example](samples/telemetry/src/Telemetry.w3js) accepts ordinary Lua 
 ## Libraries and adapters
 
 - [x] Support typed instance events, observable collections, button clicks and timer ticks.
+- [x] Add event contracts on interfaces and a portable one-way property binding.
+- [x] Expose typed unit, slider, checkbox and edit box events with explicit trigger ownership.
 - [ ] Extend portable effects with stacking policies and cancellation.
 - [ ] Implement projectile movement and collision. Verify the same simulation with fixed time steps and reproducible inputs.
 - [ ] Add serialization and versioned save data, followed by Warcraft-specific storage and multiplayer synchronization.

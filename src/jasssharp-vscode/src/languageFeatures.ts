@@ -569,10 +569,10 @@ function maskNonCode(text: string): string {
     return chars.join("");
 }
 
-function readClasses(text: string): ClassInfo[] {
+function readClasses(text: string, includeInterfaces = false): ClassInfo[] {
     const result: ClassInfo[] = [];
     const source = maskNonCode(text);
-    const re = /\bclass\s+([A-Za-z_]\w*)[^\{]*\{/g;
+    const re = includeInterfaces ? /\b(?:class|interface)\s+([A-Za-z_]\w*)[^\{]*\{/g : /\bclass\s+([A-Za-z_]\w*)[^\{]*\{/g;
     for (const match of source.matchAll(re)) {
         const open = (match.index ?? 0) + match[0].lastIndexOf("{");
         result.push({
@@ -1224,7 +1224,7 @@ export function registerLanguageFeatures(context: vscode.ExtensionContext): void
                     return items;
                 }
 
-                const classInfo = readClasses(fullText).find(c => c.name === receiverType);
+                const classInfo = readClasses(fullText, true).find(c => c.name === receiverType);
                 const custom = classInfo ? readClassMembers(fullText, classInfo) : [];
                 const standard = standardMembers(receiverType);
                 if (hasWarcraft3Using(fullText) && HANDLE_TYPES.has(receiverType.toLowerCase())) {

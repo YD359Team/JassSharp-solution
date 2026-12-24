@@ -8,6 +8,8 @@ Versions follow Semantic Versioning.
 ## [Unreleased]
 
 ### Added
+- Interface event contracts, INotifyPropertyChanged and disposable one-way PropertyBinding with a standalone telemetry example.
+- Typed UnitEvents for death, damage, hero levels, spell casts and effects. Slider, edit box and checkbox events include the triggering player and value. Failed registrations clean up their triggers and can be retried.
 - Instance events with Action or named void delegates, ordered snapshot dispatch, duplicate subscriptions and removal by bound method identity.
 - ObservableCollection<T> with typed CollectionChanged notifications, indexed replacement, moves and iteration in either build mode.
 - ButtonFrame.Clicked and GameTimer.Tick adapters, a Warcraft example with Lua runtime tests, and VS Code event symbols and completions.
