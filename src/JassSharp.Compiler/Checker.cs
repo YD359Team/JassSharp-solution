@@ -1,3 +1,4 @@
+using static JassSharp.Syntax.GenericTypes;
 using JassSharp.Runtime;
 using JassSharp.Syntax;
 
@@ -22,6 +23,7 @@ public static partial class Checker
     private sealed partial class Analyzer
     {
         private readonly NsUnit _unit;
+        private readonly GenericClasses _generics = new();
         private readonly string? _file;
         private readonly bool _hasWarcraft3;
         private readonly bool _strictUnknownCalls;
@@ -111,6 +113,7 @@ public static partial class Checker
                 string identity = GetTypeIdentity(unit.Name, cls.Name);
                 _typeSymbols.Add((identity, unit.Name, cls.Name, "class"));
                 _classes.Add(identity); _qualifiedClasses[identity] = identity;
+                _generics.Register(identity, cls);
                 _classNamespaces[identity] = unit.Name; _classDeclarations[identity] = cls;
                 _classFields[identity] = new Dictionary<string, string>(StringComparer.Ordinal);
                 _classMethods[identity] = new Dictionary<string, FnDecl>(StringComparer.Ordinal);
@@ -235,6 +238,9 @@ public static partial class Checker
 
             foreach (var cls in _unit.Classes)
             {
+                _currentClass = GetTypeIdentity(_unit.Name, cls.Name);
+                if (cls.TypeParameters.Count != 0 && cls.Methods.Any(m => m.IsStatic || m.Operator is not null))
+                    Add(1, 1, "error", $"generic class {cls.Name}: поддерживаются только методы экземпляра");
                 ValidateOperators(cls);
                 foreach (var field in cls.Fields.Where(f => f.IsEvent))
                 {
@@ -245,7 +251,6 @@ public static partial class Checker
                 }
                 foreach (var field in cls.Fields)
                     ValidateDeclaredType(field.Type, 1, 1, allowVoid: false);
-                _currentClass = GetTypeIdentity(_unit.Name, cls.Name);
                 CheckPropertyBodies(cls);
                 if (cls.Ctor is not null)
                 {
@@ -465,7 +470,8 @@ public static partial class Checker
 
         private void CheckFunction(FnDecl function, string? className)
         {
-            ValidateDeclaredType(function.ReturnType, 1, 1, allowVoid: true);
+            if (!_inConstructor)
+                ValidateDeclaredType(function.ReturnType, 1, 1, allowVoid: true);
             foreach (var parameter in function.Params)
                 ValidateDeclaredType(parameter.Type, 1, 1, allowVoid: false);
 
@@ -1015,17 +1021,18 @@ public static partial class Checker
         {
             owner = signature = "";
             var visited = new HashSet<string>(StringComparer.Ordinal);
-            while (type is not null && visited.Add(type) && _classDeclarations.TryGetValue(type, out var cls))
+            while (type is not null && visited.Add(type) &&
+                (_generics.Lookup(type) ?? _classDeclarations.GetValueOrDefault(type)) is { } cls)
             {
                 var field = cls.Fields.FirstOrDefault(f => f.Name == name);
                 if (field is not null)
                 {
                     if (!field.IsEvent) return false;
-                    owner = type;
-                    signature = ResolveSignatureType(field.Type, _classNamespaces[type]);
+                    owner = Definition(type);
+                    signature = ResolveSignatureType(field.Type, _classNamespaces[owner]);
                     return true;
                 }
-                type = _classBaseTypes.GetValueOrDefault(type);
+                type = _classBaseTypes.GetValueOrDefault(Definition(type));
             }
             return false;
         }
@@ -1127,6 +1134,8 @@ public static partial class Checker
 
                 case NewExpr creation:
                     string resolvedCreationType = ResolveQualifiedUserType(creation.Type);
+                    if (_generics.IsParameter(_currentClass, creation.Type))
+                        Add(creation.Line, creation.Col, "error", $"new {creation.Type}(): передайте фабрику Func<{creation.Type}>");
                     if (_interfaces.Contains(resolvedCreationType))
                         Add(creation.Line, creation.Col, "error", $"interface {creation.Type} cannot be instantiated");
                     else if (TryGetGenericArguments(creation.Type, out var constructedCollection, out _) &&
@@ -1142,14 +1151,25 @@ public static partial class Checker
                     if (!IsKnownType(creation.Type, allowVoid: false))
                     {
                         string baseType = StripArrayRanks(creation.Type);
-                        if (NativeCatalog.Types.Contains(baseType) || NativeTable.Constructors.ContainsKey(baseType))
+                        if (baseType.Contains('<') || _generics.Arity(resolvedCreationType) != 0)
+                            Add(creation.Line, creation.Col, "error", $"недопустимые параметры типа {creation.Type}");
+                        else if (NativeCatalog.Types.Contains(baseType) || NativeTable.Constructors.ContainsKey(baseType))
                             Add(creation.Line, creation.Col, "error",
                                 $"тип {baseType} доступен только после using Warcraft3");
                         else
                             Add(creation.Line, creation.Col, "warning", $"неизвестный тип {creation.Type}");
                     }
 
-                    if (_classDeclarations.TryGetValue(resolvedCreationType, out var createdClass) &&
+                    if (_generics.Lookup(resolvedCreationType) is { } genericClass)
+                    {
+                        if (genericClass.Ctor is { } genericCtor)
+                        {
+                            _declarationNamespaces[genericCtor] = _classNamespaces[Definition(resolvedCreationType)];
+                            CheckMethodArguments(creation, creation.Args, genericCtor);
+                        }
+                        else CheckArguments(creation, creation.Args, []);
+                    }
+                    else if (_classDeclarations.TryGetValue(resolvedCreationType, out var createdClass) &&
                         createdClass.Ctor is { } ctor && creation.Args.Any(arg => arg is LambdaExpr))
                         CheckMethodArguments(creation, creation.Args, ctor);
                     else
@@ -1620,6 +1640,8 @@ public static partial class Checker
                         : null;
 
                 case ThisExpr:
+                    if (_currentClass is not null && _generics.Arity(_currentClass) != 0)
+                        return _currentClass + "<" + string.Join(",", _classDeclarations[_currentClass].TypeParameters) + ">";
                     return _currentClass;
 
                 case NumExpr number:
@@ -1805,7 +1827,7 @@ public static partial class Checker
         }
 
         private bool IsUserType(string? type) =>
-            type is not null && (_classes.Contains(type) || _interfaces.Contains(type) || _delegates.Contains(type));
+            type is not null && (_classes.Contains(Definition(type)) || _interfaces.Contains(type) || _delegates.Contains(type));
 
         private FnDecl? FindOperator(string? leftType, string? rightType, string op, IReadOnlyList<Expr> arguments)
         {
@@ -1926,7 +1948,7 @@ public static partial class Checker
             if (Warcraft3TypeHierarchy.IsAssignableFrom(actual, expected))
                 return true;
 
-            if (_classes.Contains(actual) && _classes.Contains(expected))
+            if (_classes.Contains(Definition(actual)) && _classes.Contains(expected))
             {
                 string? current = actual;
                 var visited = new HashSet<string>(StringComparer.Ordinal);
@@ -1934,12 +1956,12 @@ public static partial class Checker
                 {
                     if (current == expected)
                         return true;
-                    current = _classBaseTypes.GetValueOrDefault(current);
+                    current = _classBaseTypes.GetValueOrDefault(Definition(current));
                 }
             }
 
-            if (_classes.Contains(actual) && _interfaces.Contains(expected))
-                return ClassImplementsInterface(actual, expected);
+            if (_classes.Contains(Definition(actual)) && _interfaces.Contains(expected))
+                return ClassImplementsInterface(Definition(actual), expected);
 
             if (_interfaces.Contains(actual) && _interfaces.Contains(expected))
                 return InterfaceExtends(actual, expected);
@@ -1996,6 +2018,8 @@ public static partial class Checker
                 string classNamespace = _classNamespaces[classIdentity];
                 var bases = cls.BaseTypes ?? [];
                 var resolvedBases = bases.Select(type => ResolveQualifiedUserType(type, classNamespace)).ToList();
+                foreach (var parent in resolvedBases.Where(t => _generics.Arity(t) > 0))
+                    Add(1, 1, "error", $"generic base class {parent} пока не поддерживается");
                 var classBases = resolvedBases.Where(_classes.Contains).ToList();
                 var interfaceBases = resolvedBases.Where(_interfaces.Contains).ToList();
 
@@ -2084,7 +2108,7 @@ public static partial class Checker
                 string? current = classIdentity;
                 var visited = new HashSet<string>(StringComparer.Ordinal);
                 while (current is not null && visited.Add(current))
-                    current = _classBaseTypes.GetValueOrDefault(current);
+                    current = _classBaseTypes.GetValueOrDefault(Definition(current));
                 if (current is not null)
                     Add(1, 1, "error", $"class inheritance cycle detected at {current}");
             }
@@ -2133,7 +2157,7 @@ public static partial class Checker
                 if (_classMethods.TryGetValue(current, out var methods) &&
                     methods.TryGetValue(methodName, out method!))
                     return true;
-                current = _classBaseTypes.GetValueOrDefault(current);
+                current = _classBaseTypes.GetValueOrDefault(Definition(current));
             }
 
             method = null!;
@@ -2146,10 +2170,16 @@ public static partial class Checker
             var visited = new HashSet<string>(StringComparer.Ordinal);
             while (current is not null && visited.Add(current))
             {
+                if (_generics.Lookup(current)?.Methods.FirstOrDefault(m => m.Name == methodName) is { } bound)
+                {
+                    method = bound;
+                    _declarationNamespaces[method] = _classNamespaces[Definition(current)];
+                    return true;
+                }
                 if (_classMethods.TryGetValue(current, out var methods) &&
                     methods.TryGetValue(methodName, out method!))
                     return true;
-                current = _classBaseTypes.GetValueOrDefault(current);
+                current = _classBaseTypes.GetValueOrDefault(Definition(current));
             }
 
             method = null!;
@@ -2167,13 +2197,18 @@ public static partial class Checker
             var visited = new HashSet<string>(StringComparer.Ordinal);
             while (current is not null && visited.Add(current))
             {
+                if (_generics.Lookup(current)?.Fields.FirstOrDefault(f => f.Name == fieldName) is { } fieldMember)
+                {
+                    type = ResolveQualifiedUserType(fieldMember.Type, _classNamespaces[Definition(current)]);
+                    return true;
+                }
                 if (_classFields.TryGetValue(current, out var fields) &&
                     fields.TryGetValue(fieldName, out var fieldType))
                 {
                     type = ResolveQualifiedUserType(fieldType, _classNamespaces.GetValueOrDefault(current, _unit.Name));
                     return true;
                 }
-                current = _classBaseTypes.GetValueOrDefault(current);
+                current = _classBaseTypes.GetValueOrDefault(Definition(current));
             }
 
             type = null!;
@@ -2204,14 +2239,7 @@ public static partial class Checker
             return false;
         }
 
-        private string ResolveSignatureType(string type, string ns)
-        {
-            if (TryGetGenericArguments(type, out var generic, out var args))
-                return generic + "<" + string.Join(",", args.Select(arg => ResolveSignatureType(arg, ns))) + ">";
-            if (type.EndsWith("[]", StringComparison.Ordinal))
-                return ResolveSignatureType(type[..^2], ns) + "[]";
-            return ResolveQualifiedUserType(type, ns);
-        }
+        private string ResolveSignatureType(string type, string ns) => ResolveQualifiedUserType(type, ns);
 
         private IEnumerable<(string Name, string Signature)> GetInterfaceEvents(string interfaceName)
         {
@@ -2248,7 +2276,7 @@ public static partial class Checker
                 if (_classInterfaces.TryGetValue(current, out var interfaces))
                     foreach (string interfaceName in interfaces)
                         yield return interfaceName;
-                current = _classBaseTypes.GetValueOrDefault(current);
+                current = _classBaseTypes.GetValueOrDefault(Definition(current));
             }
         }
 
@@ -2305,6 +2333,14 @@ public static partial class Checker
 
         private string ResolveQualifiedUserType(string type, string? declaringNamespace = null)
         {
+            if (type.EndsWith("[]", StringComparison.Ordinal))
+                return ResolveQualifiedUserType(type[..^2], declaringNamespace) + "[]";
+            if (TryGetGenericArguments(type, out var generic, out var arguments))
+            {
+                string definition = IsBuiltin(generic) ? generic : ResolveQualifiedUserType(generic, declaringNamespace);
+                return definition + "<" + string.Join(",", arguments.Select(arg => ResolveQualifiedUserType(arg, declaringNamespace))) + ">";
+            }
+            if (_generics.IsParameter(_currentClass, type)) return type;
             type = NormalizeQualifiedTypeName(type);
             if (type.Contains('.', StringComparison.Ordinal))
             {
@@ -2339,16 +2375,18 @@ public static partial class Checker
                     "Dictionary" or "KeyValuePair" => 2,
                     "Action" => genericArguments.Count is >= 1 and <= 16 ? genericArguments.Count : -1,
                     "Func" => genericArguments.Count is >= 1 and <= 17 ? genericArguments.Count : -1,
-                    _ => -1
+                    _ => _generics.Arity(ResolveQualifiedUserType(genericName))
                 };
                 return expectedArity == genericArguments.Count &&
                        genericArguments.All(argument => IsKnownType(argument, allowVoid: false));
             }
+            if (_generics.IsParameter(_currentClass, baseType)) return true;
             if (baseType is "int" or "float" or "bool" or "string" or "Action")
                 return true;
             if (allowVoid && baseType == "void")
                 return true;
             string resolvedUserType = ResolveQualifiedUserType(baseType);
+            if (_generics.Arity(resolvedUserType) > 0) return false;
             if (_classes.Contains(resolvedUserType) || _interfaces.Contains(resolvedUserType) || _delegates.Contains(resolvedUserType))
                 return true;
             return _hasWarcraft3 &&
@@ -2360,32 +2398,6 @@ public static partial class Checker
             while (type.EndsWith("[]", StringComparison.Ordinal))
                 type = type[..^2];
             return type;
-        }
-
-        private static bool TryGetGenericArguments(string type, out string genericName, out List<string> arguments)
-        {
-            genericName = string.Empty;
-            arguments = [];
-            int open = type.IndexOf('<');
-            if (open <= 0 || !type.EndsWith(">", StringComparison.Ordinal))
-                return false;
-
-            genericName = type[..open];
-            string content = type[(open + 1)..^1];
-            int depth = 0;
-            int start = 0;
-            for (int i = 0; i < content.Length; i++)
-            {
-                if (content[i] == '<') depth++;
-                else if (content[i] == '>') depth--;
-                else if (content[i] == ',' && depth == 0)
-                {
-                    arguments.Add(content[start..i]);
-                    start = i + 1;
-                }
-            }
-            arguments.Add(content[start..]);
-            return arguments.All(argument => argument.Length > 0);
         }
 
         private static bool IsCollectionType(string type) =>

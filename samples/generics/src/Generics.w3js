@@ -1,0 +1,59 @@
+namespace Generics
+{
+    using Events;
+    using Bindings;
+    using Pooling;
+    using Results;
+
+    public class Pair<TKey, TValue>
+    {
+        public TKey Key { get; }
+        public TValue Value { get; }
+
+        public Pair(TKey key, TValue item)
+        {
+            Key = key;
+            Value = item;
+        }
+    }
+
+    public class Reading
+    {
+        public int Number { get; set; }
+    }
+
+    public Result<int> ParseReading(int number)
+    {
+        if (number < 0) return new Result<int>(0, "Negative reading");
+        return new Result<int>(number, "");
+    }
+
+    public Pool<Reading> CreatePool(int capacity)
+    {
+        return new Pool<Reading>(capacity, () => new Reading());
+    }
+
+    public ObservableValue<int> Observe(Action<int, int> report)
+    {
+        var state = new ObservableValue<int>(0);
+        state.Changed += report;
+        return state;
+    }
+
+    public void Publish(Action<string, int> receive)
+    {
+        var channel = new Signal<Pair<string, Result<int>>>();
+        Action<Pair<string, Result<int>>> show = pair => receive(pair.Key, pair.Value.ValueOr(-1));
+        channel.Subscribe(show);
+        channel.Emit(new Pair<string, Result<int>>("Room", ParseReading(20)));
+        channel.Emit(new Pair<string, Result<int>>("Floor", ParseReading(-2)));
+        channel.Unsubscribe(show);
+        channel.Emit(new Pair<string, Result<int>>("Ignored", ParseReading(7)));
+    }
+
+    public bool ReadFlag()
+    {
+        var result = new Result<bool>(false, "");
+        return result.ValueOr(true);
+    }
+}

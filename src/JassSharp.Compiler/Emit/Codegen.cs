@@ -1,3 +1,4 @@
+using static JassSharp.Syntax.GenericTypes;
 using JassSharp.Runtime;
 using JassSharp.Syntax;
 
@@ -6,6 +7,7 @@ namespace JassSharp.Emit;
 public sealed partial class Codegen
 {
     private readonly bool _headless;
+    private readonly GenericClasses _generics = new();
     private IReadOnlySet<AssignStmt> _subscriptions = null!;
     private bool _needsDelegateCache;
     private bool _needsObservable;
@@ -83,6 +85,7 @@ public sealed partial class Codegen
                     string identity = GetTypeIdentity(imported.Name, cls.Name);
                     _qualifiedClasses[NormalizeQualifiedTypeName(identity)] = identity;
                     _classNamespaces[identity] = imported.Name;
+                    _generics.Register(identity, cls);
                     _classFields[identity] = cls.Fields.ToDictionary(field => field.Name, field => field.Type, StringComparer.Ordinal);
                     _classBaseCandidates[identity] = cls.BaseTypes ?? [];
                     if (cls.Fields.Any(f => f.Property?.Getter is not null)) _customProperties.Add(identity);
@@ -142,6 +145,7 @@ public sealed partial class Codegen
             string identity = GetTypeIdentity(unit.Name, cls.Name);
             _qualifiedClasses[NormalizeQualifiedTypeName(identity)] = identity;
             _classNamespaces[identity] = unit.Name;
+            _generics.Register(identity, cls);
             _classFields[identity] = cls.Fields.ToDictionary(field => field.Name, field => field.Type, StringComparer.Ordinal);
             _classBaseCandidates[identity] = cls.BaseTypes ?? [];
             if (cls.Fields.Any(f => f.Property?.Getter is not null)) _customProperties.Add(identity);
@@ -1109,9 +1113,14 @@ end
         var visited = new HashSet<string>(StringComparer.Ordinal);
         while (current is not null && visited.Add(current))
         {
+            if (_generics.Lookup(current)?.Methods.FirstOrDefault(m => m.Name == methodName) is { } bound)
+            {
+                _methodNamespaces[bound] = _classNamespaces[Definition(current)];
+                return bound;
+            }
             if (_methods.TryGetValue(current + "." + methodName, out var method))
                 return method;
-            current = _classBaseIdentities.GetValueOrDefault(current);
+            current = _classBaseIdentities.GetValueOrDefault(Definition(current));
         }
         return null;
     }
@@ -1140,13 +1149,18 @@ end
         var visited = new HashSet<string>(StringComparer.Ordinal);
         while (current is not null && visited.Add(current))
         {
+            if (_generics.Lookup(current)?.Fields.FirstOrDefault(f => f.Name == fieldName) is { } field)
+            {
+                type = ResolveQualifiedTypeIdentity(field.Type, _classNamespaces[Definition(current)]);
+                return true;
+            }
             if (_classFields.TryGetValue(current, out var fields) &&
                 fields.TryGetValue(fieldName, out var fieldType))
             {
                 type = ResolveQualifiedTypeIdentity(fieldType, _classNamespaces.GetValueOrDefault(current));
                 return true;
             }
-            current = _classBaseIdentities.GetValueOrDefault(current);
+            current = _classBaseIdentities.GetValueOrDefault(Definition(current));
         }
         type = null!;
         return false;
@@ -1461,7 +1475,7 @@ end
 
     private string ResolveQualifiedClassLuaName(string typeName, string? declaringNamespace = null)
     {
-        string identity = ResolveQualifiedClassIdentity(typeName, declaringNamespace);
+        string identity = ResolveQualifiedClassIdentity(Definition(typeName), declaringNamespace);
         if (!_classNamespaces.TryGetValue(identity, out var namespaceName))
             return typeName;
         // Always use the stable symbol. A module is emitted independently and cannot
@@ -1549,7 +1563,11 @@ end
         if (typeName.EndsWith("[]", StringComparison.Ordinal))
             return ResolveQualifiedTypeIdentity(typeName[..^2], declaringNamespace) + "[]";
         if (TryGetGenericArguments(typeName, out var genericName, out var arguments))
-            return genericName + "<" + string.Join(",", arguments.Select(argument => ResolveQualifiedTypeIdentity(argument, declaringNamespace))) + ">";
+        {
+            string definition = IsBuiltin(genericName) ? genericName : ResolveQualifiedClassIdentity(genericName, declaringNamespace);
+            return definition + "<" + string.Join(",", arguments.Select(argument => ResolveQualifiedTypeIdentity(argument, declaringNamespace))) + ">";
+        }
+        if (_generics.IsParameter(_classIdentity, typeName)) return typeName;
 
         string delegateIdentity = ResolveQualifiedDelegateIdentity(typeName, declaringNamespace);
         if (delegateIdentity != typeName || _delegateDeclarations.ContainsKey(delegateIdentity))
@@ -1676,7 +1694,8 @@ end
         // Built-in generic collection operations.
         if (c.Callee is MemberExpr collectionMember &&
             RecvType(collectionMember.Object) is { } collectionType &&
-            TryGetGenericArguments(collectionType, out var collectionName, out _))
+            TryGetGenericArguments(collectionType, out var collectionName, out _) &&
+            collectionName is "ObservableCollection" or "List" or "Queue" or "Stack" or "Dictionary")
         {
             var collection = EmitExpr(collectionMember.Object);
             var args = c.Args.Select(EmitExpr).ToList();
@@ -1967,32 +1986,6 @@ end
 
     private static bool IsGenericType(string type, string name) =>
         TryGetGenericArguments(type, out var genericName, out _) && genericName == name;
-
-    private static bool TryGetGenericArguments(string type, out string genericName, out List<string> arguments)
-    {
-        genericName = string.Empty;
-        arguments = [];
-        int open = type.IndexOf('<');
-        if (open <= 0 || !type.EndsWith(">", StringComparison.Ordinal))
-            return false;
-
-        genericName = type[..open];
-        string content = type[(open + 1)..^1];
-        int depth = 0;
-        int start = 0;
-        for (int i = 0; i < content.Length; i++)
-        {
-            if (content[i] == '<') depth++;
-            else if (content[i] == '>') depth--;
-            else if (content[i] == ',' && depth == 0)
-            {
-                arguments.Add(content[start..i]);
-                start = i + 1;
-            }
-        }
-        arguments.Add(content[start..]);
-        return arguments.All(argument => argument.Length > 0);
-    }
 
     private static bool TryParseInt32Literal(string text, out int value)
     {

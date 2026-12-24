@@ -1,0 +1,47 @@
+namespace Pooling
+{
+    // Capacity limits idle entries. The caller resets each item before returning it.
+    public class Pool<T>
+    {
+        private Func<T> _create;
+        private Stack<T> _available;
+        private Dictionary<T, bool> _stored;
+        public int Capacity { get; }
+        public int Count => _available.Count;
+
+        public Pool(int capacity, Func<T> create)
+        {
+            if (capacity < 0) capacity = 0;
+            Capacity = capacity;
+            _create = create;
+            _available = new Stack<T>();
+            _stored = new Dictionary<T, bool>();
+        }
+
+        public T Rent()
+        {
+            if (_available.Count == 0)
+            {
+                Func<T> create = _create;
+                return create();
+            }
+            T item = _available.Pop();
+            _stored.Remove(item);
+            return item;
+        }
+
+        public bool Return(T item)
+        {
+            if (item == null || _available.Count >= Capacity) return false;
+            if (!_stored.TryAdd(item, true)) return false;
+            _available.Push(item);
+            return true;
+        }
+
+        public void Clear()
+        {
+            _available = new Stack<T>();
+            _stored = new Dictionary<T, bool>();
+        }
+    }
+}

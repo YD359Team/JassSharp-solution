@@ -1,0 +1,6 @@
+{
+  "mode": "headless",
+  "entry": "src/Generics.w3js",
+  "output": "bin/Generics.lua",
+  "strictUnknownCalls": true
+}

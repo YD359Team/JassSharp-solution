@@ -85,4 +85,14 @@ namespace Events
             }
         }
     }
+
+    // Subscribers share the same snapshot rules as user-defined events.
+    public class Signal<T>
+    {
+        public event Action<T> Raised;
+
+        public void Subscribe(Action<T> handler) { Raised += handler; }
+        public void Unsubscribe(Action<T> handler) { Raised -= handler; }
+        public void Emit(T item) { Raised(item); }
+    }
 }

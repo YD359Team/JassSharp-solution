@@ -26,7 +26,10 @@ public sealed record FieldDecl(string Type, string Name, bool IsArray = false)
 public sealed record PropertyDecl(List<Stmt>? Getter, List<Stmt>? Setter, bool HasSetter,
     bool PrivateSetter, int Line, int Col);
 public sealed record ParamDecl(string Type, string Name);
-public sealed record ClassDecl(string Name, List<FieldDecl> Fields, FnDecl? Ctor, List<FnDecl> Methods, List<string>? BaseTypes = null);
+public sealed record ClassDecl(string Name, List<FieldDecl> Fields, FnDecl? Ctor, List<FnDecl> Methods, List<string>? BaseTypes = null)
+{
+    public List<string> TypeParameters { get; init; } = [];
+}
 public sealed record InterfaceDecl(string Name, List<string> BaseInterfaces, List<FnDecl> Methods)
 {
     public List<FieldDecl> Events { get; init; } = [];

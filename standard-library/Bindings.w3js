@@ -52,4 +52,24 @@ namespace Bindings
             }
         }
     }
+
+    public class ObservableValue<T>
+    {
+        public event Action<T, T> Changed;
+        private T _value;
+
+        public ObservableValue(T initial) { _value = initial; }
+
+        public T Value
+        {
+            get => _value;
+            set
+            {
+                if (_value == value) return;
+                T previous = _value;
+                _value = value;
+                Changed(previous, value);
+            }
+        }
+    }
 }

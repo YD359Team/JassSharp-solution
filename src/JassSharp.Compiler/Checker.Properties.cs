@@ -54,6 +54,7 @@ public static partial class Checker
                 return false;
             }
             var visited = new HashSet<string>(StringComparer.Ordinal);
+            type = GenericTypes.Definition(type);
             while (type is not null && visited.Add(type) && _classDeclarations.TryGetValue(type, out var cls))
             {
                 if (cls.Fields.FirstOrDefault(f => f.Name == name) is { } found)

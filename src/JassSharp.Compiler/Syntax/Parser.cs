@@ -120,6 +120,22 @@ public sealed class Parser(List<Token> tokens)
     private ClassDecl ParseClass(HashSet<string> classAttrs)
     {
         var name = Eat(TokKind.Id).Text;
+        var typeParameters = new List<string>();
+        if (Accept("<"))
+        {
+            if (GenericTypes.IsBuiltin(name))
+                throw new ParseException($"имя {name} занято встроенным типом", Peek.Line, Peek.Col);
+            do
+            {
+                var parameter = Eat(TokKind.Id);
+                if (parameter.Text == name || typeParameters.Contains(parameter.Text) ||
+                    TypeNames.Contains(parameter.Text) || GenericTypes.IsBuiltin(parameter.Text))
+                    throw new ParseException($"недопустимый или повторный параметр типа {parameter.Text}", parameter.Line, parameter.Col);
+                typeParameters.Add(parameter.Text);
+            }
+            while (Accept(","));
+            Expect(">");
+        }
         var baseTypes = new List<string>();
         if (Accept(":"))
         {
@@ -209,7 +225,7 @@ public sealed class Parser(List<Token> tokens)
                 fields.Add(new FieldDecl(type, id, isArray));
             }
         }
-        return new ClassDecl(name, fields, ctor, methods, baseTypes);
+        return new ClassDecl(name, fields, ctor, methods, baseTypes) { TypeParameters = typeParameters };
     }
 
     private FieldDecl ParseProperty(string type, Token name, bool contract = false)
@@ -396,7 +412,7 @@ public sealed class Parser(List<Token> tokens)
                 "Dictionary" or "KeyValuePair" => 2,
                 "Action" => arguments.Count is >= 1 and <= 16 ? arguments.Count : -1,
                 "Func" => arguments.Count is >= 1 and <= 17 ? arguments.Count : -1,
-                _ => -1
+                _ => arguments.Count // User class arity depends on imports and is checked after parsing.
             };
             if (expectedArity < 0)
                 throw new ParseException(
