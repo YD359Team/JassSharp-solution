@@ -3,7 +3,7 @@ using JassSharp.Syntax;
 
 namespace JassSharp.Emit;
 
-public sealed class Codegen
+public sealed partial class Codegen
 {
     private readonly bool _headless;
     private IReadOnlySet<AssignStmt> _subscriptions = null!;
@@ -74,6 +74,7 @@ public sealed class Codegen
                     _interfaceNamespaces[identity] = imported.Name;
                     _interfaceMethods[identity] = contract.Methods.ToDictionary(method => method.Name, StringComparer.Ordinal);
                     _interfaceBases[identity] = contract.BaseInterfaces;
+                    _interfaceProperties[identity] = contract.Properties;
                     foreach (var method in contract.Methods) _methodNamespaces[method] = imported.Name;
                 }
 
@@ -84,6 +85,7 @@ public sealed class Codegen
                     _classNamespaces[identity] = imported.Name;
                     _classFields[identity] = cls.Fields.ToDictionary(field => field.Name, field => field.Type, StringComparer.Ordinal);
                     _classBaseCandidates[identity] = cls.BaseTypes ?? [];
+                    if (cls.Fields.Any(f => f.Property?.Getter is not null)) _customProperties.Add(identity);
                     foreach (var method in cls.Methods)
                     {
                         if (method.Operator is { } op)
@@ -131,6 +133,7 @@ public sealed class Codegen
             _interfaceNamespaces[identity] = unit.Name;
             _interfaceMethods[identity] = contract.Methods.ToDictionary(method => method.Name, StringComparer.Ordinal);
             _interfaceBases[identity] = contract.BaseInterfaces;
+            _interfaceProperties[identity] = contract.Properties;
             foreach (var method in contract.Methods) _methodNamespaces[method] = unit.Name;
         }
 
@@ -141,6 +144,7 @@ public sealed class Codegen
             _classNamespaces[identity] = unit.Name;
             _classFields[identity] = cls.Fields.ToDictionary(field => field.Name, field => field.Type, StringComparer.Ordinal);
             _classBaseCandidates[identity] = cls.BaseTypes ?? [];
+            if (cls.Fields.Any(f => f.Property?.Getter is not null)) _customProperties.Add(identity);
             foreach (var m in cls.Methods)
             {
                 if (m.Operator is { } op)
@@ -422,6 +426,8 @@ end
         if (_classBaseStableSymbols.TryGetValue(_classIdentity, out var baseClassName))
             Line($"setmetatable({cls.Name}, {{ __index = {baseClassName} }})");
 
+        _currentMethodIsStatic = false;
+        EmitProperties(cls);
         var constructor = cls.Ctor;
         var constructorParameters = constructor?.Params ?? [];
         _currentMethodIsStatic = false;
@@ -432,7 +438,15 @@ end
             Line($"{baseClassName}.__init(self)");
         foreach (var field in cls.Fields.Where(field => field.IsEvent))
             Line($"self.{field.Name} = __jasssharp_event()");
-        foreach (var field in cls.Fields.Where(field => field.IsArray))
+        foreach (var field in cls.Fields.Where(field => field.Property is { Getter: null }))
+        {
+            string? initial = field.Type switch
+            {
+                "int" => "0", "float" => "0.0", "bool" => "false", "string" => "\"\"", _ => null
+            };
+            if (initial is not null) Line($"self.{field.Name} = {initial}");
+        }
+        foreach (var field in cls.Fields.Where(field => field.IsArray && field.Property?.Getter is null))
             Line($"self.{field.Name} = {{}}");
         if (constructor is not null)
             EmitStmts(constructor.Body.Where(statement => statement is not ReturnStmt).ToList());
@@ -671,6 +685,12 @@ end
                 case AssignStmt a when _subscriptions.Contains(a) && a.Value is BinaryExpr operation:
                     var subscribe = operation.Op == "+" ? "add" : "remove";
                     Line($"{EmitExpr(a.Target)}:{subscribe}({EmitExpr(operation.Right)})");
+                    break;
+                case AssignStmt { Target: MemberExpr member, Value: BinaryExpr binary }
+                    when ReferenceEquals(member, binary.Left) && member.Object is not (NameExpr or ThisExpr) &&
+                         RecvType(member.Object) is { } receiverType &&
+                         (TryGetClassField(receiverType, member.Name, out _) || InterfacePropertyType(receiverType, member.Name) is not null):
+                    EmitCompoundMember(member, binary, receiverType);
                     break;
                 case AssignStmt a:
                     EmitAssign(a.Target, a.Value);
@@ -1210,6 +1230,9 @@ end
         if (TryGetClassField(receiverType, expression.Name, out var fieldType))
             return fieldType;
 
+        if (InterfacePropertyType(receiverType, expression.Name) is { } propertyType)
+            return propertyType;
+
         var member = NativeTable.Find(receiverType, expression.Name);
         return member is null ? null : GetNativeReturnType(member.Read);
     }
@@ -1612,7 +1635,7 @@ end
             };
         }
 
-        if (m.Name == "Length")
+        if (m.Name == "Length" && (receiverType is null || (!TryGetClassField(receiverType, m.Name, out _) && InterfacePropertyType(receiverType, m.Name) is null)))
         {
             if (receiverType == "string")
                 return $"utf8.len({receiver})";

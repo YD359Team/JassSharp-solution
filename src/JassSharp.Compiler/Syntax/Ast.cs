@@ -20,12 +20,17 @@ public sealed record ConstDecl(string Type, string Name, Expr Value);
 public sealed record FieldDecl(string Type, string Name, bool IsArray = false)
 {
     public bool IsEvent { get; init; }
+    public PropertyDecl? Property { get; init; }
 }
+// Null bodies denote automatic accessors. A missing setter is distinct from an automatic one.
+public sealed record PropertyDecl(List<Stmt>? Getter, List<Stmt>? Setter, bool HasSetter,
+    bool PrivateSetter, int Line, int Col);
 public sealed record ParamDecl(string Type, string Name);
 public sealed record ClassDecl(string Name, List<FieldDecl> Fields, FnDecl? Ctor, List<FnDecl> Methods, List<string>? BaseTypes = null);
 public sealed record InterfaceDecl(string Name, List<string> BaseInterfaces, List<FnDecl> Methods)
 {
     public List<FieldDecl> Events { get; init; } = [];
+    public List<FieldDecl> Properties { get; init; } = [];
 }
 public sealed record DelegateDecl(string ReturnType, string Name, List<ParamDecl> Params);
 public sealed record EnumMember(string Name, Expr? Value);

@@ -197,6 +197,12 @@ public sealed class Parser(List<Token> tokens)
                 Expect(")");
                 methods.Add(new FnDecl(type, id, ps, ParseMethodBody(type), attrs, isStatic));
             }
+            else if (Check("{") || Check("=>"))
+            {
+                if (isStatic)
+                    throw new ParseException("static-свойства не поддерживаются", memberToken.Line, memberToken.Col);
+                fields.Add(ParseProperty(type, memberToken));
+            }
             else
             {
                 Accept(";");
@@ -204,6 +210,65 @@ public sealed class Parser(List<Token> tokens)
             }
         }
         return new ClassDecl(name, fields, ctor, methods, baseTypes);
+    }
+
+    private FieldDecl ParseProperty(string type, Token name, bool contract = false)
+    {
+        List<Stmt>? getter = null, setter = null;
+        bool hasGetter = false, hasSetter = false, privateSetter = false;
+        if (!contract && Check("=>"))
+        {
+            getter = ParseMethodBody(type);
+            hasGetter = true;
+        }
+        else
+        {
+            Expect("{");
+            while (!Accept("}"))
+            {
+                var start = Peek;
+                bool restricted = AcceptId("private");
+                if (AcceptId("get") && !restricted && !hasGetter)
+                {
+                    hasGetter = true;
+                    if (!Accept(";"))
+                    {
+                        if (contract) throw new ParseException("interface: ожидалось get;", start.Line, start.Col);
+                        getter = ParseMethodBody(type);
+                    }
+                }
+                else if (AcceptId("set") && !hasSetter && !(contract && restricted))
+                {
+                    hasSetter = true;
+                    privateSetter = restricted;
+                    if (!Accept(";"))
+                    {
+                        if (contract) throw new ParseException("interface: ожидалось set;", start.Line, start.Col);
+                        if (Accept("=>"))
+                        {
+                            var statement = ParseStmt();
+                            if (statement is not (AssignStmt or ExprStmt { Expr: CallExpr }))
+                                throw new ParseException("set => ожидает присваивание или вызов", start.Line, start.Col);
+                            setter = [statement];
+                        }
+                        else
+                        {
+                            Expect("{");
+                            setter = ParseBlock();
+                        }
+                    }
+                }
+                else throw new ParseException("свойство: ожидался неповторяющийся get или set", start.Line, start.Col);
+            }
+        }
+        if (!hasGetter)
+            throw new ParseException($"свойство {name.Text} требует get", name.Line, name.Col);
+        if (hasSetter && (getter is null) != (setter is null))
+            throw new ParseException("get и set должны оба иметь тело или оба быть автоматическими", name.Line, name.Col);
+        return new FieldDecl(type, name.Text, type.EndsWith("[]", StringComparison.Ordinal))
+        {
+            Property = new PropertyDecl(getter, setter, hasSetter, privateSetter, name.Line, name.Col)
+        };
     }
 
     private List<Stmt> ParseMethodBody(string returnType)
@@ -255,6 +320,7 @@ public sealed class Parser(List<Token> tokens)
         Expect("{");
         var methods = new List<FnDecl>();
         var events = new List<FieldDecl>();
+        var properties = new List<FieldDecl>();
         while (!Accept("}"))
         {
             if (Peek.Kind == TokKind.Eof)
@@ -263,7 +329,13 @@ public sealed class Parser(List<Token> tokens)
             SkipVis();
             if (TryParseEvent(events, false)) continue;
             string returnType = ParseTypeName();
-            string methodName = Eat(TokKind.Id).Text;
+            var member = Eat(TokKind.Id);
+            if (Check("{"))
+            {
+                properties.Add(ParseProperty(returnType, member, contract: true));
+                continue;
+            }
+            string methodName = member.Text;
             Expect("(");
             var parameters = ParseParams();
             Expect(")");
@@ -271,7 +343,7 @@ public sealed class Parser(List<Token> tokens)
             methods.Add(new FnDecl(returnType, methodName, parameters, []));
         }
 
-        return new InterfaceDecl(name, baseInterfaces, methods) { Events = events };
+        return new InterfaceDecl(name, baseInterfaces, methods) { Events = events, Properties = properties };
     }
 
     private static string OperatorIdentifier(string op) => op switch
@@ -457,10 +529,9 @@ public sealed class Parser(List<Token> tokens)
             Expect("(");
             var c = ParseExpr();
             Expect(")");
-            Expect("{");
-            var then = ParseBlock();
+            List<Stmt> then = Accept("{") ? ParseBlock() : [ParseStmt()];
             List<Stmt>? els = null;
-            if (CheckId("else")) { Eat(TokKind.Id); Expect("{"); els = ParseBlock(); }
+            if (AcceptId("else")) els = Accept("{") ? ParseBlock() : [ParseStmt()];
             return new IfStmt(c, then, els);
         }
         if (CheckId("do"))

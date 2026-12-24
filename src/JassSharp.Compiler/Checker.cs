@@ -5,7 +5,7 @@ namespace JassSharp;
 
 public sealed record Diagnostic(int Line, int Col, string Severity, string Message, string? File = null);
 
-public static class Checker
+public static partial class Checker
 {
     public static List<Diagnostic> Check(
         NsUnit unit,
@@ -19,7 +19,7 @@ public static class Checker
         return analyzer.Diagnostics;
     }
 
-    private sealed class Analyzer
+    private sealed partial class Analyzer
     {
         private readonly NsUnit _unit;
         private readonly string? _file;
@@ -102,6 +102,7 @@ public static class Checker
                 _typeSymbols.Add((identity, unit.Name, contract.Name, "interface"));
                 _interfaces.Add(identity); _qualifiedInterfaces[identity] = identity;
                 _interfaceNamespaces[identity] = unit.Name; _interfaceDeclarations[identity] = contract;
+                foreach (var field in contract.Properties) _propertyNames.Add(field.Name);
                 foreach (var field in contract.Events) _eventNames.Add(field.Name);
                 foreach (var method in contract.Methods) _declarationNamespaces[method] = unit.Name;
             }
@@ -118,6 +119,7 @@ public static class Checker
                 foreach (var field in cls.Fields)
                 {
                     _classFields[identity][field.Name] = field.Type;
+                    if (field.Property is not null) _propertyNames.Add(field.Name);
                     if (field.IsEvent) _eventNames.Add(field.Name);
                 }
                 foreach (var method in cls.Methods)
@@ -213,6 +215,8 @@ public static class Checker
 
             foreach (var contract in _unit.Interfaces ?? [])
             {
+                foreach (var field in contract.Properties)
+                    ValidateDeclaredType(field.Type, field.Property!.Line, field.Property.Col, allowVoid: false);
                 foreach (var field in contract.Events)
                 {
                     ValidateDeclaredType(field.Type, 1, 1, allowVoid: false);
@@ -242,7 +246,13 @@ public static class Checker
                 foreach (var field in cls.Fields)
                     ValidateDeclaredType(field.Type, 1, 1, allowVoid: false);
                 _currentClass = GetTypeIdentity(_unit.Name, cls.Name);
-                if (cls.Ctor is not null) CheckFunction(cls.Ctor, _currentClass);
+                CheckPropertyBodies(cls);
+                if (cls.Ctor is not null)
+                {
+                    _inConstructor = true;
+                    CheckFunction(cls.Ctor, _currentClass);
+                    _inConstructor = false;
+                }
                 foreach (var method in cls.Methods) CheckFunction(method, _currentClass);
             }
 
@@ -570,6 +580,7 @@ public static class Checker
                         TryGetGenericArguments(propertyOwner, out var container, out _) &&
                         (container == "CollectionChange" || container == "ObservableCollection"))
                         Add(property.Line, property.Col, "error", $"{container}.{property.Name} доступно только для чтения");
+                    CheckPropertyWrite(assignment.Target);
                     CheckExpression(assignment.Target);
                     var targetType = InferType(assignment.Target);
                     CheckExpression(assignment.Value, targetType);
@@ -774,6 +785,8 @@ public static class Checker
             }
             var previousReturn = _expectedReturnType;
             var previousLoopDepth = _loopDepth;
+            bool previousConstructor = _inConstructor;
+            _inConstructor = false;
             _expectedReturnType = expectedReturn ?? "?";
             _loopDepth = 0;
             CheckStatements(body);
@@ -786,6 +799,7 @@ public static class Checker
             }
             _expectedReturnType = previousReturn;
             _loopDepth = previousLoopDepth;
+            _inConstructor = previousConstructor;
             PopScope();
         }
 
@@ -1148,6 +1162,10 @@ public static class Checker
                         (TryResolveQualifiedEnumMember(qualifiedMember, out _) ||
                          TryResolveQualifiedGlobal(qualifiedMember, out _)))
                         break;
+                    if (_propertyNames.Contains(member.Name) && InferType(member.Object) is null &&
+                        TryGetQualifiedName(member.Object, out var staticOwner) &&
+                        FindProperty(ResolveQualifiedUserType(staticOwner), member.Name, out _, out _))
+                        Add(member.Line, member.Col, "error", $"свойство {member.Name} требует экземпляр класса");
                     CheckExpression(member.Object);
                     if (InferType(member.Object) is { } receiverType &&
                         !HasMember(receiverType, member.Name))
@@ -1953,6 +1971,7 @@ public static class Checker
                     Add(1, 1, "error", $"interface {contract.Name} declares duplicate method {duplicate.Key}");
 
                 var methodNames = GetInterfaceMethods(contractIdentity).Select(m => m.Name).ToHashSet(StringComparer.Ordinal);
+                CheckPropertyContracts(contractIdentity, contract, methodNames);
                 foreach (var group in GetInterfaceEvents(contractIdentity).GroupBy(e => e.Name, StringComparer.Ordinal))
                 {
                     if (methodNames.Contains(group.Key) || group.Select(e => e.Signature).Distinct(StringComparer.Ordinal).Count() > 1)
@@ -2001,6 +2020,15 @@ public static class Checker
 
             foreach (var (classIdentity, cls) in _classDeclarations)
             {
+                if (_classBaseTypes.GetValueOrDefault(classIdentity) is { } parentType)
+                {
+                    foreach (var member in cls.Fields.Select(f => f.Name).Concat(cls.Methods.Select(m => m.Name)))
+                        if (FindProperty(parentType, member, out _, out _))
+                            Add(1, 1, "error", $"class {cls.Name} hides inherited property {member}");
+                    foreach (var field in cls.Fields.Where(f => f.Property is not null))
+                        if (TryGetClassField(parentType, field.Name, out _))
+                            Add(1, 1, "error", $"property {cls.Name}.{field.Name} hides inherited field");
+                }
                 foreach (var duplicate in cls.Fields.GroupBy(field => field.Name, StringComparer.Ordinal)
                              .Where(group => group.Count() > 1))
                     Add(1, 1, "error", $"class {cls.Name} declares duplicate field {duplicate.Key}");
@@ -2020,6 +2048,7 @@ public static class Checker
 
                 foreach (string interfaceName in GetImplementedInterfaces(classIdentity))
                 {
+                    CheckPropertyImplementation(classIdentity, interfaceName);
                     foreach (var required in GetInterfaceEvents(interfaceName).Distinct())
                     {
                         if (!TryResolveClassEvent(classIdentity, required.Name, out _, out var eventType) ||
@@ -2129,6 +2158,11 @@ public static class Checker
 
         private bool TryGetClassField(string className, string fieldName, out string type)
         {
+            if (_interfaces.Contains(className) && FindProperty(className, fieldName, out var owner, out var field))
+            {
+                type = PropertyType(owner, field);
+                return true;
+            }
             string? current = className;
             var visited = new HashSet<string>(StringComparer.Ordinal);
             while (current is not null && visited.Add(current))

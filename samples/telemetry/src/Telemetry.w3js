@@ -2,27 +2,56 @@ namespace Telemetry
 {
     using Bindings;
 
-    public class Gauge : INotifyPropertyChanged
+    public interface IReading : INotifyPropertyChanged
+    {
+        float Value { get; set; }
+    }
+
+    public class Sensor
+    {
+        public string Name { get; set; }
+        public bool Enabled { get; set; }
+        public bool Paused => !Enabled;
+    }
+
+    public class Gauge : Sensor, IReading
     {
         public event Action<string> PropertyChanged;
+        public float Initial { get; }
+        public int Changes { get; private set; }
+        public float Delta => Value - Initial;
         private float _value;
 
-        public Gauge(float initial) { _value = initial; }
-        public float Value() => _value;
-
-        public void SetValue(float next)
+        public Gauge(float initial)
         {
-            if (_value == next) { return; }
-            _value = next;
-            PropertyChanged(nameof(this.Value));
+            Initial = initial;
+            _value = initial;
         }
 
+        public float Value
+        {
+            get => _value;
+            set
+            {
+                if (_value == value) return;
+                _value = value;
+                Changes++;
+                PropertyChanged(nameof(Value));
+            }
+        }
+
+        public void SetValue(float next) { Value = next; }
         public void RefreshAll() { PropertyChanged(""); }
     }
 
-    public PropertyBinding BindGauge(Gauge gauge, Action<float> render)
+    public PropertyBinding BindGauge(IReading gauge, Action<float> render)
     {
-        return new PropertyBinding(gauge, nameof(gauge.Value), () => render(gauge.Value()));
+        return new PropertyBinding(gauge, nameof(gauge.Value), () => render(gauge.Value));
+    }
+
+    public void Calibrate(Func<IReading> active, float adjustment)
+    {
+        active().Value += adjustment;
     }
 
     // The host owns the input stream, clock and output device.
