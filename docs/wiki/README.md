@@ -2,6 +2,9 @@
 
 ## 0.3.0 preview
 
+- [Обобщённые классы и переносимые модули](ru/generics.md)
+- [Generic classes and portable modules](en/generics.md)
+
 - [События и наблюдаемые коллекции](ru/events.md)
 - [Events and observable collections](en/events.md)
 

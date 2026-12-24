@@ -184,6 +184,12 @@ export function indexSource(uri: string, text: string): Source | undefined {
             if (owner.kind === "namespace" && (keyword === "class" || keyword === "interface" || keyword === "enum") && id(i + 1)) {
                 const n = i + 1;
                 i += 2;
+                const typeStart = i;
+                if (keyword === "class" && at(i) === "<") {
+                    const after = typeEnd(n);
+                    if (after > i) i = after;
+                }
+                const parameters = join(typeStart, i);
                 const bases: string[] = [];
                 while ([":", ","].includes(at(i)) && id(i + 1)) {
                     const next = dotted(i + 1);
@@ -192,7 +198,7 @@ export function indexSource(uri: string, text: string): Source | undefined {
                 }
                 const body = at(i) === "{";
                 const last = body ? pairs.get(i) ?? limit : i - 1;
-                const child = decl(keyword, first, n, last, bases.length ? ": " + bases.join(", ") : "");
+                const child = decl(keyword, first, n, last, parameters + (bases.length ? ": " + bases.join(", ") : ""));
                 child.bases = bases;
                 owner.children.push(child);
                 if (body) members(child, i + 1, last);

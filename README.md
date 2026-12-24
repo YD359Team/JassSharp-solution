@@ -16,6 +16,8 @@ JASS# — язык с C#-подобным синтаксисом для разр
 
 ## 0.3.0 в разработке
 
+[Обобщённые классы](docs/wiki/ru/generics.md) позволяют хранить и передавать типизированные данные. Модули `Signal<T>`, `Pool<T>`, `Result<T>` и `ObservableValue<T>` работают в обоих режимах. [Автономный пример](samples/generics/src/Generics.w3js) передаёт показания через `Signal<Pair<string, Result<int>>>`.
+
 [Свойства](docs/wiki/ru/language-reference.md#свойства) работают в `headless` и `wc3`. В [примере с датчиком](samples/telemetry/src/Telemetry.w3js) присваивание `gauge.Value = 25` вызывает сеттер и уведомляет подписчиков об изменении. В VS Code используйте сниппет `prop` для автосвойства или `propnotify` для свойства с уведомлением.
 
 [События и наблюдаемые коллекции](docs/wiki/ru/events.md) · `event`, `+=`, `-=`, `ObservableCollection<T>`

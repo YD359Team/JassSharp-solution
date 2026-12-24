@@ -203,7 +203,7 @@ Built-in generic collections:
 - Dictionary<TKey, TValue> — key/value dictionary.
 - KeyValuePair<TKey, TValue> — key/value pair used when iterating a Dictionary.
 
-These are built-in compiler and standard-library implementations; user-defined generic classes are not currently supported. See [Collections](../../collections.md).
+See [built-in collections](../../collections.md) and [user-defined generic classes](generics.md).
 
 ## Operators and numbers
 

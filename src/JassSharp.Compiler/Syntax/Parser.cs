@@ -4,6 +4,7 @@ public sealed class Parser(List<Token> tokens)
 {
     private int _i;
     private int _secondGenericClose = -1;
+    private List<string>? _classTypeParameters;
     private Token Peek => _i == _secondGenericClose
         ? tokens[_i] with { Text = ">", Col = tokens[_i].Col + 1 }
         : tokens[_i];
@@ -136,6 +137,7 @@ public sealed class Parser(List<Token> tokens)
             while (Accept(","));
             Expect(">");
         }
+        _classTypeParameters = typeParameters;
         var baseTypes = new List<string>();
         if (Accept(":"))
         {
@@ -225,6 +227,7 @@ public sealed class Parser(List<Token> tokens)
                 fields.Add(new FieldDecl(type, id, isArray));
             }
         }
+        _classTypeParameters = null;
         return new ClassDecl(name, fields, ctor, methods, baseTypes) { TypeParameters = typeParameters };
     }
 
@@ -534,7 +537,8 @@ public sealed class Parser(List<Token> tokens)
             tokens[nameIndex + 1].Kind == TokKind.Sym && tokens[nameIndex + 1].Text == "(")
             return false;
 
-        return isQualifiedType || TypeNames.Contains(Peek.Text) || char.IsUpper(Peek.Text[0]);
+        return isQualifiedType || TypeNames.Contains(Peek.Text) || _classTypeParameters?.Contains(Peek.Text) == true ||
+               char.IsUpper(Peek.Text[0]);
     }
 
     private Stmt ParseStmt()

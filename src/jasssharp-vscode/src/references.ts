@@ -80,7 +80,7 @@ export class References {
     private receiver(value: Binding): Binding | undefined {
         if (["class", "interface", "enum"].includes(value.node.kind)) return value;
         if (!["local", "parameter", "field", "property"].includes(value.node.kind)) return undefined;
-        const type = value.node.detail.split(" ").pop()!;
+        const type = value.node.detail.split(" ").pop()!.split("<")[0];
         return this.global(value.source, type);
     }
 

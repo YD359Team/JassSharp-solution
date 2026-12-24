@@ -1,3 +1,4 @@
+import { constructedType, createdType, specializeType } from "./genericTypes";
 import { tokenize } from "./symbolIndex";
 import * as vscode from "vscode";
 import { execFile } from "child_process";
@@ -43,6 +44,7 @@ interface VariableInfo {
 }
 
 interface ClassInfo {
+    typeParameters: string[];
     name: string;
     start: number;
     bodyStart: number;
@@ -71,6 +73,29 @@ const KEYWORDS = new Set([
 
 const PRIMITIVE_TYPES = new Set(["void", "int", "integer", "float", "real", "bool", "boolean", "string", "code"]);
 const STANDARD_LIBRARY_MEMBERS: Record<string, Array<{ name: string; ret: string; kind: "Method" | "Property" | "Event"; parameters: string[] }>> = {
+    Signal: [
+        { name: "Raised", ret: "Action<T>", kind: "Event", parameters: [] },
+        { name: "Subscribe", ret: "void", kind: "Method", parameters: ["Action<T> handler"] },
+        { name: "Unsubscribe", ret: "void", kind: "Method", parameters: ["Action<T> handler"] },
+        { name: "Emit", ret: "void", kind: "Method", parameters: ["T item"] }
+    ],
+    Pool: [
+        { name: "Rent", ret: "T", kind: "Method", parameters: [] },
+        { name: "Return", ret: "bool", kind: "Method", parameters: ["T item"] },
+        { name: "Clear", ret: "void", kind: "Method", parameters: [] },
+        { name: "Capacity", ret: "int", kind: "Property", parameters: [] },
+        { name: "Count", ret: "int", kind: "Property", parameters: [] }
+    ],
+    Result: [
+        { name: "Value", ret: "T", kind: "Property", parameters: [] },
+        { name: "Error", ret: "string", kind: "Property", parameters: [] },
+        { name: "IsSuccess", ret: "bool", kind: "Property", parameters: [] },
+        { name: "ValueOr", ret: "T", kind: "Method", parameters: ["T fallback"] }
+    ],
+    ObservableValue: [
+        { name: "Value", ret: "T", kind: "Property", parameters: [] },
+        { name: "Changed", ret: "Action<T, T>", kind: "Event", parameters: [] }
+    ],
     ObservableCollection: [
         { name: "CollectionChanged", ret: "Action<CollectionChange<T>>", kind: "Event", parameters: [] },
         { name: "Count", ret: "int", kind: "Property", parameters: [] },
@@ -373,10 +398,11 @@ const STANDARD_LIBRARY_MEMBERS: Record<string, Array<{ name: string; ret: string
 const DECLARATION_STOPWORDS = new Set(["namespace", "using", "class", "enum", "const", "public", "private", "static", "new", "this", "if", "else", "do", "while", "for", "return", "break", "true", "false", "null", "var", "in", "is", "as", "get", "set"]);
 
 function standardMembers(type: string) {
-    const match = /^(ObservableCollection|CollectionChange)<(.+)>$/.exec(type);
-    if (!match) return STANDARD_LIBRARY_MEMBERS[type] ?? [];
-    const specialize = (value: string) => value.replace(/\bT\b/g, match[2]);
-    return STANDARD_LIBRARY_MEMBERS[match[1]].map(m => ({
+    const { name, args } = constructedType(type);
+    const members = STANDARD_LIBRARY_MEMBERS[name] ?? [];
+    if (args.length !== 1) return members;
+    const specialize = (value: string) => specializeType(value, ["T"], args);
+    return members.map(m => ({
         ...m, ret: specialize(m.ret), parameters: m.parameters.map(specialize)
     }));
 }
@@ -577,6 +603,7 @@ function readClasses(text: string, includeInterfaces = false): ClassInfo[] {
         const open = (match.index ?? 0) + match[0].lastIndexOf("{");
         result.push({
             name: match[1],
+            typeParameters: /<([\w,\s]+)>/.exec(match[0])?.[1].split(",").map(t => t.trim()) ?? [],
             start: match.index ?? 0,
             bodyStart: open + 1,
             bodyEnd: findMatchingBrace(text, open)
@@ -588,7 +615,7 @@ function readClasses(text: string, includeInterfaces = false): ClassInfo[] {
 function readFunctions(text: string, classes = readClasses(text)): FunctionInfo[] {
     const result: FunctionInfo[] = [];
     const source = maskNonCode(text);
-    const re = /\b([A-Za-z_]\w*(?:<[^>]+>)?)\s+([A-Za-z_]\w*)\s*\(([^()]*)\)\s*(?=\{|;)/g;
+    const re = /\b([A-Za-z_]\w*(?:\.\w+)*(?:<[\w.,<>\[\] \t]+>)?(?:\[\])*)\s+([A-Za-z_]\w*)\s*\(([^()]*)\)\s*(?=\{|;|=>)/g;
 
     for (const match of source.matchAll(re)) {
         const start = match.index ?? 0;
@@ -675,10 +702,10 @@ function readVariables(text: string, classes = readClasses(text), functions = re
     const result: VariableInfo[] = [];
     const source = maskNonCode(text);
     const classNames = new Set(classes.map(c => c.name));
-    const typePattern = /\b([A-Za-z_]\w*(?:<[\w.\[\]]+>)?(?:\[\])*)\s+([A-Za-z_]\w*)\s*(?==|;|,|\)|\bin\b)/g;
+    const typePattern = /\b([A-Za-z_]\w*(?:\.\w+)*(?:<[\w.,<>\[\] \t]+>)?(?:\[\])*)\s+([A-Za-z_]\w*)\s*(?==|;|,|\)|\bin\b)/g;
 
     for (const match of source.matchAll(typePattern)) {
-        const type = match[1];
+        const type = match[1].replace(/\s+/g, "");
         const name = match[2];
         const offset = (match.index ?? 0) + match[0].lastIndexOf(name);
         if (DECLARATION_STOPWORDS.has(type) || name === "this" || name === "true" || name === "false") continue;
@@ -693,7 +720,7 @@ function readVariables(text: string, classes = readClasses(text), functions = re
     for (const fn of functions) {
         if (fn.bodyStart === undefined || fn.bodyEnd === undefined) continue;
         for (const parameter of fn.parameters) {
-            const match = /^\s*([A-Za-z_]\w*(?:\[\])*)\s+([A-Za-z_]\w*)/.exec(parameter);
+            const match = /^\s*([A-Za-z_]\w*(?:\.\w+)*(?:<[\w.,<>\[\] \t]+>)?(?:\[\])*)\s+([A-Za-z_]\w*)/.exec(parameter);
             if (!match) continue;
             const fnText = text.slice(fn.offset);
             const paren = fnText.indexOf("(");
@@ -701,7 +728,7 @@ function readVariables(text: string, classes = readClasses(text), functions = re
             if (paren < 0 || parameterTextOffset < 0) continue;
             const paramOffset = fn.offset + paren + 1 + parameterTextOffset + parameter.indexOf(match[2]);
             parameterVariables.push({
-                name: match[2], type: match[1], offset: paramOffset, isParameter: true,
+                name: match[2], type: match[1].replace(/\s+/g, ""), offset: paramOffset, isParameter: true,
                 scopeStart: fn.bodyStart, scopeEnd: fn.bodyEnd
             });
         }
@@ -803,8 +830,8 @@ function readVariables(text: string, classes = readClasses(text), functions = re
 
         const initializer = declaration.initializer;
         let inferred: string | undefined;
-        const creation = /^new\s+([A-Za-z_]\w*(?:<[\w.\[\]]+>)?(?:\[\])*)/.exec(initializer);
-        if (creation) inferred = creation[1];
+        const creation = createdType(initializer);
+        if (creation) inferred = creation;
         else if (/^(?:true|false)$/.test(initializer)) inferred = "bool";
         else if (/^null$/.test(initializer)) inferred = undefined;
         else if (/^["']/.test(initializer)) inferred = "string";
@@ -825,6 +852,15 @@ function readVariables(text: string, classes = readClasses(text), functions = re
 
             const identifier = /^([A-Za-z_]\w*)$/.exec(initializer);
             if (identifier) inferred = knownTypes.get(identifier[1]);
+
+            if (!inferred) {
+                const access = /^([A-Za-z_]\w*)\.([A-Za-z_]\w*)(?:\([^()]*\))?$/.exec(initializer);
+                const receiver = access && knownTypes.get(access[1]);
+                if (access && receiver) {
+                    inferred = customMembersFor(text, receiver).find(m => m.name === access[2])?.type ??
+                        standardMembers(receiver).find(m => m.name === access[2])?.ret;
+                }
+            }
 
             if (!inferred) {
                 const call = /^([A-Za-z_]\w*)\s*\(/.exec(initializer);
@@ -891,7 +927,7 @@ function readClassMembers(text: string, classInfo: ClassInfo): Array<{ name: str
             result.push({ name: "Dispose", type: "void", kind: "Method", parameters: [] });
         }
     }
-    const re = /\b(?:public\s+|private\s+|static\s+|const\s+)*([A-Za-z_]\w*)\s+([A-Za-z_]\w*)\s*(\(([^()]*)\))?/g;
+    const re = /\b(?:public\s+|private\s+|static\s+|const\s+)*([A-Za-z_]\w*(?:\.\w+)*(?:<[\w.,<>\[\] \t]+>)?(?:\[\])*)\s+([A-Za-z_]\w*)\s*(\(([^()]*)\))?/g;
     for (const match of body.matchAll(re)) {
         const matchOffset = match.index ?? 0;
         if (depthAt[matchOffset] !== 0 || DECLARATION_STOPWORDS.has(match[1])) continue;
@@ -904,6 +940,16 @@ function readClassMembers(text: string, classInfo: ClassInfo): Array<{ name: str
         });
     }
     return result;
+}
+
+function customMembersFor(text: string, type: string) {
+    const { name, args } = constructedType(type);
+    const info = readClasses(text, true).find(c => c.name === name);
+    if (!info) return [];
+    const bind = (value: string) => specializeType(value, info.typeParameters, args);
+    return readClassMembers(text, info).map(member => ({
+        ...member, type: bind(member.type), parameters: member.parameters.map(bind)
+    }));
 }
 
 function getCurrentClass(text: string, offset: number): ClassInfo | undefined {
@@ -951,11 +997,8 @@ function inferExpressionType(expression: string, documentText: string, offset: n
     const expr = expression.trim().replace(/^\(+|\)+$/g, "");
     if (!expr) return undefined;
     if (expr === "this") return getCurrentClass(documentText, offset)?.name;
-    const observable = /^new\s+(ObservableCollection<[\w.\[\]]+>)/.exec(expr);
-    if (observable) return observable[1];
-    const newArray = /^new\s+([A-Za-z_]\w*(?:\[\])+)$/.exec(expr);
-    if (newArray) return newArray[1];
-    if (/^new\s+([A-Za-z_]\w*)/.test(expr)) return /^new\s+([A-Za-z_]\w*)/.exec(expr)?.[1];
+    const creation = createdType(expr);
+    if (creation) return creation;
     if (/^\d+\.\d/.test(expr)) return "float";
     if (/^\d/.test(expr)) return "int";
     if (/^"/.test(expr)) return "string";
@@ -994,9 +1037,8 @@ function inferExpressionType(expression: string, documentText: string, offset: n
             type = nativeMember.ret;
             continue;
         }
-        const classInfo = readClasses(documentText, true).find(c => c.name === type);
-        const customMember = classInfo && readClassMembers(documentText, classInfo).find(m => m.name === memberName);
-        type = customMember?.type;
+        const custom = customMembersFor(documentText, type).find(m => m.name === memberName);
+        type = custom?.type ?? standardMembers(type).find(m => m.name === memberName)?.ret;
     }
     return type;
 }
@@ -1069,7 +1111,7 @@ function collectLiveAssignmentDiagnostics(document: vscode.TextDocument): vscode
 }
 
 function areEditorTypesCompatible(actual: string, expected: string): boolean {
-    if (actual === expected || actual === "null") return true;
+    if (actual.replace(/\s+/g, "") === expected.replace(/\s+/g, "") || actual === "null") return true;
     return expected === "float" && actual === "int";
 }
 
@@ -1229,8 +1271,7 @@ export function registerLanguageFeatures(context: vscode.ExtensionContext): void
                     return items;
                 }
 
-                const classInfo = readClasses(fullText, true).find(c => c.name === receiverType);
-                const custom = classInfo ? readClassMembers(fullText, classInfo) : [];
+                const custom = customMembersFor(fullText, receiverType);
                 const standard = standardMembers(receiverType);
                 if (hasWarcraft3Using(fullText) && HANDLE_TYPES.has(receiverType.toLowerCase())) {
                     addCompletion(items, seen, "HandleId", vscode.CompletionItemKind.Property,
@@ -1329,7 +1370,7 @@ export function registerLanguageFeatures(context: vscode.ExtensionContext): void
             for (const operator of BITWISE_OPERATORS)
                 addCompletion(items, seen, operator.token, vscode.CompletionItemKind.Operator,
                     operator.detail, range, "08", new vscode.SnippetString(`${operator.token} $0`), operator.documentation);
-            for (const generic of ["ObservableCollection", "CollectionChange", "Action", "Func"])
+            for (const generic of ["ObservableCollection", "CollectionChange", "Action", "Func", "Signal", "Pool", "Result", "ObservableValue"])
                 addCompletion(items, seen, generic, vscode.CompletionItemKind.Class, "JASS# callback or collection type", range, "06");
             for (const keyword of KEYWORDS)
                 addCompletion(items, seen, keyword, vscode.CompletionItemKind.Keyword, "JASS# keyword", range, "09");
@@ -1354,6 +1395,9 @@ export function registerLanguageFeatures(context: vscode.ExtensionContext): void
             const native = hasWarcraft3 ? nativeByName.get(call.name) : undefined;
             const member = hasWarcraft3 ? MEMBERS.find(m => m.name === call.name && m.kind === "Method") : undefined;
             const ownerType = call.owner && (inferExpressionType(call.owner, text, document.offsetAt(position)) ?? call.owner);
+            const customMember = ownerType
+                ? customMembersFor(text, ownerType).find(m => m.name === call.name && m.kind === "Method")
+                : undefined;
             const standardMember = ownerType
                 ? standardMembers(ownerType).find(m => m.name === call.name && m.kind === "Method")
                 : undefined;
@@ -1361,7 +1405,10 @@ export function registerLanguageFeatures(context: vscode.ExtensionContext): void
             let parameters: string[];
             let documentation = "";
 
-            if (functionInfo) {
+            if (customMember) {
+                parameters = customMember.parameters;
+                label = `${ownerType}.${customMember.name}(${parameters.join(", ")}) : ${customMember.type}`;
+            } else if (functionInfo) {
                 label = signatureFromFunction(functionInfo);
                 parameters = functionInfo.parameters;
             } else if (native) {

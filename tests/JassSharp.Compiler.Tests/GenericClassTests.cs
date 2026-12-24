@@ -38,7 +38,7 @@ public sealed class GenericClassTests
             """);
         Assert.DoesNotContain(Checker.Check(unit, implicitWarcraft3: !headless, strictUnknownCalls: true), d => d.Severity == "error");
         var lua = new Codegen(headless).Emit(unit);
-        Assert.Single(lua.Split('\n').Where(line => line.StartsWith("function Box.new(")));
+        Assert.Single(lua.Split('\n'), line => line.StartsWith("function Box.new("));
         Assert.Contains("number:Set(9)", lua);
         Assert.DoesNotContain("Box<", lua);
     }
@@ -81,6 +81,26 @@ public sealed class GenericClassTests
             """);
         Assert.DoesNotContain(Checker.Check(app, imports: [lib], implicitWarcraft3: false, strictUnknownCalls: true),
             d => d.Severity == "error");
+    }
+
+    [Theory]
+    [InlineData("class Factory<T> { T Make() => new T(); }", "Func<T>")]
+    [InlineData("class Factory<T> { void Run(T item) { item.Unknown(); } }", "Unknown")]
+    [InlineData("class Factory<T> { int Run(T item) => item.Id; }", "Id")]
+    [InlineData("class Pair<A,B> { } void Run(Pair<int> pair) { }", "ожидает 2")]
+    public void ReportsGenericDiagnostics(string code, string fragment)
+    {
+        var unit = Parse("namespace Demo { " + code + " }");
+        Assert.Contains(Checker.Check(unit, implicitWarcraft3: false),
+            d => d.Severity == "error" && d.Message.Contains(fragment));
+    }
+
+    [Fact]
+    public void TypeArgumentsRespectWarcraftVisibility()
+    {
+        var unit = Parse("namespace Demo { " + Box + " void Run(Box<unit> target) { } }");
+        Assert.Contains(Checker.Check(unit, implicitWarcraft3: false), d => d.Severity == "error");
+        Assert.DoesNotContain(Checker.Check(unit, implicitWarcraft3: true), d => d.Severity == "error");
     }
 
     [Fact]

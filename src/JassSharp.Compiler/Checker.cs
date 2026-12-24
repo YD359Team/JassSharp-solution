@@ -549,16 +549,8 @@ public static partial class Checker
                         declaredType = "?";
                     }
 
-                    if (declaredType != "?" && !IsKnownType(declaredType, allowVoid: false))
-                    {
-                        string resolvedType = ResolveQualifiedUserType(declaredType);
-                        if (resolvedType.StartsWith("?ambiguous:", StringComparison.Ordinal))
-                            Add(variable.Line, variable.Col, "error",
-                                $"неоднозначный тип {declaredType}: имя доступно из нескольких namespace; укажите полное имя");
-                        else
-                            Add(variable.Line, variable.Col, "error",
-                                $"неизвестный тип {declaredType}; для типов Warcraft III добавьте using Warcraft3");
-                    }
+                    if (declaredType != "?")
+                        ValidateDeclaredType(declaredType, variable.Line, variable.Col, allowVoid: false);
 
                     Declare(variable.Name, declaredType, variable.Line, variable.Col);
                     break;
@@ -1152,7 +1144,7 @@ public static partial class Checker
                     {
                         string baseType = StripArrayRanks(creation.Type);
                         if (baseType.Contains('<') || _generics.Arity(resolvedCreationType) != 0)
-                            Add(creation.Line, creation.Col, "error", $"недопустимые параметры типа {creation.Type}");
+                            ValidateDeclaredType(creation.Type, creation.Line, creation.Col, allowVoid: false);
                         else if (NativeCatalog.Types.Contains(baseType) || NativeTable.Constructors.ContainsKey(baseType))
                             Add(creation.Line, creation.Col, "error",
                                 $"тип {baseType} доступен только после using Warcraft3");
@@ -1190,7 +1182,7 @@ public static partial class Checker
                     if (InferType(member.Object) is { } receiverType &&
                         !HasMember(receiverType, member.Name))
                     {
-                        string severity = member.Name == "HandleId" ? "error" : "warning";
+                        string severity = member.Name == "HandleId" || _generics.IsParameter(_currentClass, receiverType) ? "error" : "warning";
                         Add(member.Line, member.Col, severity,
                             $"тип {receiverType} не содержит члена {member.Name}");
                     }
@@ -1534,7 +1526,7 @@ public static partial class Checker
                 }
                 else if (nativeMember is null)
                 {
-                    Add(member.Line, member.Col, _strictUnknownCalls ? "error" : "warning",
+                    Add(member.Line, member.Col, _strictUnknownCalls || _generics.IsParameter(_currentClass, receiverType) ? "error" : "warning",
                         $"тип {receiverType} не содержит метода {member.Name}");
                 }
             }
@@ -2477,8 +2469,13 @@ public static partial class Checker
         {
             if (!IsKnownType(type, allowVoid))
             {
-                string resolved = ResolveQualifiedUserType(type);
-                if (resolved.StartsWith("?ambiguous:", StringComparison.Ordinal))
+                string resolved = ResolveQualifiedUserType(StripArrayRanks(type));
+                string definition = Definition(resolved);
+                int arity = _generics.Arity(definition);
+                int supplied = TryGetGenericArguments(resolved, out _, out var args) ? args.Count : 0;
+                if (arity != 0 && arity != supplied)
+                    Add(line, col, "error", $"тип {definition} ожидает {arity} параметр(а) типа, получено {supplied}");
+                else if (resolved.StartsWith("?ambiguous:", StringComparison.Ordinal))
                     Add(line, col, "error", $"неоднозначный тип {type}: имя доступно из нескольких namespace; укажите полное имя");
                 else
                     Add(line, col, "error",

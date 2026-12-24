@@ -8,6 +8,9 @@ Versions follow Semantic Versioning.
 ## [Unreleased]
 
 ### Added
+- User-defined generic classes with invariant type arguments, typed constructors, instance members, events and nested type substitution. Lua shares one implementation per class.
+- Portable Signal<T>, Pool<T>, Result<T> and ObservableValue<T> modules. CI runs a standalone example with nested messages and pooled objects.
+- VS Code generic class navigation, type argument substitution for completions and signature help.
 - Instance and interface properties with automatic storage, expression and block accessors, private setters, computed values and constructor initialization of get-only auto-properties.
 - Single-statement if/else branches, VS Code property navigation, prop and propnotify snippets, and a headless property binding example.
 - Interface event contracts, INotifyPropertyChanged and disposable one-way PropertyBinding with a standalone telemetry example.
