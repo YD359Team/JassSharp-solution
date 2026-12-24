@@ -77,6 +77,21 @@ public sealed class PropertyTests
             d => d.Severity == "error" && d.Message.Contains(message));
     }
 
+    [Fact]
+    public void CompoundAssignmentPreservesReceiverAndUserLocals()
+    {
+        var unit = Parse("""
+            class Meter { int Value { get; set; } }
+            void Add(Func<Meter> current, int __jasssharp_receiver) {
+                current().Value += __jasssharp_receiver;
+            }
+            """);
+        Assert.DoesNotContain(Checker.Check(unit), d => d.Severity == "error");
+        var lua = new Codegen().Emit(unit);
+        Assert.Equal(1, lua.Split("current()").Length - 1);
+        Assert.Contains("local __jasssharp_receiver_ = current()", lua);
+    }
+
     [Theory]
     [InlineData("int P { set; }")]
     [InlineData("int P { get; get; }")]

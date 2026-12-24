@@ -120,6 +120,48 @@ Parameterized base constructors are not automatically invoked from derived const
 
 See [Classes and interfaces](../../classes-and-interfaces.md).
 
+## Properties
+
+The 0.3.0 preview supports instance properties in both modes. An auto-property stores its value on each instance. Use an expression or a `get` block to compute a result. In a `set` block, `value` holds the incoming value.
+
+~~~csharp
+public interface IStats
+{
+    int Health { get; set; }
+}
+
+public class Hero : IStats
+{
+    public event Action<string> PropertyChanged;
+    public string Name { get; set; }
+    public int Changes { get; private set; }
+    public bool Alive => Health > 0;
+    private int _health;
+
+    public int Health
+    {
+        get => _health;
+        set
+        {
+            if (_health == value) return;
+            _health = value;
+            Changes++;
+            PropertyChanged(nameof(Health));
+        }
+    }
+}
+~~~
+
+Assigning `hero.Health = 20` increments the counter and raises an event only when health changes. A compound assignment such as `hero.Health += 5` reads and writes the property. A function returning the receiver runs once.
+
+- An auto-property with `{ get; }` allows assignment only to the current instance inside the declaring constructor. Computed properties without setters are read-only.
+- `private set` restricts writes to the declaring class. An interface requiring `get; set;` needs a matching property with an accessible setter. A field cannot satisfy a property contract.
+- Numeric auto-properties default to zero, `bool` to `false` and `string` to the empty string. Each instance gets its own arrays. Object references start as `null`.
+- The JASS# compiler enforces write restrictions. Lua code has direct access to auto-property storage. Custom accessors also run on access from Lua.
+- Both accessors must be automatic or both must supply bodies. Expression forms include `get => expression;` and `set => _field = value;`. Static and write-only properties are unsupported.
+
+The VS Code snippet `propnotify` expects the class to declare the `PropertyChanged` event. In the [standalone example](../../../samples/telemetry/src/Telemetry.w3js) this event updates a [binding](events.md).
+
 ## Destructors
 
 ~~~csharp

@@ -504,5 +504,29 @@
       "}"
     ],
     "description": "Полный модуль одной способности: rawcode, spell-класс, обработчик SPELL_EFFECT и регистрация триггера"
+  },
+  "Automatic property": {
+    "prefix": "prop",
+    "body": [
+      "public ${1:int} ${2:Value} { get; set; }$0"
+    ],
+    "description": "Автосвойство экземпляра"
+  },
+  "Observable property": {
+    "prefix": "propnotify",
+    "body": [
+      "private ${1:int} ${2:_value};",
+      "public ${1} ${3:Value}",
+      "{",
+      "    get => ${2};",
+      "    set",
+      "    {",
+      "        if (${2} == value) return;",
+      "        ${2} = value;",
+      "        PropertyChanged(nameof(${3}));",
+      "    }",
+      "}$0"
+    ],
+    "description": "Свойство с уведомлением через объявленное в классе событие PropertyChanged"
   }
 }

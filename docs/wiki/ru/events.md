@@ -45,12 +45,12 @@ items.Clear();
 
 Подключите `using Bindings;`. Интерфейс `INotifyPropertyChanged` объявляет `event Action<string> PropertyChanged;`. Реализующий класс объявляет событие с той же сигнатурой и сам сообщает об изменении. Через интерфейс можно подписаться и отписаться. Вызвать событие может только класс, в котором оно объявлено.
 
-В [примере с датчиком](../../../samples/telemetry/src/Telemetry.w3js) метод `SetValue` сравнивает показания, записывает новое значение и вызывает `PropertyChanged(nameof(this.Value))`. Аргумент `render` передаёт приложение на Lua.
+В [примере с датчиком](../../../samples/telemetry/src/Telemetry.w3js) сеттер свойства `Value` сравнивает показания, записывает новое значение и вызывает `PropertyChanged(nameof(Value))`. Аргумент `render` передаёт приложение на Lua.
 
 ~~~csharp
-public PropertyBinding BindGauge(Gauge gauge, Action<float> render)
+public PropertyBinding BindGauge(IReading gauge, Action<float> render)
 {
-    return new PropertyBinding(gauge, nameof(gauge.Value), () => render(gauge.Value()));
+    return new PropertyBinding(gauge, nameof(gauge.Value), () => render(gauge.Value));
 }
 ~~~
 

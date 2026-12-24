@@ -8,6 +8,8 @@ Versions follow Semantic Versioning.
 ## [Unreleased]
 
 ### Added
+- Instance and interface properties with automatic storage, expression and block accessors, private setters, computed values and constructor initialization of get-only auto-properties.
+- Single-statement if/else branches, VS Code property navigation, prop and propnotify snippets, and a headless property binding example.
 - Interface event contracts, INotifyPropertyChanged and disposable one-way PropertyBinding with a standalone telemetry example.
 - Typed UnitEvents for death, damage, hero levels, spell casts and effects. Slider, edit box and checkbox events include the triggering player and value. Failed registrations clean up their triggers and can be retried.
 - Instance events with Action or named void delegates, ordered snapshot dispatch, duplicate subscriptions and removal by bound method identity.

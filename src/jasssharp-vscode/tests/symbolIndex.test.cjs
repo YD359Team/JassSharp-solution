@@ -107,3 +107,26 @@ test("interfaces distinguish event contracts from methods returning native event
     ]);
     assert.equal(members[0].detail, "Action<string>");
 });
+
+test("properties keep complete ranges without leaking accessor locals into the class", () => {
+    const text = `namespace Model {
+        interface IRead { int Value { get; } }
+        class Sensor : IRead {
+            public string Name { get; private set; }
+            int Value { get { int temp = 1; return temp; } }
+            bool Ready => Value > 0;
+            List<int> Samples { get; set; }
+            void Reset() {}
+        }
+    }`;
+    const [contract, sensor] = indexSource("test", text).root.children;
+    assert.equal(contract.children[0].kind, "property");
+    assert.deepEqual(sensor.children.map(d => [d.kind, d.name]), [
+        ["property", "Name"], ["property", "Value"], ["property", "Ready"],
+        ["property", "Samples"], ["method", "Reset"]
+    ]);
+    assert.equal(sensor.children[1].children[0].name, "temp");
+    const ready = sensor.children[2];
+    assert.equal(text.slice(ready.start, ready.end), "bool Ready => Value > 0;");
+    assert.equal(sensor.children[3].detail, "List<int>");
+});

@@ -88,10 +88,16 @@ The checker verifies:
 
 Interfaces are compile-time contracts. They do not generate Lua tables or runtime interface objects. A variable typed as an interface contains the implementing class instance; calls are emitted as ordinary Lua instance calls.
 
+## Instance properties and events in 0.3.0
+
+Interfaces can require properties and events. A property implementation must match its declared type and provide every required accessor. A field or a private setter cannot satisfy a writable property contract. Events require a matching void delegate. Clients can subscribe and unsubscribe through the interface.
+
+See [property examples](wiki/en/language-reference.md#properties) and [event bindings](wiki/en/events.md).
+
 ## Current limitations
 
 - No multiple class inheritance.
-- No default interface method bodies, properties, events, generic interfaces or explicit interface implementation.
+- No default interface method bodies, generic interfaces or explicit interface implementation.
 - No `abstract`, `virtual`, `override` or `sealed` modifiers yet.
 - Base constructors must be parameterless; explicit `base(args)` chaining is not supported yet.
 - Access modifiers are parsed for existing syntax compatibility but are not yet enforced as a complete C# accessibility model.

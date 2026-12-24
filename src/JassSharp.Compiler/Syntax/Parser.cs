@@ -228,7 +228,7 @@ public sealed class Parser(List<Token> tokens)
             {
                 var start = Peek;
                 bool restricted = AcceptId("private");
-                if (AcceptId("get") && !restricted && !hasGetter)
+                if (!restricted && !hasGetter && AcceptId("get"))
                 {
                     hasGetter = true;
                     if (!Accept(";"))
@@ -237,7 +237,7 @@ public sealed class Parser(List<Token> tokens)
                         getter = ParseMethodBody(type);
                     }
                 }
-                else if (AcceptId("set") && !hasSetter && !(contract && restricted))
+                else if (!hasSetter && !(contract && restricted) && AcceptId("set"))
                 {
                     hasSetter = true;
                     privateSetter = restricted;

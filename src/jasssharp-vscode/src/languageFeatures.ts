@@ -879,6 +879,11 @@ function readClassMembers(text: string, classInfo: ClassInfo): Array<{ name: str
         if (depthAt[match.index ?? 0] === 0)
             result.push({ name: match[2], type: match[1], kind: "Event", parameters: [] });
     }
+    const properties = /\b([A-Za-z_]\w*(?:\.\w+)*(?:<[\w.,<>\[\] ]+>)?(?:\[\])*)\s+([A-Za-z_]\w*)\s*(?=\{|=>)/g;
+    for (const match of body.matchAll(properties)) {
+        if (depthAt[match.index ?? 0] === 0)
+            result.push({ name: match[2], type: match[1], kind: "Property", parameters: [] });
+    }
     const destructor = /~([A-Za-z_]\w*)\s*\(\s*\)/g;
     for (const match of body.matchAll(destructor)) {
         const matchOffset = match.index ?? 0;
@@ -989,7 +994,7 @@ function inferExpressionType(expression: string, documentText: string, offset: n
             type = nativeMember.ret;
             continue;
         }
-        const classInfo = readClasses(documentText).find(c => c.name === type);
+        const classInfo = readClasses(documentText, true).find(c => c.name === type);
         const customMember = classInfo && readClassMembers(documentText, classInfo).find(m => m.name === memberName);
         type = customMember?.type;
     }

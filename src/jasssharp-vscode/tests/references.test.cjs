@@ -79,3 +79,15 @@ test("foreach variable scope excludes the collection expression and the next sta
     assert.equal(at(0, "values;").uses.length, 2);
     assert.equal(at(0, "values in").uses.length, 1);
 });
+
+test("property chains and nameof resolve to inherited properties", () => {
+    const { at } = project(`namespace Model {
+        class Base { int Value { get; set; } }
+        class Sensor : Base { string Label => nameof(Value); }
+        class Panel { Sensor Current { get; set; } void Reset() { this.Current.Value = 0; } }
+    }`);
+    const value = at(0, "Value {");
+    assert.equal(value.node.kind, "property");
+    assert.equal(at(0, "Value ="), value);
+    assert.equal(at(0, "Value)"), value);
+});

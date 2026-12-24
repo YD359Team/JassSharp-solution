@@ -1022,7 +1022,7 @@ public static partial class Checker
                 {
                     if (!field.IsEvent) return false;
                     owner = type;
-                    signature = ResolveEventType(field.Type, _classNamespaces[type]);
+                    signature = ResolveSignatureType(field.Type, _classNamespaces[type]);
                     return true;
                 }
                 type = _classBaseTypes.GetValueOrDefault(type);
@@ -1914,7 +1914,7 @@ public static partial class Checker
         private bool IsCompatible(string actual, string expected)
         {
             if (actual.StartsWith("Action<", StringComparison.Ordinal) && expected.StartsWith("Action<", StringComparison.Ordinal))
-                return ResolveEventType(actual, _unit.Name) == ResolveEventType(expected, _unit.Name);
+                return ResolveSignatureType(actual, _unit.Name) == ResolveSignatureType(expected, _unit.Name);
             actual = ResolveQualifiedUserType(actual);
             expected = ResolveQualifiedUserType(expected);
             if (actual == expected || actual == "null")
@@ -2204,12 +2204,12 @@ public static partial class Checker
             return false;
         }
 
-        private string ResolveEventType(string type, string ns)
+        private string ResolveSignatureType(string type, string ns)
         {
             if (TryGetGenericArguments(type, out var generic, out var args))
-                return generic + "<" + string.Join(",", args.Select(arg => ResolveEventType(arg, ns))) + ">";
+                return generic + "<" + string.Join(",", args.Select(arg => ResolveSignatureType(arg, ns))) + ">";
             if (type.EndsWith("[]", StringComparison.Ordinal))
-                return ResolveEventType(type[..^2], ns) + "[]";
+                return ResolveSignatureType(type[..^2], ns) + "[]";
             return ResolveQualifiedUserType(type, ns);
         }
 
@@ -2217,7 +2217,7 @@ public static partial class Checker
         {
             foreach (var (ns, contract) in InterfaceHierarchy(interfaceName))
                 foreach (var field in contract.Events)
-                    yield return (field.Name, ResolveEventType(field.Type, ns));
+                    yield return (field.Name, ResolveSignatureType(field.Type, ns));
         }
 
         private IEnumerable<FnDecl> GetInterfaceMethods(string interfaceName) =>

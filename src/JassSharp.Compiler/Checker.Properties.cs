@@ -35,7 +35,7 @@ public static partial class Checker
         }
 
         private string PropertyType(string owner, FieldDecl field) =>
-            ResolveEventType(field.Type, _interfaceNamespaces.GetValueOrDefault(owner) ?? _classNamespaces[owner]);
+            ResolveSignatureType(field.Type, _interfaceNamespaces.GetValueOrDefault(owner) ?? _classNamespaces[owner]);
 
         private bool FindProperty(string? type, string name, out string owner, out FieldDecl field)
         {

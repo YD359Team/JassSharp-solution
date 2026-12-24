@@ -62,7 +62,7 @@ export function tokenize(text: string): LexToken[] {
 }
 
 export type Kind = "namespace" | "class" | "interface" | "enum" | "enumMember" | "delegate" |
-    "function" | "method" | "constructor" | "event" | "field" | "constant" | "parameter" | "local";
+    "function" | "method" | "constructor" | "event" | "property" | "field" | "constant" | "parameter" | "local";
 
 export interface Declaration {
     kind: Kind;
@@ -225,6 +225,14 @@ export function indexSource(uri: string, text: string): Source | undefined {
                 item.detail = "(" + signature + ")" + (detail ? " · " + detail : "");
                 if (block) variables(item, body + 1, last, false);
                 owner.children.push(item);
+                i = last + 1;
+            } else if ((owner.kind === "class" || owner.kind === "interface") && id(n) &&
+                       (at(after) === "{" || (at(after) === "=" && at(after + 1) === ">"))) {
+                const block = at(after) === "{";
+                const last = block ? pairs.get(after) ?? limit : terminator(after, limit, ";");
+                const property = decl("property", first, n, last, detail);
+                if (block) variables(property, after + 1, last, false);
+                owner.children.push(property);
                 i = last + 1;
             } else if (id(n) && n > i && [";", "=", "}", ""].includes(at(after))) {
                 const last = at(after) === "=" ? terminator(after, limit, ";") : at(after) === ";" ? after : n;

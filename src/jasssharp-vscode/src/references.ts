@@ -79,7 +79,7 @@ export class References {
 
     private receiver(value: Binding): Binding | undefined {
         if (["class", "interface", "enum"].includes(value.node.kind)) return value;
-        if (!["local", "parameter", "field"].includes(value.node.kind)) return undefined;
+        if (!["local", "parameter", "field", "property"].includes(value.node.kind)) return undefined;
         const type = value.node.detail.split(" ").pop()!;
         return this.global(value.source, type);
     }
@@ -125,7 +125,7 @@ export class References {
                     target = this.global(source, qualified);
                 }
             } else if (!target && !keywords.has(name)) {
-                const local = fn?.node.children.filter(v => v.name === name &&
+                const local = (container.node.kind === "property" ? container : fn)?.node.children.filter(v => v.name === name &&
                     v.scopeStart! <= start && start < v.scopeEnd!).pop();
                 const isType = text(i - 1) === "new" || named.has(tokens[i + 1]?.start);
                 if (!isType && local) target = this.byNode.get(local);

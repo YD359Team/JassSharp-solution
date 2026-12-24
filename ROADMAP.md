@@ -20,7 +20,8 @@ The [sensor example](samples/telemetry/src/Telemetry.w3js) accepts ordinary Lua 
 - [x] Infer parameters from callback signatures and support expression lambdas.
 - [ ] Share semantic analysis between the compiler and editor. Preserve source locations during lowering.
 - [ ] Introduce user-defined generics. Start with a typed signal and a reusable pool as acceptance examples.
-- [ ] Add properties, base constructor arguments, overload resolution and collection initializers.
+- [x] Add instance properties, interface contracts and accessor support in the editor.
+- [ ] Add base constructor arguments, overload resolution and collection initializers.
 - [ ] Design typed Lua imports and exports with explicit naming. Test integration with an existing host module.
 - [ ] Evaluate multiple return values, destructuring and null-safe access. Cover false, nil and single evaluation of side effects.
 

@@ -45,12 +45,12 @@ Use zero-based indices, `Count`, `IndexOf`, `foreach` and `^1`. Removing a missi
 
 Import `using Bindings;`. The `INotifyPropertyChanged` interface declares `event Action<string> PropertyChanged;`. The implementing class provides a matching event and explicitly reports changes. Consumers can subscribe and unsubscribe through the interface. Only the declaring class can raise the event.
 
-In the [sensor example](../../../samples/telemetry/src/Telemetry.w3js), `SetValue` compares readings, stores the new value and calls `PropertyChanged(nameof(this.Value))`. The Lua host supplies `render`.
+In the [sensor example](../../../samples/telemetry/src/Telemetry.w3js), the `Value` setter compares readings, stores the new value and calls `PropertyChanged(nameof(Value))`. The Lua host supplies `render`.
 
 ~~~csharp
-public PropertyBinding BindGauge(Gauge gauge, Action<float> render)
+public PropertyBinding BindGauge(IReading gauge, Action<float> render)
 {
-    return new PropertyBinding(gauge, nameof(gauge.Value), () => render(gauge.Value()));
+    return new PropertyBinding(gauge, nameof(gauge.Value), () => render(gauge.Value));
 }
 ~~~
 

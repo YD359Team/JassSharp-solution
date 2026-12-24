@@ -93,7 +93,8 @@ public sealed partial class Codegen
     private void EmitCompoundMember(MemberExpr target, BinaryExpr operation, string receiverType)
     {
         string temp = "__jasssharp_receiver";
-        while (_locals.ContainsKey(temp) || _qualifiedGlobals.ContainsKey(temp)) temp += "_";
+        while (_locals.ContainsKey(temp) || _qualifiedGlobals.ContainsValue(temp) ||
+               _methods.ContainsKey(temp) || CurrentFieldType(temp) is not null) temp += "_";
         Line("do");
         _indent++;
         Line($"local {temp} = {EmitExpr(target.Object)}");
