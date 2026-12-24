@@ -1,0 +1,17 @@
+namespace Rules
+{
+    public constexpr int TicksPerSecond = 32;
+    public constexpr int Ticks(int seconds) => seconds * TicksPerSecond;
+    public constexpr int Cooldown = Ticks(3);
+    public constexpr int Flag(int index) => 1 << index;
+    public constexpr int Disabled = Flag(1) | Flag(4);
+
+    public int ReadyAt(int now) => now + Cooldown;
+    public int BuffTicks(int seconds) => Ticks(seconds);
+    public int DisableMask() => Disabled;
+    public int GracePeriod()
+    {
+        constexpr var duration = Ticks(2);
+        return duration;
+    }
+}

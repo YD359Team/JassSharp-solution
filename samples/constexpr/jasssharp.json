@@ -1,0 +1,6 @@
+{
+  "mode": "headless",
+  "entry": "src/Rules.w3js",
+  "output": "bin/Rules.lua",
+  "strictUnknownCalls": true
+}

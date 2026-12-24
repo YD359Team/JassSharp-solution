@@ -21,7 +21,7 @@ public sealed partial class Codegen
         for (int i = 0; i < call.Args.Count; i++)
         {
             if (fn.Params[i].Type is not ("int" or "float")) return null;
-            var value = call.Args[i] switch
+            var value = _unit.Folded.GetValueOrDefault(call.Args[i], call.Args[i]) switch
             {
                 NumExpr number => EmitNumber(number.Text),
                 NameExpr local when _locals.GetValueOrDefault(local.Name) is "int" or "float" => local.Name,

@@ -217,7 +217,7 @@ public sealed partial class Codegen
         foreach (var f in unit.Fields)
             Line(f.IsArray ? $"{f.Name} = {{}}" : $"{f.Name} = nil");
         if (unit.Fields.Count > 0) Line("");
-        foreach (var c in unit.Consts)
+        foreach (var c in unit.Consts.Where(c => !c.IsConstexpr))
             Line($"local {c.Name} = {EmitExpr(c.Value)}");
         foreach (var en in unit.Enums) EmitEnum(en);
         if (unit.Consts.Count > 0) Line("");
@@ -547,6 +547,7 @@ public sealed partial class Codegen
                         ? InferType(v.Init) ?? throw new InvalidOperationException($"Не удалось вывести тип переменной {v.Name}")
                         : v.Type;
                     _locals[v.Name] = ResolveQualifiedTypeIdentity(inferredType, _namespaceName);
+                    if (v.IsConstexpr) break;
                     var init = v.Init is null ? null : EmitExpr(v.Init);
                     if (init is not null)
                         Line($"local {v.Name} = {init}");
@@ -935,6 +936,7 @@ public sealed partial class Codegen
 
     private string? InferType(Expr e) => e switch
     {
+        _ when _unit.Folded.TryGetValue(e, out var value) => InferType(value),
         NameExpr n when _locals.TryGetValue(n.Name, out var t) => t,
         NameExpr n when CurrentFieldType(n.Name) is { } fieldType => fieldType,
         ThisExpr => _classIdentity,
@@ -1248,6 +1250,7 @@ public sealed partial class Codegen
 
     private string EmitExpr(Expr e) => e switch
     {
+        _ when _unit.Folded.TryGetValue(e, out var literal) => EmitExpr(literal),
         NameExpr or MemberExpr when _unit.Targets.TryGetValue(e, out var group) =>
             group.Method.IsStatic
                 ? $"{ResolveQualifiedClassLuaName(group.Owner)}.{group.LuaName}"
@@ -1272,6 +1275,9 @@ public sealed partial class Codegen
 
         UnaryExpr u when FindOperator(InferType(u.Inner), null, u.Op, [u.Inner]) is { } overload =>
             $"{GetQualifiedClassSymbol(_classNamespaces.GetValueOrDefault(overload.Owner, _namespaceName ?? string.Empty), GetShortTypeName(overload.Owner))}.{OperatorFunctionName(overload.Method)}({EmitExpr(u.Inner)})",
+
+        UnaryExpr u when u.Op == "-" && _unit.Folded.ContainsKey(u.Inner) =>
+            $"-({EmitExpr(u.Inner)})",
 
         UnaryExpr u when u.Op == "-" && u.Inner is NumExpr { Text: "2147483648" } =>
             "(-2147483647 - 1)",

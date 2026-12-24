@@ -34,6 +34,21 @@ public sealed class Parser(List<Token> tokens)
             }
             var attrs = ParseAttributes();
             SkipVis();
+            if (AcceptId("constexpr"))
+            {
+                string type = ParseTypeName();
+                var symbol = Eat(TokKind.Id);
+                if (Accept("("))
+                {
+                    var parameters = ParseParams();
+                    Expect(")");
+                    ns.Functions.Add(new FnDecl(type, symbol.Text, parameters, ParseMethodBody(type), attrs)
+                        { IsConstexpr = true });
+                }
+                else
+                    ns.Consts.Add(new ConstDecl(type, symbol.Text, AfterEq()) { IsConstexpr = true });
+                continue;
+            }
             bool isHook = AcceptId("hook");
             if (isHook && (CheckId("const") || CheckId("class") || CheckId("interface") || CheckId("enum") || CheckId("delegate")))
                 throw new ParseException("модификатор hook применим только к глобальным функциям", Peek.Line, Peek.Col);
@@ -639,15 +654,17 @@ public sealed class Parser(List<Token> tokens)
             Accept(";");
             return new ReturnStmt(e);
         }
-        if (LooksLikeDecl())
+        bool constexpr = AcceptId("constexpr");
+        if (constexpr || LooksLikeDecl())
         {
             var typeTok = Peek;
             string typeName = ParseTypeName();
             var id = Eat(TokKind.Id).Text;
             Expr? init = null;
             if (Accept("=")) init = ParseExpr();
+            else if (constexpr) throw new ParseException("constexpr требует инициализатор", typeTok.Line, typeTok.Col);
             Accept(";");
-            return new VarStmt(typeName, id, init, typeTok.Line, typeTok.Col);
+            return new VarStmt(typeName, id, init, typeTok.Line, typeTok.Col) { IsConstexpr = constexpr };
         }
         var expr = ParseExpr();
         if (expr is CallExpr

@@ -84,6 +84,7 @@ public static partial class Checker
             foreach (var imported in importedUnits)
                 AddUnit(imported);
             AddUnit(unit);
+            _constants = new ConstantEvaluator(unit, importedUnits);
         }
 
         private void AddUnit(NsUnit unit)
@@ -179,12 +180,14 @@ public static partial class Checker
 
         public void Run()
         {
+            _unit.Folded.Clear();
             _unit.Targets.Clear();
             _unit.MethodNames.Clear();
             _unit.Initializers.Clear();
             _unit.BoundLambdas.Clear();
             _unit.Subscriptions.Clear();
             ValidateInheritance();
+            _constants.Validate((line, col, message) => Add(line, col, "error", message));
 
             foreach (var field in _unit.Fields)
                 ValidateDeclaredType(field.Type, 1, 1, allowVoid: false);
@@ -440,6 +443,8 @@ public static partial class Checker
                 {
                     targetSignature = new NativeSig(target.Name, target.ReturnType,
                         target.Params.Select(parameter => parameter.Type).ToArray(), "");
+                    if (target.IsConstexpr)
+                        Add(1, 1, "error", $"нельзя перехватывать constexpr-функцию {hook.Name}");
                     if (_inlineFunctions.Contains(hook.Name))
                     {
                         Add(1, 1, "error",
@@ -558,6 +563,17 @@ public static partial class Checker
                         ValidateDeclaredType(declaredType, variable.Line, variable.Col, allowVoid: false);
 
                     Declare(variable.Name, declaredType, variable.Line, variable.Col);
+                    if (variable.IsConstexpr && variable.Init is { } initializer)
+                    {
+                        try
+                        {
+                            _localConstants[(_scopes[^1], variable.Name)] = _constants.Require(initializer, declaredType);
+                        }
+                        catch (ConstantEvaluator.Error error)
+                        {
+                            Add(error.At.Line, error.At.Col, "error", error.Message);
+                        }
+                    }
                     break;
                 }
 
@@ -585,6 +601,8 @@ public static partial class Checker
                         Add(property.Line, property.Col, "error", $"{container}.{property.Name} доступно только для чтения");
                     CheckPropertyWrite(assignment.Target);
                     CheckExpression(assignment.Target);
+                    if (_unit.Folded.ContainsKey(assignment.Target))
+                        Add(assignment.Target.Line, assignment.Target.Col, "error", "присваивание constexpr запрещено");
                     var targetType = InferType(assignment.Target);
                     CheckExpression(assignment.Value, targetType);
                     var valueType = InferType(assignment.Value);
@@ -1080,6 +1098,7 @@ public static partial class Checker
                     break;
 
                 case NameExpr name:
+                    if (BindConstant(name)) break;
                     if (!TryLookup(name.Name, out _) && TryGetCurrentField(name.Name, out _))
                     {
                         if (_inInitializer)
@@ -1173,6 +1192,7 @@ public static partial class Checker
                     break;
 
                 case MemberExpr member:
+                    if (BindConstant(member)) break;
                     if (TryGetQualifiedName(member, out var qualifiedMember) &&
                         (TryResolveQualifiedEnumMember(qualifiedMember, out _) ||
                          TryResolveQualifiedGlobal(qualifiedMember, out _)))
@@ -1388,7 +1408,10 @@ public static partial class Checker
                 TryResolveFunction(qualifiedName, call.Line, call.Col, out var qualifiedFunction))
             {
                 if (qualifiedFunction is not null)
+                {
                     CheckMethodArguments(call.Callee, call.Args, qualifiedFunction);
+                    if (qualifiedFunction.IsConstexpr) _constants.TryFold(call, qualifiedFunction);
+                }
                 else
                     foreach (var argument in call.Args)
                         CheckExpression(argument);
@@ -1441,7 +1464,10 @@ public static partial class Checker
                 else if (TryResolveFunction(name.Name, name.Line, name.Col, out var function))
                 {
                     if (function is not null)
+                    {
                         CheckMethodArguments(name, call.Args, function);
+                        if (function.IsConstexpr) _constants.TryFold(call, function);
+                    }
                     else
                         foreach (var argument in call.Args)
                             CheckExpression(argument);
@@ -2512,6 +2538,33 @@ public static partial class Checker
                 Add(line, col, "error", $"повторное объявление переменной {name}");
 
             scope[name] = ResolveQualifiedUserType(type);
+        }
+
+        private readonly ConstantEvaluator _constants;
+        private readonly Dictionary<(Dictionary<string, string> Scope, string Name), Expr> _localConstants = [];
+
+        private bool BindConstant(Expr expression)
+        {
+            if (!_constants.HasValues && _localConstants.Count == 0) return false;
+            if (expression is NameExpr id)
+            {
+                for (int i = _scopes.Count - 1; i >= 0; i--)
+                {
+                    if (!_scopes[i].ContainsKey(id.Name)) continue;
+                    if (!_localConstants.TryGetValue((_scopes[i], id.Name), out var literal)) return false;
+                    _unit.Folded[id] = literal;
+                    return true;
+                }
+                if (TryGetCurrentField(id.Name, out _)) return false;
+            }
+            else
+            {
+                var root = expression;
+                while (root is MemberExpr member) root = member.Object;
+                if (root is not NameExpr owner || TryLookup(owner.Name, out _) || TryGetCurrentField(owner.Name, out _))
+                    return false;
+            }
+            return TryGetQualifiedName(expression, out var name) && _constants.TryBind(expression, name);
         }
 
         private bool TryLookup(string name, out string type)

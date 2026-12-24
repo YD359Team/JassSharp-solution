@@ -50,6 +50,9 @@ dotnet run --configuration Release --no-build --project "$COMPILER" -- map --pro
 dotnet run --configuration Release --no-build --project "$COMPILER" -- map --project "$ROOT/samples/overloads"
 "$LUA_BIN" "$ROOT/samples/overloads/run.lua" "$ROOT/samples/overloads/bin/Overloads.lua"
 
+dotnet run --configuration Release --no-build --project "$COMPILER" -- map --project "$ROOT/samples/constexpr"
+"$LUA_BIN" "$ROOT/samples/constexpr/run.lua" "$ROOT/samples/constexpr/bin/Rules.lua"
+
 dotnet run --configuration Release --no-build --project "$COMPILER" -- map --project "$ROOT/samples/generics"
 "$LUA_BIN" "$ROOT/samples/generics/run.lua" "$ROOT/samples/generics/bin/Generics.lua"
 

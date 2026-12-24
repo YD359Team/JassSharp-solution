@@ -13,6 +13,7 @@ public sealed record NsUnit(
     List<DelegateDecl>? Delegates = null) : Node
 {
     // Keep contextual types separate from syntax so repeated checks see the original parameters.
+    internal Dictionary<Expr, Expr> Folded { get; } = new(ReferenceEqualityComparer.Instance);
     internal Dictionary<Expr, BoundMember> Targets { get; } = new(ReferenceEqualityComparer.Instance);
     internal Dictionary<FnDecl, string> MethodNames { get; } = new(ReferenceEqualityComparer.Instance);
     internal Dictionary<FnDecl, int> Initializers { get; } = new(ReferenceEqualityComparer.Instance);
@@ -21,7 +22,10 @@ public sealed record NsUnit(
 }
 internal sealed record BoundMember(string Owner, FnDecl Method, string LuaName, string Result);
 public sealed record ConstructorInitializer(bool IsThis, List<Expr> Arguments, int Line, int Col);
-public sealed record ConstDecl(string Type, string Name, Expr Value);
+public sealed record ConstDecl(string Type, string Name, Expr Value)
+{
+    public bool IsConstexpr { get; init; }
+}
 public sealed record FieldDecl(string Type, string Name, bool IsArray = false)
 {
     public bool IsEvent { get; init; }
@@ -47,6 +51,7 @@ public sealed record EnumMember(string Name, Expr? Value);
 public sealed record EnumDecl(string Name, List<EnumMember> Members);
 public sealed record FnDecl(string ReturnType, string Name, List<ParamDecl> Params, List<Stmt> Body, HashSet<string> Attributes = null!, bool IsStatic = false, string? Operator = null, bool IsHook = false)
 {
+    public bool IsConstexpr { get; init; }
     public ConstructorInitializer? Initializer { get; init; }
 }
 public sealed record LambdaExpr(List<ParamDecl> Params, List<Stmt> Body, int Line = 1, int Col = 1) : Expr(Line, Col)
@@ -55,7 +60,10 @@ public sealed record LambdaExpr(List<ParamDecl> Params, List<Stmt> Body, int Lin
 }
 
 public abstract record Stmt;
-public sealed record VarStmt(string Type, string Name, Expr? Init, int Line = 1, int Col = 1) : Stmt;
+public sealed record VarStmt(string Type, string Name, Expr? Init, int Line = 1, int Col = 1) : Stmt
+{
+    public bool IsConstexpr { get; init; }
+}
 public sealed record AssignStmt(Expr Target, Expr Value) : Stmt
 {
     public bool IsAddOrRemove { get; init; }
