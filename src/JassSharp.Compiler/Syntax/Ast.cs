@@ -23,7 +23,10 @@ public sealed record FieldDecl(string Type, string Name, bool IsArray = false)
 }
 public sealed record ParamDecl(string Type, string Name);
 public sealed record ClassDecl(string Name, List<FieldDecl> Fields, FnDecl? Ctor, List<FnDecl> Methods, List<string>? BaseTypes = null);
-public sealed record InterfaceDecl(string Name, List<string> BaseInterfaces, List<FnDecl> Methods);
+public sealed record InterfaceDecl(string Name, List<string> BaseInterfaces, List<FnDecl> Methods)
+{
+    public List<FieldDecl> Events { get; init; } = [];
+}
 public sealed record DelegateDecl(string ReturnType, string Name, List<ParamDecl> Params);
 public sealed record EnumMember(string Name, Expr? Value);
 public sealed record EnumDecl(string Name, List<EnumMember> Members);

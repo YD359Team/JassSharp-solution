@@ -102,6 +102,7 @@ public static class Checker
                 _typeSymbols.Add((identity, unit.Name, contract.Name, "interface"));
                 _interfaces.Add(identity); _qualifiedInterfaces[identity] = identity;
                 _interfaceNamespaces[identity] = unit.Name; _interfaceDeclarations[identity] = contract;
+                foreach (var field in contract.Events) _eventNames.Add(field.Name);
                 foreach (var method in contract.Methods) _declarationNamespaces[method] = unit.Name;
             }
             foreach (var cls in unit.Classes)
@@ -212,6 +213,14 @@ public static class Checker
 
             foreach (var contract in _unit.Interfaces ?? [])
             {
+                foreach (var field in contract.Events)
+                {
+                    ValidateDeclaredType(field.Type, 1, 1, allowVoid: false);
+                    if (!TryGetCallableSignature(field.Type, out _, out var result) || result != "void")
+                        Add(1, 1, "error", $"event {contract.Name}.{field.Name}: требуется Action или delegate с результатом void");
+                    if (contract.Events.Count(f => f.Name == field.Name) != 1)
+                        Add(1, 1, "error", $"event {contract.Name}.{field.Name}: повторное объявление члена");
+                }
                 foreach (var method in contract.Methods)
                 {
                     ValidateDeclaredType(method.ReturnType, 1, 1, allowVoid: true);
@@ -974,6 +983,23 @@ public static class Checker
                 signature = $"Action<CollectionChange<{args[0]}>>";
                 return true;
             }
+            if (_interfaces.Contains(type))
+            {
+                foreach (var entry in GetInterfaceEvents(type))
+                {
+                    if (entry.Name != name) continue;
+                    owner = type;
+                    signature = entry.Signature;
+                    return true;
+                }
+                return false;
+            }
+            return TryResolveClassEvent(type, name, out owner, out signature);
+        }
+
+        private bool TryResolveClassEvent(string? type, string name, out string owner, out string signature)
+        {
+            owner = signature = "";
             var visited = new HashSet<string>(StringComparer.Ordinal);
             while (type is not null && visited.Add(type) && _classDeclarations.TryGetValue(type, out var cls))
             {
@@ -982,7 +1008,7 @@ public static class Checker
                 {
                     if (!field.IsEvent) return false;
                     owner = type;
-                    signature = ResolveQualifiedUserType(field.Type, _classNamespaces[type]);
+                    signature = ResolveEventType(field.Type, _classNamespaces[type]);
                     return true;
                 }
                 type = _classBaseTypes.GetValueOrDefault(type);
@@ -1843,7 +1869,8 @@ public static class Checker
                 return memberName is "Key" or "Value";
             return TryGetClassField(type, memberName, out _) ||
                    TryGetClassMethod(type, memberName, out _) ||
-                   (_interfaces.Contains(type) && TryGetInterfaceMethod(type, memberName, out _)) ||
+                   (_interfaces.Contains(type) && (TryGetInterfaceMethod(type, memberName, out _) ||
+                       GetInterfaceEvents(type).Any(e => e.Name == memberName))) ||
                    (_hasWarcraft3 && NativeTable.Find(type, memberName) is not null);
         }
 
@@ -1868,6 +1895,8 @@ public static class Checker
 
         private bool IsCompatible(string actual, string expected)
         {
+            if (actual.StartsWith("Action<", StringComparison.Ordinal) && expected.StartsWith("Action<", StringComparison.Ordinal))
+                return ResolveEventType(actual, _unit.Name) == ResolveEventType(expected, _unit.Name);
             actual = ResolveQualifiedUserType(actual);
             expected = ResolveQualifiedUserType(expected);
             if (actual == expected || actual == "null")
@@ -1922,6 +1951,13 @@ public static class Checker
                 foreach (var duplicate in contract.Methods.GroupBy(method => method.Name, StringComparer.Ordinal)
                              .Where(group => group.Count() > 1))
                     Add(1, 1, "error", $"interface {contract.Name} declares duplicate method {duplicate.Key}");
+
+                var methodNames = GetInterfaceMethods(contractIdentity).Select(m => m.Name).ToHashSet(StringComparer.Ordinal);
+                foreach (var group in GetInterfaceEvents(contractIdentity).GroupBy(e => e.Name, StringComparer.Ordinal))
+                {
+                    if (methodNames.Contains(group.Key) || group.Select(e => e.Signature).Distinct(StringComparer.Ordinal).Count() > 1)
+                        Add(1, 1, "error", $"interface {contract.Name} inherits conflicting members for event {group.Key}");
+                }
 
                 foreach (var inheritedGroup in GetInterfaceMethods(contractIdentity)
                              .GroupBy(method => method.Name, StringComparer.Ordinal))
@@ -1984,6 +2020,14 @@ public static class Checker
 
                 foreach (string interfaceName in GetImplementedInterfaces(classIdentity))
                 {
+                    foreach (var required in GetInterfaceEvents(interfaceName).Distinct())
+                    {
+                        if (!TryResolveClassEvent(classIdentity, required.Name, out _, out var eventType) ||
+                            eventType != required.Signature || TryGetClassMethod(classIdentity, required.Name, out _))
+                            Add(1, 1, "error",
+                                $"class {cls.Name} must implement event {GetShortTypeName(interfaceName)}.{required.Name} of type {required.Signature}");
+                    }
+
                     foreach (var required in GetInterfaceMethods(interfaceName))
                     {
                         if (!TryGetClassMethod(classIdentity, required.Name, out var implementation))
@@ -2126,7 +2170,26 @@ public static class Checker
             return false;
         }
 
-        private IEnumerable<FnDecl> GetInterfaceMethods(string interfaceName)
+        private string ResolveEventType(string type, string ns)
+        {
+            if (TryGetGenericArguments(type, out var generic, out var args))
+                return generic + "<" + string.Join(",", args.Select(arg => ResolveEventType(arg, ns))) + ">";
+            if (type.EndsWith("[]", StringComparison.Ordinal))
+                return ResolveEventType(type[..^2], ns) + "[]";
+            return ResolveQualifiedUserType(type, ns);
+        }
+
+        private IEnumerable<(string Name, string Signature)> GetInterfaceEvents(string interfaceName)
+        {
+            foreach (var (ns, contract) in InterfaceHierarchy(interfaceName))
+                foreach (var field in contract.Events)
+                    yield return (field.Name, ResolveEventType(field.Type, ns));
+        }
+
+        private IEnumerable<FnDecl> GetInterfaceMethods(string interfaceName) =>
+            InterfaceHierarchy(interfaceName).SelectMany(entry => entry.Contract.Methods);
+
+        private IEnumerable<(string Namespace, InterfaceDecl Contract)> InterfaceHierarchy(string interfaceName)
         {
             var visited = new HashSet<string>(StringComparer.Ordinal);
             var pending = new Stack<string>();
@@ -2136,8 +2199,7 @@ public static class Checker
                 string current = pending.Pop();
                 if (!visited.Add(current) || !_interfaceDeclarations.TryGetValue(current, out var contract))
                     continue;
-                foreach (var method in contract.Methods)
-                    yield return method;
+                yield return (_interfaceNamespaces[current], contract);
                 foreach (string parent in contract.BaseInterfaces)
                     pending.Push(ResolveQualifiedUserType(parent, _interfaceNamespaces[current]));
             }

@@ -145,19 +145,7 @@ public sealed class Parser(List<Token> tokens)
                 Eat(TokKind.Id);
                 isStatic = true;
             }
-            // "event" also names a native Warcraft handle, e.g. event RegisterEvent(...).
-            if (CheckId("event") && _i + 2 < tokens.Count && tokens[_i + 1].Kind == TokKind.Id &&
-                (tokens[_i + 2].Kind == TokKind.Id || tokens[_i + 2].Text is "<" or "."))
-            {
-                var keyword = Eat(TokKind.Id);
-                if (isStatic)
-                    throw new ParseException("static event не поддерживается", keyword.Line, keyword.Col);
-                var handler = ParseTypeName();
-                var eventName = Eat(TokKind.Id);
-                Expect(";");
-                fields.Add(new FieldDecl(handler, eventName.Text) { IsEvent = true });
-                continue;
-            }
+            if (TryParseEvent(fields, isStatic)) continue;
             if (CheckId(name) && _i + 1 < tokens.Count && tokens[_i + 1].Text == "(")
             {
                 Eat(TokKind.Id);
@@ -233,6 +221,24 @@ public sealed class Parser(List<Token> tokens)
         return ParseBlock();
     }
 
+    private bool TryParseEvent(List<FieldDecl> fields, bool isStatic)
+    {
+        // "event" also names a native Warcraft handle, e.g. event RegisterEvent(...).
+        if (CheckId("event") && _i + 2 < tokens.Count && tokens[_i + 1].Kind == TokKind.Id &&
+            (tokens[_i + 2].Kind == TokKind.Id || tokens[_i + 2].Text is "<" or "."))
+        {
+            var keyword = Eat(TokKind.Id);
+            if (isStatic)
+                throw new ParseException("static event не поддерживается", keyword.Line, keyword.Col);
+            var handler = ParseTypeName();
+            var eventName = Eat(TokKind.Id);
+            Expect(";");
+            fields.Add(new FieldDecl(handler, eventName.Text) { IsEvent = true });
+            return true;
+        }
+        return false;
+    }
+
     private InterfaceDecl ParseInterface()
     {
         var name = Eat(TokKind.Id).Text;
@@ -248,12 +254,14 @@ public sealed class Parser(List<Token> tokens)
 
         Expect("{");
         var methods = new List<FnDecl>();
+        var events = new List<FieldDecl>();
         while (!Accept("}"))
         {
             if (Peek.Kind == TokKind.Eof)
                 throw new ParseException($"незакрытый interface {name}", Peek.Line, Peek.Col);
 
             SkipVis();
+            if (TryParseEvent(events, false)) continue;
             string returnType = ParseTypeName();
             string methodName = Eat(TokKind.Id).Text;
             Expect("(");
@@ -263,7 +271,7 @@ public sealed class Parser(List<Token> tokens)
             methods.Add(new FnDecl(returnType, methodName, parameters, []));
         }
 
-        return new InterfaceDecl(name, baseInterfaces, methods);
+        return new InterfaceDecl(name, baseInterfaces, methods) { Events = events };
     }
 
     private static string OperatorIdentifier(string op) => op switch

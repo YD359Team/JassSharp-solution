@@ -1,0 +1,55 @@
+namespace Bindings
+{
+    public interface INotifyPropertyChanged
+    {
+        event Action<string> PropertyChanged;
+    }
+
+    // The refresh callback reads from the model and writes to a host-defined target.
+    public class PropertyBinding
+    {
+        private INotifyPropertyChanged _source;
+        private string _name;
+        private Action _refresh;
+        private bool _updating;
+
+        public PropertyBinding(INotifyPropertyChanged source, string name, Action refresh)
+        {
+            if (source != null && refresh != null)
+            {
+                _source = source;
+                _name = name;
+                _refresh = refresh;
+                _updating = false;
+                _source.PropertyChanged += this.OnChanged;
+                this.Refresh();
+            }
+        }
+
+        private void OnChanged(string name)
+        {
+            if (name == _name || name == "") { this.Refresh(); }
+        }
+
+        public void Refresh()
+        {
+            if (_source == null || _updating) { return; }
+            _updating = true;
+            Action update = _refresh;
+            update();
+            _updating = false;
+        }
+
+        public bool IsDisposed() { return _source == null; }
+
+        ~PropertyBinding()
+        {
+            if (_source != null)
+            {
+                _source.PropertyChanged -= this.OnChanged;
+                _source = null;
+                _refresh = null;
+            }
+        }
+    }
+}

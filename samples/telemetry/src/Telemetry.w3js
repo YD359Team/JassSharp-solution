@@ -1,5 +1,30 @@
 namespace Telemetry
 {
+    using Bindings;
+
+    public class Gauge : INotifyPropertyChanged
+    {
+        public event Action<string> PropertyChanged;
+        private float _value;
+
+        public Gauge(float initial) { _value = initial; }
+        public float Value() => _value;
+
+        public void SetValue(float next)
+        {
+            if (_value == next) { return; }
+            _value = next;
+            PropertyChanged(nameof(this.Value));
+        }
+
+        public void RefreshAll() { PropertyChanged(""); }
+    }
+
+    public PropertyBinding BindGauge(Gauge gauge, Action<float> render)
+    {
+        return new PropertyBinding(gauge, nameof(gauge.Value), () => render(gauge.Value()));
+    }
+
     // The host owns the input stream, clock and output device.
     public Func<float, bool> Above(float limit) => value => value > limit;
 

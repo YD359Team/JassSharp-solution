@@ -89,6 +89,14 @@ const STANDARD_LIBRARY_MEMBERS: Record<string, Array<{ name: string; ret: string
         { name: "OldItem", ret: "T", kind: "Property", parameters: [] },
         { name: "NewItem", ret: "T", kind: "Property", parameters: [] }
     ],
+    INotifyPropertyChanged: [
+        { name: "PropertyChanged", ret: "Action<string>", kind: "Event", parameters: [] }
+    ],
+    PropertyBinding: [
+        { name: "Refresh", ret: "void", kind: "Method", parameters: [] },
+        { name: "IsDisposed", ret: "bool", kind: "Method", parameters: [] },
+        { name: "Dispose", ret: "void", kind: "Method", parameters: [] }
+    ],
     GameTimer: [
         { name: "Tick", ret: "Action<GameTimer>", kind: "Event", parameters: [] },
         { name: "StartTicks", ret: "void", kind: "Method", parameters: ["float interval"] }
@@ -96,6 +104,33 @@ const STANDARD_LIBRARY_MEMBERS: Record<string, Array<{ name: string; ret: string
     ButtonFrame: [
         { name: "Clicked", ret: "Action<ButtonFrame, player>", kind: "Event", parameters: [] },
         { name: "ListenForClicks", ret: "void", kind: "Method", parameters: [] }
+    ],
+    SliderFrame: [
+        { name: "ValueChanged", ret: "Action<SliderFrame, player, float>", kind: "Event", parameters: [] },
+        { name: "ListenForChanges", ret: "bool", kind: "Method", parameters: [] }
+    ],
+    EditBoxFrame: [
+        { name: "TextChanged", ret: "Action<EditBoxFrame, player, string>", kind: "Event", parameters: [] },
+        { name: "ListenForChanges", ret: "bool", kind: "Method", parameters: [] }
+    ],
+    CheckBoxFrame: [
+        { name: "CheckedChanged", ret: "Action<CheckBoxFrame, player, bool>", kind: "Event", parameters: [] },
+        { name: "ListenForChanges", ret: "bool", kind: "Method", parameters: [] }
+    ],
+    UnitEvents: [
+        { name: "Died", ret: "Action<UnitEvents, unit>", kind: "Event", parameters: [] },
+        { name: "Damaged", ret: "Action<UnitEvents, unit, float>", kind: "Event", parameters: [] },
+        { name: "LevelChanged", ret: "Action<UnitEvents, int>", kind: "Event", parameters: [] },
+        { name: "AbilityCast", ret: "Action<UnitEvents, int, unit>", kind: "Event", parameters: [] },
+        { name: "AbilityEffect", ret: "Action<UnitEvents, int, unit>", kind: "Event", parameters: [] },
+        { name: "ListenForDeath", ret: "bool", kind: "Method", parameters: [] },
+        { name: "ListenForDamage", ret: "bool", kind: "Method", parameters: [] },
+        { name: "ListenForLevelChanges", ret: "bool", kind: "Method", parameters: [] },
+        { name: "ListenForCasts", ret: "bool", kind: "Method", parameters: [] },
+        { name: "ListenForEffects", ret: "bool", kind: "Method", parameters: [] },
+        { name: "Handle", ret: "unit", kind: "Method", parameters: [] },
+        { name: "IsDisposed", ret: "bool", kind: "Method", parameters: [] },
+        { name: "Dispose", ret: "void", kind: "Method", parameters: [] }
     ],
     Ease: [
         { name: "Progress", ret: "float", kind: "Method", parameters: ["float elapsed", "float duration"] },
