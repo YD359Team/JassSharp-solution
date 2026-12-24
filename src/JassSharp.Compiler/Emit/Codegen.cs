@@ -8,6 +8,7 @@ public sealed partial class Codegen
 {
     internal CollectionRuntime Runtime { get; init; } = new();
     private readonly bool _headless;
+    private NsUnit _unit = null!;
     private readonly GenericClasses _generics = new();
     private IReadOnlySet<AssignStmt> _subscriptions = null!;
     private bool _needsDelegateCache;
@@ -54,6 +55,7 @@ public sealed partial class Codegen
 
     public string Emit(NsUnit unit, IEnumerable<NsUnit>? imports = null, bool finalizeHooks = true)
     {
+        _unit = unit;
         _namespaceName = unit.Name;
         _boundLambdas = unit.BoundLambdas;
         _subscriptions = unit.Subscriptions;
@@ -327,41 +329,13 @@ public sealed partial class Codegen
 
         _currentMethodIsStatic = false;
         EmitProperties(cls);
-        var constructor = cls.Ctor;
-        var constructorParameters = constructor?.Params ?? [];
-        _currentMethodIsStatic = false;
-        _locals = constructorParameters.ToDictionary(parameter => parameter.Name, parameter => ResolveQualifiedTypeIdentity(parameter.Type, _namespaceName), StringComparer.Ordinal);
-        Line($"function {cls.Name}.__init(self{(constructorParameters.Count == 0 ? "" : ", " + string.Join(", ", constructorParameters.Select(parameter => parameter.Name)))})");
-        _indent++;
-        if (_classBaseStableSymbols.TryGetValue(_classIdentity, out baseClassName))
-            Line($"{baseClassName}.__init(self)");
-        foreach (var field in cls.Fields.Where(field => field.IsEvent))
-            Line($"self.{field.Name} = __jasssharp_event()");
-        foreach (var field in cls.Fields.Where(field => field.Property is { Getter: null }))
-        {
-            string? initial = field.Type switch
-            {
-                "int" => "0", "float" => "0.0", "bool" => "false", "string" => "\"\"", _ => null
-            };
-            if (initial is not null) Line($"self.{field.Name} = {initial}");
-        }
-        foreach (var field in cls.Fields.Where(field => field.IsArray && field.Property?.Getter is null))
-            Line($"self.{field.Name} = {{}}");
-        if (constructor is not null)
-            EmitStmts(constructor.Body.Where(statement => statement is not ReturnStmt).ToList());
-        _indent--;
-        Line("end");
-
-        Line($"function {cls.Name}.new({string.Join(", ", constructorParameters.Select(parameter => parameter.Name))})");
-        _indent++;
-        Line($"local self = setmetatable({{}}, {_classLuaSymbol})");
-        Line($"{_classLuaSymbol}.__init(self{(constructorParameters.Count == 0 ? "" : ", " + string.Join(", ", constructorParameters.Select(parameter => parameter.Name)))})");
-        Line("return self");
-        _indent--;
-        Line("end");
+        EmitConstructor(cls, cls.Ctor, 0);
+        for (int i = 0; i < cls.AdditionalConstructors.Count; i++)
+            EmitConstructor(cls, cls.AdditionalConstructors[i], i + 1);
 
         foreach (var m in cls.Methods)
         {
+            string luaName = _unit.MethodNames.GetValueOrDefault(m, m.Name);
             _currentMethodIsStatic = m.IsStatic;
             _locals = m.Params.ToDictionary(p => p.Name, p => ResolveQualifiedTypeIdentity(p.Type, _namespaceName), StringComparer.Ordinal);
             if (m.Operator is { } op)
@@ -370,11 +344,11 @@ public sealed partial class Codegen
             }
             else if (m.IsStatic)
             {
-                Line($"function {cls.Name}.{m.Name}({string.Join(", ", m.Params.Select(p => p.Name))})");
+                Line($"function {cls.Name}.{luaName}({string.Join(", ", m.Params.Select(p => p.Name))})");
             }
             else
             {
-                Line($"function {cls.Name}:{m.Name}({string.Join(", ", m.Params.Select(p => p.Name))})");
+                Line($"function {cls.Name}:{luaName}({string.Join(", ", m.Params.Select(p => p.Name))})");
             }
             _indent++;
             EmitStmts(m.Body);
@@ -804,7 +778,7 @@ public sealed partial class Codegen
 
     private bool TryEmitInline(Expr e)
     {
-        if (e is not CallExpr c) return false;
+        if (e is not CallExpr c || _unit.Targets.ContainsKey(c)) return false;
 
         FnDecl? meth = null;
         string? recvName = null;
@@ -1195,6 +1169,7 @@ public sealed partial class Codegen
 
     private string? InferCallType(CallExpr expression)
     {
+        if (_unit.Targets.TryGetValue(expression, out var bound)) return bound.Result;
         if (TryGetCallableSignature(InferType(expression.Callee), out _, out var callableReturnType))
             return callableReturnType;
 
@@ -1269,6 +1244,10 @@ public sealed partial class Codegen
 
     private string EmitExpr(Expr e) => e switch
     {
+        NameExpr or MemberExpr when _unit.Targets.TryGetValue(e, out var group) =>
+            group.Method.IsStatic
+                ? $"{ResolveQualifiedClassLuaName(group.Owner)}.{group.LuaName}"
+                : EmitBoundMethodGroup(e is MemberExpr member ? member.Object : new ThisExpr(), group.Method with { Name = group.LuaName }),
         NumExpr n => EmitNumber(n.Text),
         StrExpr s => $"\"{Esc(s.Text)}\"",
         NameOfExpr n => $"\"{Esc(GetNameOfIdentifier(n.Target))}\"",
@@ -1319,7 +1298,7 @@ public sealed partial class Codegen
             $"{ctor}({string.Join(", ", n.Args.Select(EmitExpr))})",
 
         NewExpr n =>
-            $"{ResolveQualifiedClassLuaName(n.Type)}.new({string.Join(", ", n.Args.Select(EmitExpr))})",
+            $"{ResolveQualifiedClassLuaName(n.Type)}.{_unit.Targets.GetValueOrDefault(n)?.LuaName ?? "new"}({string.Join(", ", n.Args.Select(EmitExpr))})",
 
         MemberExpr m => EmitMember(m),
         CallExpr c => EmitCall(c),
@@ -1577,6 +1556,13 @@ public sealed partial class Codegen
 
     private string EmitCall(CallExpr c)
     {
+        if (_unit.Targets.TryGetValue(c, out var selected))
+        {
+            string target = selected.Method.IsStatic
+                ? ResolveQualifiedClassLuaName(selected.Owner) + "."
+                : (c.Callee is MemberExpr receiver ? EmitExpr(receiver.Object) : "self") + ":";
+            return $"{target}{selected.LuaName}({string.Join(", ", c.Args.Select(EmitExpr))})";
+        }
         // Fold literal FourCC values at compile time. Dynamic values keep the Warcraft Lua helper.
         if (c.Callee is NameExpr { Name: "FourCC" } &&
             c.Args is [StrExpr rawcode] &&

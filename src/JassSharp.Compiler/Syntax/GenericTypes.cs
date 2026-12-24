@@ -61,6 +61,7 @@ internal static class GenericTypes
         {
             Fields = declaration.Fields.Select(f => f with { Type = Substitute(f.Type) }).ToList(),
             Methods = declaration.Methods.Select(BindMethod).ToList(),
+            AdditionalConstructors = declaration.AdditionalConstructors.Select(BindMethod).ToList(),
             Ctor = declaration.Ctor is { } ctor ? BindMethod(ctor) : null
         };
     }

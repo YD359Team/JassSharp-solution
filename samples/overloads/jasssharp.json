@@ -1,0 +1,6 @@
+{
+  "mode": "headless",
+  "entry": "src/Overloads.w3js",
+  "output": "bin/Overloads.lua",
+  "strictUnknownCalls": true
+}

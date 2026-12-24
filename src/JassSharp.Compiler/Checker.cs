@@ -117,7 +117,7 @@ public static partial class Checker
                 _classNamespaces[identity] = unit.Name; _classDeclarations[identity] = cls;
                 _classFields[identity] = new Dictionary<string, string>(StringComparer.Ordinal);
                 _classMethods[identity] = new Dictionary<string, FnDecl>(StringComparer.Ordinal);
-                if (cls.Ctor is not null) _declarationNamespaces[cls.Ctor] = unit.Name;
+                foreach (var ctor in cls.Constructors) _declarationNamespaces[ctor] = unit.Name;
                 foreach (var method in cls.Methods) _declarationNamespaces[method] = unit.Name;
                 foreach (var field in cls.Fields)
                 {
@@ -179,6 +179,9 @@ public static partial class Checker
 
         public void Run()
         {
+            _unit.Targets.Clear();
+            _unit.MethodNames.Clear();
+            _unit.Initializers.Clear();
             _unit.BoundLambdas.Clear();
             _unit.Subscriptions.Clear();
             ValidateInheritance();
@@ -252,12 +255,13 @@ public static partial class Checker
                 foreach (var field in cls.Fields)
                     ValidateDeclaredType(field.Type, 1, 1, allowVoid: false);
                 CheckPropertyBodies(cls);
-                if (cls.Ctor is not null)
+                foreach (var ctor in cls.Constructors)
                 {
                     _inConstructor = true;
-                    CheckFunction(cls.Ctor, _currentClass);
+                    CheckFunction(ctor, _currentClass);
                     _inConstructor = false;
                 }
+                CheckConstructorCycles(cls);
                 foreach (var method in cls.Methods) CheckFunction(method, _currentClass);
             }
 
@@ -488,6 +492,7 @@ public static partial class Checker
             foreach (var parameter in function.Params)
                 Declare(parameter.Name, parameter.Type, 1, 1, reportDuplicate: _hookOriginalSignature is not null);
 
+            if (function.Initializer is { } initializer) CheckInitializer(function, initializer);
             CheckStatements(function.Body);
             PopScope();
 
@@ -1043,17 +1048,21 @@ public static partial class Checker
 
         private void CheckExpression(Expr expression, string? expectedType = null)
         {
+            if (expression is CallExpr or NewExpr && !_checkedCalls.Add(expression)) return;
             if (TryResolveEvent(expression, out _, out _))
             {
                 Add(expression.Line, expression.Col, "error", "event: чтение события как значения недоступно");
                 return;
             }
             if (expectedType is not null &&
-                TryGetCallableSignature(expectedType, out var expectedParameters, out var expectedReturn) &&
-                TryResolveMethodGroup(expression, out var methodGroup))
+                TryGetCallableSignature(expectedType, out var expectedParameters, out var expectedReturn))
             {
-                CheckMethodGroupSignature(expression, methodGroup, expectedParameters, expectedReturn);
-                return;
+                if (BindOverload(expression, null, expectedParameters, expectedReturn)) return;
+                if (TryResolveMethodGroup(expression, out var methodGroup))
+                {
+                    CheckMethodGroupSignature(expression, methodGroup, expectedParameters, expectedReturn);
+                    return;
+                }
             }
 
             switch (expression)
@@ -1073,7 +1082,9 @@ public static partial class Checker
                 case NameExpr name:
                     if (!TryLookup(name.Name, out _) && TryGetCurrentField(name.Name, out _))
                     {
-                        if (_currentMethodIsStatic)
+                        if (_inInitializer)
+                            Add(name.Line, name.Col, "error", "доступ к экземпляру до вызова конструктора");
+                        else if (_currentMethodIsStatic)
                             Add(name.Line, name.Col, "error", $"поле экземпляра {name.Name} недоступно внутри static-метода");
                     }
                     else if (!TryLookup(name.Name, out _) && IsWarcraftSymbol(name.Name) && !_hasWarcraft3)
@@ -1118,7 +1129,9 @@ public static partial class Checker
                     break;
 
                 case ThisExpr self:
-                    if (_currentClass is null)
+                    if (_inInitializer)
+                        Add(self.Line, self.Col, "error", "this недоступен до вызова конструктора");
+                    else if (_currentClass is null)
                         Add(self.Line, self.Col, "error", "this доступен только внутри метода или конструктора");
                     else if (_currentMethodIsStatic)
                         Add(self.Line, self.Col, "error", "this недоступен внутри static-метода");
@@ -1152,18 +1165,8 @@ public static partial class Checker
                             Add(creation.Line, creation.Col, "warning", $"неизвестный тип {creation.Type}");
                     }
 
-                    if (_generics.Lookup(resolvedCreationType) is { } genericClass)
-                    {
-                        if (genericClass.Ctor is { } genericCtor)
-                        {
-                            _declarationNamespaces[genericCtor] = _classNamespaces[Definition(resolvedCreationType)];
-                            CheckMethodArguments(creation, creation.Args, genericCtor);
-                        }
-                        else CheckArguments(creation, creation.Args, []);
-                    }
-                    else if (_classDeclarations.TryGetValue(resolvedCreationType, out var createdClass) &&
-                        createdClass.Ctor is { } ctor && creation.Args.Any(arg => arg is LambdaExpr))
-                        CheckMethodArguments(creation, creation.Args, ctor);
+                    if ((_generics.Lookup(resolvedCreationType) ?? _classDeclarations.GetValueOrDefault(resolvedCreationType)) is { } createdClass)
+                        SelectConstructor(resolvedCreationType, createdClass, creation.Args, creation);
                     else
                         foreach (var argument in creation.Args)
                             CheckExpression(argument);
@@ -1392,6 +1395,7 @@ public static partial class Checker
                 return;
             }
 
+            if (BindOverload(call.Callee, call)) return;
             if (TryResolveEvent(call.Callee, out var owner, out var eventType))
             {
                 CheckEventReceiver(call.Callee);
@@ -1426,7 +1430,9 @@ public static partial class Checker
                     TryGetClassMethod(_currentClass, name.Name, out var currentClassMethod))
                 {
                     CheckMethodArguments(name, call.Args, currentClassMethod);
-                    if (!currentClassMethod.IsStatic && _currentMethodIsStatic)
+                    if (!currentClassMethod.IsStatic && _inInitializer)
+                        Add(name.Line, name.Col, "error", "доступ к экземпляру до вызова конструктора");
+                    else if (!currentClassMethod.IsStatic && _currentMethodIsStatic)
                     {
                         Add(name.Line, name.Col, "error",
                             $"нестатический метод {_currentClass}.{name.Name} нельзя вызывать из статического метода без экземпляра");
@@ -1620,6 +1626,7 @@ public static partial class Checker
 
         private string? InferType(Expr expression)
         {
+            if (expression is CallExpr && _unit.Targets.TryGetValue(expression, out var target)) return target.Result;
             switch (expression)
             {
                 case NameExpr name:
@@ -2029,7 +2036,8 @@ public static partial class Checker
 
                 if (_classBaseTypes[classIdentity] is { } baseClass &&
                     _classDeclarations.TryGetValue(baseClass, out var baseDeclaration) &&
-                    baseDeclaration.Ctor is { Params.Count: > 0 })
+                    baseDeclaration.Ctor is { Params.Count: > 0 } &&
+                    (cls.Ctor is null || cls.Constructors.Any(c => c.Initializer is null)))
                     Add(1, 1, "error",
                         $"base class {GetShortTypeName(baseClass)} must have a parameterless constructor; implicit base constructor calls do not accept arguments");
             }
@@ -2049,18 +2057,7 @@ public static partial class Checker
                              .Where(group => group.Count() > 1))
                     Add(1, 1, "error", $"class {cls.Name} declares duplicate field {duplicate.Key}");
 
-                foreach (var duplicate in cls.Methods.Where(method => method.Operator is null)
-                             .GroupBy(method => method.Name, StringComparer.Ordinal)
-                             .Where(group => group.Count() > 1))
-                    Add(1, 1, "error", $"class {cls.Name} declares duplicate method {duplicate.Key}");
-
-                foreach (var method in cls.Methods.Where(method => method.Operator is null))
-                {
-                    if (TryGetBaseClassMethod(classIdentity, method.Name, out var inheritedMethod) &&
-                        !string.Equals(GetMethodSignature(method), GetMethodSignature(inheritedMethod), StringComparison.Ordinal))
-                        Add(1, 1, "error",
-                            $"method {cls.Name}.{method.Name} hides an inherited method with an incompatible signature");
-                }
+                ValidateOverloads(classIdentity, cls);
 
                 foreach (string interfaceName in GetImplementedInterfaces(classIdentity))
                 {
@@ -2075,7 +2072,8 @@ public static partial class Checker
 
                     foreach (var required in GetInterfaceMethods(interfaceName))
                     {
-                        if (!TryGetClassMethod(classIdentity, required.Name, out var implementation))
+                        var implementation = MethodsFor(classIdentity, required.Name).FirstOrDefault()?.Method;
+                        if (implementation is null)
                         {
                             Add(1, 1, "error",
                                 $"class {cls.Name} does not implement {GetShortTypeName(interfaceName)}.{required.Name}()");

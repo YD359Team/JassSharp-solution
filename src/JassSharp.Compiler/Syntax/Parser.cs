@@ -150,7 +150,7 @@ public sealed class Parser(List<Token> tokens)
         Expect("{");
         var fields = new List<FieldDecl>();
         var methods = new List<FnDecl>();
-        FnDecl? ctor = null;
+        var constructors = new List<FnDecl>();
         while (!Accept("}"))
         {
             if (Peek.Kind == TokKind.Eof) throw new ParseException($"незакрытый class {name}", Peek.Line, Peek.Col);
@@ -170,8 +170,18 @@ public sealed class Parser(List<Token> tokens)
                 Expect("(");
                 var ps = ParseParams();
                 Expect(")");
+                if (isStatic) throw new ParseException("static-конструкторы не поддерживаются", Peek.Line, Peek.Col);
+                ConstructorInitializer? initializer = null;
+                if (Accept(":"))
+                {
+                    var target = Eat(TokKind.Id);
+                    if (target.Text is not ("this" or "base"))
+                        throw new ParseException("ожидалось this(...) или base(...)", target.Line, target.Col);
+                    Expect("(");
+                    initializer = new ConstructorInitializer(target.Text == "this", ParseArguments(), target.Line, target.Col);
+                }
                 Expect("{");
-                ctor = new FnDecl(name, "create", ps, ParseBlock(), attrs);
+                constructors.Add(new FnDecl(name, "create", ps, ParseBlock(), attrs) { Initializer = initializer });
                 continue;
             }
             if (Accept("~"))
@@ -228,7 +238,13 @@ public sealed class Parser(List<Token> tokens)
             }
         }
         _classTypeParameters = null;
-        return new ClassDecl(name, fields, ctor, methods, baseTypes) { TypeParameters = typeParameters };
+        // Preserve the parameterless Lua entry point even if it is declared last.
+        var ordered = constructors.OrderBy(c => c.Params.Count == 0 ? 0 : 1).ToList();
+        return new ClassDecl(name, fields, ordered.FirstOrDefault(), methods, baseTypes)
+        {
+            TypeParameters = typeParameters,
+            AdditionalConstructors = ordered.Skip(1).ToList()
+        };
     }
 
     private FieldDecl ParseProperty(string type, Token name, bool contract = false)
@@ -946,21 +962,25 @@ public sealed class Parser(List<Token> tokens)
             { 
                 var line = e.Line; 
                 var col = e.Col; 
-                var args = new List<Expr>(); 
-                if (!Check(")"))
-                { 
-                    do 
-                        args.Add(ParseExpr()); 
-                    while (Accept(",")); 
-                } 
-                Expect(")"); 
-                e = new CallExpr(e, args, line, col); 
+                e = new CallExpr(e, ParseArguments(), line, col);
             } 
             else 
                 break; 
         } 
         return e; 
     }
+    private List<Expr> ParseArguments()
+    {
+        var args = new List<Expr>();
+        if (!Check(")"))
+        {
+            do args.Add(ParseExpr());
+            while (Accept(","));
+        }
+        Expect(")");
+        return args;
+    }
+
     private LambdaExpr? TryParseLambda()
     {
         var start = Peek;
@@ -1028,14 +1048,7 @@ public sealed class Parser(List<Token> tokens)
                 return new NewExpr(type, [], newTok.Line, newTok.Col);
 
             Expect("(");
-            var args = new List<Expr>(); 
-            if (!Check(")")) 
-            { 
-                do args.Add(ParseExpr()); 
-                while (Accept(",")); 
-            } 
-            Expect(")"); 
-            return new NewExpr(type, args, newTok.Line, newTok.Col); 
+            return new NewExpr(type, ParseArguments(), newTok.Line, newTok.Col);
         }
         if (CheckId("this")) { var t = Eat(TokKind.Id); return new ThisExpr(t.Line, t.Col); }
         if (CheckId("true")) { var t = Eat(TokKind.Id); return new BoolExpr(true, t.Line, t.Col); }

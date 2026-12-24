@@ -1,0 +1,47 @@
+namespace Overloads
+{
+    public class Counter
+    {
+        public int Value { get; set; }
+        public Counter(int initial) { Value = initial; }
+        public int Add(int amount) => Value + amount;
+    }
+
+    public class Meter : Counter
+    {
+        public event Action<int> Changed;
+        public int Steps { get; private set; }
+
+        public Meter(int initial) : base(initial)
+        {
+            Steps++;
+            Changed += this.Record;
+        }
+
+        public Meter() : this(10) { Steps++; }
+        public Meter(int start, int delta) : this(start) { Value += delta; }
+
+        public void Record(string ignored) { Steps += 100; }
+        public void Record(int amount) { Steps += amount; }
+        public void Publish(int amount) { Changed(amount); }
+        public void Stop() { Changed -= this.Record; }
+
+        public float Add(float amount) => Value + amount + 0.5;
+        public int Add(int left, int right) => Value + left + right;
+
+        public static int Scale(int amount) => amount * 2;
+        public static float Scale(float amount) => amount * 3.0;
+    }
+
+    public Meter DefaultMeter() => new Meter();
+    public Meter AdjustedMeter() => new Meter(20, 2);
+    public float Scaled(Meter meter) => Meter.Scale(meter.Add(1.0));
+    public int Total(Meter meter) => meter.Add(1) + meter.Add(2, 3);
+
+    public int CountMissing()
+    {
+        var items = new List<string>();
+        items.Add(null);
+        return items.IndexOf(null);
+    }
+}

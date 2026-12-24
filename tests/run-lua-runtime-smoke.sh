@@ -47,6 +47,9 @@ dotnet run --configuration Release --no-build --project "$COMPILER" -- map --pro
 dotnet run --configuration Release --no-build --project "$COMPILER" -- map --project "$ROOT/samples/telemetry"
 "$LUA_BIN" "$ROOT/samples/telemetry/run.lua" "$ROOT/samples/telemetry/bin/Telemetry.lua"
 
+dotnet run --configuration Release --no-build --project "$COMPILER" -- map --project "$ROOT/samples/overloads"
+"$LUA_BIN" "$ROOT/samples/overloads/run.lua" "$ROOT/samples/overloads/bin/Overloads.lua"
+
 dotnet run --configuration Release --no-build --project "$COMPILER" -- map --project "$ROOT/samples/generics"
 "$LUA_BIN" "$ROOT/samples/generics/run.lua" "$ROOT/samples/generics/bin/Generics.lua"
 

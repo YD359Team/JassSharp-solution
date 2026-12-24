@@ -13,9 +13,14 @@ public sealed record NsUnit(
     List<DelegateDecl>? Delegates = null) : Node
 {
     // Keep contextual types separate from syntax so repeated checks see the original parameters.
+    internal Dictionary<Expr, BoundMember> Targets { get; } = new(ReferenceEqualityComparer.Instance);
+    internal Dictionary<FnDecl, string> MethodNames { get; } = new(ReferenceEqualityComparer.Instance);
+    internal Dictionary<FnDecl, int> Initializers { get; } = new(ReferenceEqualityComparer.Instance);
     internal HashSet<AssignStmt> Subscriptions { get; } = new(ReferenceEqualityComparer.Instance);
     internal Dictionary<LambdaExpr, LambdaExpr> BoundLambdas { get; } = new(ReferenceEqualityComparer.Instance);
 }
+internal sealed record BoundMember(string Owner, FnDecl Method, string LuaName, string Result);
+public sealed record ConstructorInitializer(bool IsThis, List<Expr> Arguments, int Line, int Col);
 public sealed record ConstDecl(string Type, string Name, Expr Value);
 public sealed record FieldDecl(string Type, string Name, bool IsArray = false)
 {
@@ -28,6 +33,8 @@ public sealed record PropertyDecl(List<Stmt>? Getter, List<Stmt>? Setter, bool H
 public sealed record ParamDecl(string Type, string Name);
 public sealed record ClassDecl(string Name, List<FieldDecl> Fields, FnDecl? Ctor, List<FnDecl> Methods, List<string>? BaseTypes = null)
 {
+    public List<FnDecl> AdditionalConstructors { get; init; } = [];
+    public IEnumerable<FnDecl> Constructors => Ctor is null ? [] : AdditionalConstructors.Prepend(Ctor);
     public List<string> TypeParameters { get; init; } = [];
 }
 public sealed record InterfaceDecl(string Name, List<string> BaseInterfaces, List<FnDecl> Methods)
@@ -38,7 +45,10 @@ public sealed record InterfaceDecl(string Name, List<string> BaseInterfaces, Lis
 public sealed record DelegateDecl(string ReturnType, string Name, List<ParamDecl> Params);
 public sealed record EnumMember(string Name, Expr? Value);
 public sealed record EnumDecl(string Name, List<EnumMember> Members);
-public sealed record FnDecl(string ReturnType, string Name, List<ParamDecl> Params, List<Stmt> Body, HashSet<string> Attributes = null!, bool IsStatic = false, string? Operator = null, bool IsHook = false);
+public sealed record FnDecl(string ReturnType, string Name, List<ParamDecl> Params, List<Stmt> Body, HashSet<string> Attributes = null!, bool IsStatic = false, string? Operator = null, bool IsHook = false)
+{
+    public ConstructorInitializer? Initializer { get; init; }
+}
 public sealed record LambdaExpr(List<ParamDecl> Params, List<Stmt> Body, int Line = 1, int Col = 1) : Expr(Line, Col)
 {
     public Expr? ExpressionBody { get; init; }
