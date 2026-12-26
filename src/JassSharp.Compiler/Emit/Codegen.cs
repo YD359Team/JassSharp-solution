@@ -436,7 +436,8 @@ public sealed partial class Codegen
         foreach (var m in en.Members)
         {
             string value;
-            if (m.Value is NumExpr n && TryParseInt32Literal(n.Text, out var v))
+            var initializer = m.Value is { } expr ? _unit.Folded.GetValueOrDefault(expr, expr) : null;
+            if (initializer is NumExpr n && TryParseInt32Literal(n.Text, out var v))
             {
                 value = EmitNumber(n.Text);
                 next = unchecked(v + 1);
@@ -1888,7 +1889,7 @@ public sealed partial class Codegen
             return true;
         }
 
-        return int.TryParse(text, System.Globalization.NumberStyles.None,
+        return int.TryParse(text, System.Globalization.NumberStyles.AllowLeadingSign,
             System.Globalization.CultureInfo.InvariantCulture, out value);
     }
 

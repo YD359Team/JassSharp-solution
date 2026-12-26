@@ -65,7 +65,7 @@ const BITWISE_OPERATORS = [
 ] as const;
 
 const KEYWORDS = new Set([
-    "namespace", "using", "class", "interface", "enum", "const", "public", "private", "static", "event", "delegate",
+    "namespace", "using", "class", "interface", "enum", "const", "constexpr", "public", "private", "static", "event", "delegate",
     "void", "int", "integer", "float", "real", "bool", "boolean", "string", "code",
     "new", "this", "if", "else", "do", "while", "for", "foreach", "return", "break", "continue",
     "true", "false", "null", "var", "in", "is", "as", "get", "set"
@@ -395,7 +395,7 @@ const STANDARD_LIBRARY_MEMBERS: Record<string, Array<{ name: string; ret: string
     ]
 };
 
-const DECLARATION_STOPWORDS = new Set(["namespace", "using", "class", "enum", "const", "public", "private", "static", "new", "this", "if", "else", "do", "while", "for", "return", "break", "true", "false", "null", "var", "in", "is", "as", "get", "set"]);
+const DECLARATION_STOPWORDS = new Set(["namespace", "using", "class", "enum", "const", "constexpr", "public", "private", "static", "new", "this", "if", "else", "do", "while", "for", "return", "break", "true", "false", "null", "var", "in", "is", "as", "get", "set"]);
 
 function standardMembers(type: string) {
     const { name, args } = constructedType(type);
@@ -927,7 +927,7 @@ function readClassMembers(text: string, classInfo: ClassInfo): Array<{ name: str
             result.push({ name: "Dispose", type: "void", kind: "Method", parameters: [] });
         }
     }
-    const re = /\b(?:public\s+|private\s+|static\s+|const\s+)*([A-Za-z_]\w*(?:\.\w+)*(?:<[\w.,<>\[\] \t]+>)?(?:\[\])*)\s+([A-Za-z_]\w*)\s*(\(([^()]*)\))?/g;
+    const re = /\b(?:public\s+|private\s+|static\s+|const\s+|constexpr\s+)*([A-Za-z_]\w*(?:\.\w+)*(?:<[\w.,<>\[\] \t]+>)?(?:\[\])*)\s+([A-Za-z_]\w*)\s*(\(([^()]*)\))?/g;
     for (const match of body.matchAll(re)) {
         const matchOffset = match.index ?? 0;
         if (depthAt[matchOffset] !== 0 || DECLARATION_STOPWORDS.has(match[1])) continue;

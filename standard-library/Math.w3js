@@ -2,17 +2,17 @@ namespace Math
 {
     public class Math
     {
-        public static float Pi()
+        public static constexpr float Pi()
         {
             return 3.141592653589793;
         }
 
-        public static float DegToRad(float degrees)
+        public static constexpr float DegToRad(float degrees)
         {
             return degrees * (Math.Pi() / 180.0);
         }
 
-        public static float RadToDeg(float radians)
+        public static constexpr float RadToDeg(float radians)
         {
             return radians * (180.0 / Math.Pi());
         }
@@ -34,10 +34,9 @@ namespace Math
             return Math.Max(min, Math.Min(value, max));
         }
 
-        public static float Lerp(float a, float b, float t)
+        public static constexpr float Lerp(float a, float b, float t)
         {
-            float delta = b - a;
-            return a + delta * t;
+            return a + (b - a) * t;
         }
 
         public static float InverseLerp(float a, float b, float value)

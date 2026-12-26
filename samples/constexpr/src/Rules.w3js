@@ -1,5 +1,12 @@
 namespace Rules
 {
+    using Math;
+
+    public constexpr float HalfTurn = Math.DegToRad(180.0);
+    public float Radians(float degrees) => Math.DegToRad(degrees);
+    public float FixedAngle() => HalfTurn;
+    public float Midpoint() => Math.Lerp(5.0, 15.0, 0.5);
+
     public constexpr int TicksPerSecond = 32;
     public constexpr int Ticks(int seconds) => seconds * TicksPerSecond;
     public constexpr int Cooldown = Ticks(3);

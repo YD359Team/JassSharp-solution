@@ -53,6 +53,26 @@ public sealed class ConstexprTests
     }
 
     [Fact]
+    public void FoldsStaticMethodsAndPreservesImplicitEnumNumbering()
+    {
+        var lua = Compile("""
+            class Bits {
+                public static constexpr int Flag(int index) => 1 << index;
+            }
+            constexpr int Initial = Bits.Flag(3);
+            enum Id { Start = Initial, Next, Other = Bits.Flag(5), Last }
+            int Mask() => Bits.Flag(1);
+            int Variable(int i) => Bits.Flag(i);
+            """);
+        Assert.Contains("Id_Start = 8", lua);
+        Assert.Contains("Id_Next = 9", lua);
+        Assert.Contains("Id_Other = 32", lua);
+        Assert.Contains("Id_Last = 33", lua);
+        Assert.Contains("return 2", lua);
+        Assert.Contains(".Flag(i)", lua);
+    }
+
+    [Fact]
     public void UsesLuaModuloShortCircuitAndInvariantLiterals()
     {
         var lua = Compile("""

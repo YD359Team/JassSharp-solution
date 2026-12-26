@@ -91,3 +91,20 @@ test("property chains and nameof resolve to inherited properties", () => {
     assert.equal(at(0, "Value ="), value);
     assert.equal(at(0, "Value)"), value);
 });
+
+test("constexpr declarations keep their kind, scope and references", () => {
+    const { at } = project(`namespace Rules {
+        public constexpr int Rate = 32;
+        constexpr int Ticks(int n) => n * Rate;
+        int Read() { constexpr var duration = Ticks(3); return duration; }
+    }`);
+    const rate = at(0, "Rate =");
+    assert.equal(rate.node.kind, "constant");
+    assert.equal(at(0, "Rate;"), rate);
+    const ticks = at(0, "Ticks(int");
+    assert.equal(ticks.node.kind, "function");
+    assert.equal(at(0, "Ticks(3)"), ticks);
+    const duration = at(0, "duration =");
+    assert.equal(duration.node.kind, "local");
+    assert.equal(at(0, "duration;"), duration);
+});

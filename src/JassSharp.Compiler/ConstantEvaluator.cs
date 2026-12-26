@@ -15,6 +15,7 @@ internal sealed class ConstantEvaluator
     private readonly NsUnit _unit;
     private readonly Dictionary<(string Namespace, string Name), ConstDecl> _values = [];
     private readonly Dictionary<(string Namespace, string Name), FnDecl> _functions = [];
+    private readonly Dictionary<(string Namespace, string Name), FnDecl> _staticMethods = [];
     private readonly Dictionary<object, NsUnit> _owners = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<ConstDecl, object> _cache = new(ReferenceEqualityComparer.Instance);
     private readonly HashSet<object> _stack = new(ReferenceEqualityComparer.Instance);
@@ -32,6 +33,12 @@ internal sealed class ConstantEvaluator
                 _owners[value] = source;
                 _values[(source.Name, value.Name)] = value;
             }
+            foreach (var cls in source.Classes)
+            foreach (var method in cls.Methods.Where(m => m.IsConstexpr))
+            {
+                _owners[method] = source;
+                _staticMethods[(source.Name, cls.Name + "." + method.Name)] = method;
+            }
             foreach (var fn in source.Functions.Where(f => f.IsConstexpr))
             {
                 _owners[fn] = source;
@@ -42,7 +49,12 @@ internal sealed class ConstantEvaluator
 
     public void Validate(Action<int, int, string> report)
     {
-        foreach (var fn in _unit.Functions.Where(f => f.IsConstexpr))
+        foreach (var cls in _unit.Classes)
+        foreach (var method in cls.Methods.Where(m => m.IsConstexpr))
+            if (cls.Methods.Count(m => m.Name == method.Name) > 1)
+                report(1, 1, $"constexpr: перегрузка {cls.Name}.{method.Name} пока недоступна");
+
+        foreach (var fn in _unit.Functions.Concat(_unit.Classes.SelectMany(c => c.Methods)).Where(f => f.IsConstexpr))
         {
             if (fn.Body is not [ReturnStmt { Expr: { } body }] || !Primitive(fn.ReturnType) ||
                 fn.Params.Any(p => !Primitive(p.Type)) || fn.Attributes?.Contains("Trace") == true)
@@ -89,6 +101,24 @@ internal sealed class ConstantEvaluator
         return found;
     }
 
+    private FnDecl? ResolveFunction(NsUnit scope, string name)
+    {
+        if (Resolve(_functions, scope, name) is { } function) return function;
+        int dot = name.LastIndexOf('.');
+        if (dot < 0) return null;
+        int ns = name.LastIndexOf('.', dot - 1);
+        if (ns >= 0) return _staticMethods.GetValueOrDefault((name[..ns].Replace('.', '_'), name[(ns + 1)..]));
+        if (_staticMethods.TryGetValue((scope.Name, name), out var own)) return own;
+        FnDecl? found = null;
+        foreach (var imported in scope.Usings)
+        {
+            if (!_staticMethods.TryGetValue((imported, name), out var candidate)) continue;
+            if (found is not null && !ReferenceEquals(found, candidate)) return null;
+            found = candidate;
+        }
+        return found;
+    }
+
     private static string Name(Expr e) => e switch
     {
         NameExpr id => id.Name,
@@ -115,7 +145,7 @@ internal sealed class ConstantEvaluator
                 ValidateShape(b.Left, scope, fn);
                 ValidateShape(b.Right, scope, fn);
                 return;
-            case CallExpr c when Resolve(_functions, scope, Name(c.Callee)) is { } target:
+            case CallExpr c when ResolveFunction(scope, Name(c.Callee)) is { } target:
                 foreach (var arg in c.Args) ValidateShape(arg, scope, fn);
                 if (target.Body is not [ReturnStmt { Expr: { } body }]) throw new Error(e, "ожидалось одно выражение");
                 Enter(target, e);
@@ -216,7 +246,7 @@ internal sealed class ConstantEvaluator
                     if (left is true && b.Op is "||" or "or") return true;
                     return Binary(b, left, Eval(b.Right, scope, args));
                 case CallExpr call:
-                    var fn = scope is null ? _boundCalls.GetValueOrDefault(call) : Resolve(_functions, scope, Name(call.Callee));
+                    var fn = scope is null ? _boundCalls.GetValueOrDefault(call) : ResolveFunction(scope, Name(call.Callee));
                     if (fn is null || fn.Params.Count != call.Args.Count ||
                         fn.Body is not [ReturnStmt { Expr: { } body }] || fn.Attributes?.Contains("Trace") == true) break;
                     var locals = new Dictionary<string, object>(StringComparer.Ordinal);

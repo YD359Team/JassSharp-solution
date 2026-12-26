@@ -86,7 +86,7 @@ export interface Source {
     tokens: LexToken[];
 }
 
-const modifiers = new Set(["public", "private", "static", "hook", "const", "delegate"]);
+const modifiers = new Set(["public", "private", "static", "hook", "const", "constexpr", "delegate"]);
 const statements = new Set(["return", "break", "continue", "else", "do", "while", "for", "foreach",
     "if", "new", "this", "in", "using", "namespace", "class", "interface", "enum"]);
 
@@ -138,14 +138,16 @@ export function indexSource(uri: string, text: string): Source | undefined {
             if (params ? i !== from && at(i - 1) !== "," :
                 !["{", "}", ";"].includes(at(i - 1)) &&
                 !(at(i - 1) === "(" && ["for", "foreach"].includes(at(i - 2)))) continue;
+            const first = i;
+            if (!params && at(i) === "constexpr") i++;
             const n = typeEnd(i);
             if (n <= i || n >= limit || !id(n)) continue;
             if (!params && ![";", "=", "in", "}", ""].includes(at(n + 1))) continue;
             let type = join(i, n);
             if (type === "var" && at(n + 1) === "=" && at(n + 2) === "new" && id(n + 3))
                 type = join(n + 3, typeEnd(n + 3)) || type;
-            const variable = decl(params ? "parameter" : "local", i, n, n, type);
-            const loop = !params && at(i - 1) === "(" ? pairs.get(i - 1) : undefined;
+            const variable = decl(params ? "parameter" : "local", first, n, n, type);
+            const loop = !params && at(first - 1) === "(" ? pairs.get(first - 1) : undefined;
             const block = loop === undefined ? undefined : pairs.get(loop + 1);
             variable.scopeStart = params ? end(limit) :
                 loop !== undefined && at(i - 2) === "foreach" ? end(loop) : end(n);
@@ -244,7 +246,7 @@ export function indexSource(uri: string, text: string): Source | undefined {
                 i = last + 1;
             } else if (id(n) && n > i && [";", "=", "}", ""].includes(at(after))) {
                 const last = at(after) === "=" ? terminator(after, limit, ";") : at(after) === ";" ? after : n;
-                owner.children.push(decl(isEvent ? "event" : mods.has("const") ? "constant" : "field", first, n, last, detail));
+                owner.children.push(decl(isEvent ? "event" : mods.has("const") || mods.has("constexpr") ? "constant" : "field", first, n, last, detail));
                 i = last + 1;
             } else i++;
         }

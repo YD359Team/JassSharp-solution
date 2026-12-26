@@ -216,8 +216,13 @@ public sealed class Parser(List<Token> tokens)
                 methods.Add(new FnDecl("void", "Dispose", [], ParseBlock(), attrs));
                 continue;
             }
+            bool constexpr = AcceptId("constexpr");
+            if (constexpr && (!isStatic || typeParameters.Count != 0))
+                throw new ParseException("constexpr требует статический метод необобщённого класса", Peek.Line, Peek.Col);
             var type = ParseTypeName();
             var isArray = type.EndsWith("[]", StringComparison.Ordinal);
+            if (constexpr && (CheckId("operator") || _i + 1 >= tokens.Count || tokens[_i + 1].Text != "("))
+                throw new ParseException("constexpr ожидает метод", Peek.Line, Peek.Col);
             if (CheckId("operator"))
             {
                 Eat(TokKind.Id);
@@ -238,7 +243,7 @@ public sealed class Parser(List<Token> tokens)
             {
                 var ps = ParseParams();
                 Expect(")");
-                methods.Add(new FnDecl(type, id, ps, ParseMethodBody(type), attrs, isStatic));
+                methods.Add(new FnDecl(type, id, ps, ParseMethodBody(type), attrs, isStatic) { IsConstexpr = constexpr });
             }
             else if (Check("{") || Check("=>"))
             {

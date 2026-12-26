@@ -1453,6 +1453,7 @@ public static partial class Checker
                     TryGetClassMethod(_currentClass, name.Name, out var currentClassMethod))
                 {
                     CheckMethodArguments(name, call.Args, currentClassMethod);
+                    if (currentClassMethod.IsConstexpr) _constants.TryFold(call, currentClassMethod);
                     if (!currentClassMethod.IsStatic && _inInitializer)
                         Add(name.Line, name.Col, "error", "доступ к экземпляру до вызова конструктора");
                     else if (!currentClassMethod.IsStatic && _currentMethodIsStatic)
@@ -1503,6 +1504,7 @@ public static partial class Checker
                 TryResolveQualifiedClassMethod(qualifiedTypeMethod, out var qualifiedClassName, out var qualifiedStaticMethod))
             {
                 CheckMethodArguments(member, call.Args, qualifiedStaticMethod);
+                if (qualifiedStaticMethod.IsConstexpr) _constants.TryFold(call, qualifiedStaticMethod);
                 if (!qualifiedStaticMethod.IsStatic)
                     Add(member.Line, member.Col, "error",
                         $"нестатический метод {qualifiedClassName}.{member.Name} нельзя вызывать через имя класса");
@@ -1534,6 +1536,7 @@ public static partial class Checker
                 TryGetClassMethod(ResolveQualifiedUserType(className.Name), member.Name, out var classMethod))
             {
                 CheckMethodArguments(member, call.Args, classMethod);
+                if (classMethod.IsConstexpr) _constants.TryFold(call, classMethod);
                 if (!classMethod.IsStatic)
                     Add(member.Line, member.Col, "error",
                         $"нестатический метод {className.Name}.{member.Name} нельзя вызывать через имя класса");

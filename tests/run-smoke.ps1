@@ -869,7 +869,7 @@ $requiredFragments = @(
     "function Math.MoveTowards(current, target, maxDelta)",
     "function Math.Repeat(value, length)",
     "function Math.LerpAngle(a, b, t)",
-    "local radians = __jasssharp_type_4_Math_4_Math.DegToRad(180.0)",
+    "local radians = 3.141592653589793",
     "local angle = __jasssharp_type_4_Math_4_Math.LerpAngle(350.0, 10.0, 0.5)"
 )
 

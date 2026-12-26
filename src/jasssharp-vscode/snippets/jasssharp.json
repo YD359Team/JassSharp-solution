@@ -1,4 +1,14 @@
 {
+  "ConstexprValue": {
+    "prefix": "constexpr",
+    "body": "constexpr ${1:int} ${2:TicksPerSecond} = ${3:32};$0",
+    "description": "Значение, вычисляемое при компиляции"
+  },
+  "ConstexprFunction": {
+    "prefix": "constexprfn",
+    "body": "constexpr ${1:int} ${2:Square}(${3:int x}) => ${4:x * x};$0",
+    "description": "Функция с вычислением константных вызовов при компиляции"
+  },
   "Namespace": {
     "prefix": "namespace",
     "body": [
