@@ -8,6 +8,8 @@ Versions follow Semantic Versioning.
 ## [Unreleased]
 
 ### Added
+- Compile-time namespace and local `constexpr` values, pure functions and static methods. Dynamic calls remain available to Lua. The standard library folds constant `Math.Pi`, `DegToRad`, `RadToDeg` and `Lerp` calls.
+- VS Code highlighting, navigation and snippets for `constexpr`. The standalone rules sample covers time conversion, bit masks and angles.
 - Expand small `[Inline]` numeric expressions at compile time. Calls with side effects retain single evaluation, and discarding a result no longer returns from the caller.
 - Compile-time overload resolution for instance methods, static methods and constructors. Constructor chains support `base(...)` and `this(...)` on a single instance.
 - VS Code signature help for local class overloads and constructor initializers. A headless sample checks inheritance, event subscriptions and overloads in Lua 5.3.

@@ -58,6 +58,46 @@ string methodName = nameof(Unit.TakeDamage);
 string fieldName = nameof(unit.Life);
 ~~~
 
+## constexpr
+
+In 0.3.0, both `headless` and `wc3` support `constexpr`. A value with this modifier must be known at build time. On a function, the modifier allows the compiler to evaluate calls with known arguments. The same formula can handle map settings and live game data.
+
+~~~csharp
+namespace Rules
+{
+    using Math;
+
+    public constexpr int TicksPerSecond = 32;
+    public constexpr int Ticks(int seconds) => seconds * TicksPerSecond;
+    public constexpr int Cooldown = Ticks(3);
+    public constexpr float HalfTurn = Math.DegToRad(180.0);
+
+    public int ReadyAt(int now) => now + Cooldown;
+    public int BuffTicks(int seconds) => Ticks(seconds);
+    public int GracePeriod()
+    {
+        constexpr var duration = Ticks(2);
+        return duration;
+    }
+}
+~~~
+
+The compiler substitutes `96` in `ReadyAt` and emits `return 64` in `GracePeriod`. Neither value needs a Lua variable. `BuffTicks` still calls `Ticks(seconds)`. Lua hosts and delegates can call the function as usual.
+
+- Use explicit types at namespace scope. Local declarations also support `constexpr var`. Reassignment is an error.
+- Write a free function or static method with an expression body or a single `return`. Supported inputs include `int`, `float`, `bool` and `string`, arithmetic, bit masks, comparisons, logical operators, string concatenation, rawcodes and `nameof`. Qualify other static methods with their class names. Overloaded static `constexpr` methods and generic classes are currently unsupported.
+- Compile-time expressions cannot invoke Lua, read mutable state or call game functions. Recursion, hooks and `[Trace]` are disallowed. Required evaluation reports cycles, division by zero and integer overflow. Use `1.0 / 2` for a fractional result instead of `1 / 2`.
+- Evaluation is bounded by 4096 steps and a depth of 64. A regular call can remain in Lua when arguments are dynamic or evaluation fails. Assign the result to a `constexpr` value to require evaluation.
+
+The `Math` module supports compile-time calls to `Math.Pi()`, `Math.DegToRad`, `Math.RadToDeg` and `Math.Lerp`. VS Code includes the `constexpr` and `constexprfn` snippets.
+
+Run the [durations, angles and bit masks sample](../../../samples/constexpr/src/Rules.w3js) from the repository root
+
+~~~sh
+dotnet run --project src/JassSharp.Compiler -- map --project samples/constexpr
+lua5.3 samples/constexpr/run.lua
+~~~
+
 ## Arithmetic inlining
 
 ~~~csharp

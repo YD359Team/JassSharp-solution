@@ -58,6 +58,46 @@ string methodName = nameof(Unit.TakeDamage);
 string fieldName = nameof(unit.Life);
 ~~~
 
+## constexpr
+
+В ветке 0.3.0 `constexpr` работает в `headless` и `wc3`. У значения с этим модификатором результат должен быть известен при сборке. У функции модификатор разрешает вычислять вызовы заранее, если аргументы известны. Так одну формулу можно использовать для настройки карты и для параметров, полученных в игре.
+
+~~~csharp
+namespace Rules
+{
+    using Math;
+
+    public constexpr int TicksPerSecond = 32;
+    public constexpr int Ticks(int seconds) => seconds * TicksPerSecond;
+    public constexpr int Cooldown = Ticks(3);
+    public constexpr float HalfTurn = Math.DegToRad(180.0);
+
+    public int ReadyAt(int now) => now + Cooldown;
+    public int BuffTicks(int seconds) => Ticks(seconds);
+    public int GracePeriod()
+    {
+        constexpr var duration = Ticks(2);
+        return duration;
+    }
+}
+~~~
+
+Компилятор подставляет `96` в `ReadyAt` и генерирует `return 64` для `GracePeriod`. У этих значений нет отдельных переменных Lua. В `BuffTicks` остаётся вызов `Ticks(seconds)`. Сама функция остаётся доступной из Lua и через делегаты.
+
+- Объявляйте значения в пространстве имён с явным типом. Внутри функции также можно использовать `constexpr var`. Повторное присваивание запрещено.
+- Для функций и статических методов используйте выражение или блок с одним `return`. Поддерживаются `int`, `float`, `bool` и `string`, арифметика, маски, сравнения, логические операции, конкатенация строк, rawcode и `nameof`. При обращении к другому статическому методу указывайте класс. Перегрузки статических `constexpr`-методов и обобщённые классы пока не поддерживаются.
+- Обычные вызовы Lua, игровые функции, чтение изменяемого состояния, рекурсия, хуки и `[Trace]` недоступны для вычисления при сборке. Циклические зависимости, деление на ноль и выход за пределы `int` в обязательном вычислении дают ошибку. Для дробного результата пишите `1.0 / 2` вместо `1 / 2`.
+- Вычислитель ограничен 4096 шагами и глубиной 64. Обычный вызов может остаться в Lua, если аргументы динамические или вычисление не удалось. Чтобы получить гарантию, присвойте результат значению `constexpr`.
+
+В модуле `Math` доступны `Math.Pi()`, `Math.DegToRad`, `Math.RadToDeg` и `Math.Lerp` с вычислением при сборке. В VS Code используйте сниппеты `constexpr` и `constexprfn`.
+
+Запуск [примера с длительностями, углами и битовыми масками](../../../samples/constexpr/src/Rules.w3js) из корня репозитория
+
+~~~sh
+dotnet run --project src/JassSharp.Compiler -- map --project samples/constexpr
+lua5.3 samples/constexpr/run.lua
+~~~
+
 ## Встраивание арифметики
 
 ~~~csharp

@@ -16,6 +16,8 @@ The repository contains a .NET 11 compiler/CLI and a Visual Studio Code extensio
 
 ## 0.3.0 preview
 
+[constexpr](docs/wiki/en/language-reference.md#constexpr) evaluates values at build time. In the [standalone example](samples/constexpr/src/Rules.w3js), the compiler replaces `Ticks(3)` with `96` while `Ticks(seconds)` with a dynamic argument calls the same function in Lua. Both modes also support compile-time calls to `Math.DegToRad` and `Math.Lerp`.
+
 [Method and constructor overloads](samples/overloads/src/Overloads.w3js) work in both modes. The compiler selects a signature from the argument types and emits a direct Lua call. The `this(10)` → `base(initial)` chain initializes a single instance. Scripts include only the collection helpers they use.
 
 Run the example without Warcraft III from the repository root

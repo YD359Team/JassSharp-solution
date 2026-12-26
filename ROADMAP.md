@@ -17,6 +17,10 @@ The [sensor example](samples/telemetry/src/Telemetry.w3js) accepts ordinary Lua 
 
 ## Language and tooling
 
+- [x] Support compile-time values, pure functions and static math methods with `constexpr`. Test folded and dynamic calls in standalone Lua.
+- [ ] Add extension methods that compile to direct calls.
+- [ ] Explore readonly structs and eliminate temporary allocations where value semantics permit it.
+- [ ] Evaluate standard library tree shaking and specialized iteration with generated Lua tests.
 - [x] Infer parameters from callback signatures and support expression lambdas.
 - [ ] Share semantic analysis between the compiler and editor. Preserve source locations during lowering.
 - [x] Introduce user-defined generic classes with typed signals, reusable pools, results and observable values.
