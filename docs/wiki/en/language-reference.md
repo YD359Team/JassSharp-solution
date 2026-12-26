@@ -296,6 +296,26 @@ Assigning `hero.Health = 20` increments the counter and raises an event only whe
 
 The VS Code snippet `propnotify` expects the class to declare the `PropertyChanged` event. In the [standalone example](../../../samples/telemetry/src/Telemetry.w3js) this event updates a [binding](events.md).
 
+## Object initializers
+
+In `headless` and `wc3` you can set fields and properties when creating a class instance. The [Heroes sample](../../../samples/initializers/src/Heroes.w3js) defines the types in this example.
+
+~~~csharp
+var scout = new Hero(7)
+{
+    Name = "Scout",
+    MaxHealth = 120,
+    Health = 150,
+    MainHand = new Weapon { Damage = 18, Scale = n => n * 2 },
+};
+~~~
+
+The constructor `Hero(7)` runs first. Each expression is evaluated once and assigned immediately, in source order. The `Health` setter caps the value at `120` because `MaxHealth` has already been set. Changing the order can change the result.
+
+For a parameterless constructor, use `new Weapon()` or omit the parentheses before the initializer. A trailing comma is optional. Initializers can be nested, passed as arguments or returned from functions.
+
+The compiler checks types and write access, including inherited properties. Duplicate names, events, static fields and properties without setters are rejected. Only the declaring class can write a property with `private set`. Collection element initializers are currently unsupported.
+
 ## Destructors
 
 ~~~csharp

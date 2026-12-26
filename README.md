@@ -16,6 +16,10 @@ JASS# — язык с C#-подобным синтаксисом для разр
 
 ## 0.3.0 в разработке
 
+[Инициализаторы объектов](samples/initializers/src/Heroes.w3js) позволяют заполнить свойства сразу после конструктора, например `new Hero(7) { Name = "Scout", MaxHealth = 120, Health = 150 }`. Сеттер `Health` уже видит заданный предел и сохраняет `120`.
+
+В VS Code наберите `using ` или `using Warcraft3.` для выбора модуля. Внутри инициализатора класса проекта IntelliSense предлагает доступные для записи поля и свойства. Список можно вызвать вручную клавишами **Ctrl+Space**.
+
 [Структуры только для чтения](docs/wiki/ru/language-reference.md#readonly-struct) можно объявить одной строкой `readonly struct Point(int X, int Y);`. Две точки с одинаковыми координатами равны. В [примере с TileGrid](samples/structs/src/Tiles.w3js) компилятор вычисляет квадрат расстояния без создания таблицы Lua для временной точки.
 
 [Методы расширения](docs/wiki/ru/language-reference.md#методы-расширения) позволяют писать `degrees.Clamp(0.0, 360.0).DegToRad()`. Модуль [BitFlags](standard-library/BitFlags.w3js) добавляет операции с битовыми масками. [Пример без Warcraft III](samples/extensions/src/Effects.w3js) показывает, как убрать право на применение заклинаний и сохранить остальные флаги.

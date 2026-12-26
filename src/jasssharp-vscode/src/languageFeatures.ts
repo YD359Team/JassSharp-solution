@@ -1,5 +1,5 @@
 import { constructedType, createdType, specializeType } from "./genericTypes";
-import { usingContext, moduleCompletions, moduleCatalog, ModuleInfo, tokenize, indexSource, localSignatures, extensionChain, visibleExtensions, ExtensionSignature } from "./symbolIndex";
+import { initializerContext, initializerMembers, usingContext, moduleCompletions, moduleCatalog, ModuleInfo, tokenize, indexSource, localSignatures, extensionChain, visibleExtensions, ExtensionSignature } from "./symbolIndex";
 import type { ProjectIndex } from "./symbolExplorer";
 import * as vscode from "vscode";
 import { execFile } from "child_process";
@@ -1295,8 +1295,8 @@ export function registerLanguageFeatures(context: vscode.ExtensionContext, symbo
     const completionProvider: vscode.CompletionItemProvider = {
         async provideCompletionItems(document, position, _token, _context) {
             const beforeCursor = document.lineAt(position.line).text.slice(0, position.character);
-            // Space is a trigger only for imports. Avoid project work for ordinary typing.
-            if (_context.triggerCharacter === " " && !/\busing[ \t]+$/.test(beforeCursor)) return [];
+            const space = _context.triggerCharacter === " ";
+            if (space && !/(?:\busing|[,{])[ \t]+$/.test(beforeCursor)) return [];
             const fullText = document.getText();
             const offset = document.offsetAt(position);
             if (isInsideCommentOrString(fullText, offset)) return [];
@@ -1319,6 +1319,24 @@ export function registerLanguageFeatures(context: vscode.ExtensionContext, symbo
             }
 
             const range = document.getWordRangeAtPosition(position) ?? new vscode.Range(position, position);
+            if (/(?:^|[,{])\s*\w*$/.test(beforeCursor) && fullText.includes("new")) {
+                const source = await symbols.read(document.uri);
+                const init = source && initializerContext(source, offset);
+                if (source && init) {
+                    const { types } = await symbols.project(document.uri);
+                    if (_token.isCancellationRequested) return [];
+                    const suffix = /^\s*=/.test(fullText.slice(document.offsetAt(range.end))) ? "" : " = ";
+                    return initializerMembers(source, types, init).map(field => {
+                        const kind = field.kind === "property" ? vscode.CompletionItemKind.Property : vscode.CompletionItemKind.Field;
+                        const item = new vscode.CompletionItem(field.name, kind);
+                        item.detail = field.detail;
+                        item.range = range;
+                        item.insertText = field.name + suffix;
+                        return item;
+                    });
+                }
+            }
+            if (space) return [];
             const dotMatch = /([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*|\d+(?:\.\d+)?)\.([A-Za-z_]\w*)?$/.exec(beforeCursor);
             const items: vscode.CompletionItem[] = [];
             const seen = new Set<string>();

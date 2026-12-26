@@ -59,6 +59,14 @@ Settings:
 
 The extension provides syntax highlighting, IntelliSense, hover, diagnostics for saved files, semantic highlighting, Allman formatting, Lua/map build commands, and map launch commands.
 
+### Module and property completion
+
+Inside a namespace, type `using` followed by a space or press **Ctrl+Space** after a partial name. Project namespaces appear first, followed by built-in modules. The current module and existing imports are omitted. Type `using Warcraft3.` to see submodules such as `Warcraft3.Units`. Choosing a module replaces the entire path and inserts a missing semicolon.
+
+The extension builds the standard module catalog from library sources during packaging. Project namespaces come from the symbol explorer index. Completion works without starting the compiler or saving an unfinished import.
+
+In an [object initializer](language-reference.md#object-initializers), press **Ctrl+Space** after `{` or a comma. For project classes, including imported classes, the list accounts for inherited members, setter visibility and earlier assignments. Choosing a member inserts `=` when needed.
+
 ### Symbol explorer
 
 1. Open a .w3js file and expand **JASS# Symbols** in Explorer or run **JASS#: Show Symbols** in the Command Palette.

@@ -28,7 +28,9 @@ The [sensor example](samples/telemetry/src/Telemetry.w3js) accepts ordinary Lua 
 - [x] Add instance properties, interface contracts and accessor support in the editor.
 - [x] Resolve class method and constructor overloads at compile time. Support `base(...)` and `this(...)`.
 - [x] Emit collection helpers only when needed and share them across namespaces in each Lua script.
-- [ ] Support object and collection initializers with single evaluation of each expression.
+- [x] Support [object initializers](samples/initializers/src/Heroes.w3js) with ordered writes and single evaluation of each expression.
+- [x] Complete project and library modules after `using` and suggest writable project members in object initializers.
+- [ ] Support collection initializers with single evaluation of each expression.
 - [ ] Design typed Lua imports and exports with explicit naming. Test integration with an existing host module.
 - [ ] Evaluate multiple return values, destructuring and null-safe access. Cover false, nil and single evaluation of side effects.
 

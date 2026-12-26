@@ -8,6 +8,8 @@ Versions follow Semantic Versioning.
 ## [Unreleased]
 
 ### Added
+- Object initializers for writable instance fields and properties. Constructor arguments and member expressions execute once in source order. The standalone Heroes sample exercises nested objects, custom setters and callbacks.
+- IntelliSense for `using` directives with project namespaces, built-in modules and dotted paths. Object initializers offer writable members of project classes.
 - Conditional `constexpr` functions with early returns and compile-time support for `Math.Min`, `Max`, `Clamp`, `Abs` and `InverseLerp`. All branches are checked for purity. Only the selected branch is evaluated.
 - Readonly structs with positional or explicit constructors, interface support and equality by stored fields. The compiler can replace temporary structs with Lua locals when only their components are used.
 - Portable TileGrid coordinates and half-open bounds, a headless Lua sample, and VS Code support for struct navigation, constructor signatures and the `rostruct` snippet.

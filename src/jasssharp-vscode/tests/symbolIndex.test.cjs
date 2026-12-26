@@ -237,3 +237,41 @@ test("using completion ignores comments, string literals, expressions and method
         assert.equal(usingContext(source, source.length), undefined, tail);
     }
 });
+
+test("object initializer completion filters imported, inherited and nested members", () => {
+    const { initializerContext, initializerMembers } = require("../out/symbolIndex");
+    const model = indexSource("model", `namespace Game.Model {
+        class Actor { public int Level { get; set; } }
+        class Weapon { public int Damage; }
+        class Hero : Actor {
+            public int Id { get; }
+            public int Power => Level;
+            public int Max { get; private set; }
+            private int hp;
+            public static int Shared;
+            public event Action Changed;
+            public int Health { get => hp; set { hp = value; } }
+            public Weapon MainHand;
+        }
+    }`);
+    function complete(expression) {
+        const text = "namespace Demo { using Game.Model; void F() { var x = " + expression;
+        const source = indexSource("demo", text);
+        const context = initializerContext(source, text.length);
+        return context && initializerMembers(source, hierarchy([source, model]), context).map(m => m.name);
+    }
+    assert.deepEqual(complete("new Hero(Next(1, 2)) { "), ["Health", "MainHand", "Level"]);
+    assert.deepEqual(complete("new Hero { Level = 3, MainHand = new Weapon() { Da"), ["Damage"]);
+    assert.deepEqual(complete("new Game.Model.Hero() { MainHand = new Weapon { Damage = 3 }, Level = 2, "), ["Health"]);
+    assert.equal(complete("new Hero { Health = Next(1, "), undefined);
+    assert.equal(complete("new Hero { Health = "), undefined);
+    assert.equal(complete("Foo() { "), undefined);
+});
+
+test("initializer completion permits private setters in their declaring class", () => {
+    const { initializerContext, initializerMembers } = require("../out/symbolIndex");
+    const text = "namespace Game { class Hero { public int Id { get; private set; } static Hero Create() => new Hero { ";
+    const source = indexSource("hero", text + " }; } }");
+    const context = initializerContext(source, text.length);
+    assert.deepEqual(initializerMembers(source, hierarchy([source]), context).map(m => m.name), ["Id"]);
+});

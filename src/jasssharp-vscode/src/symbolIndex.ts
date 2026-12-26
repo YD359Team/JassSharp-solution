@@ -76,6 +76,7 @@ export interface Declaration {
     children: Declaration[];
     bases: string[];
     positional?: boolean;
+    initializerAccess?: "public" | "private";
     extensionReceiver?: string;
     scopeStart?: number;
     scopeEnd?: number;
@@ -259,12 +260,25 @@ export function indexSource(uri: string, text: string): Source | undefined {
                 const block = at(after) === "{";
                 const last = block ? pairs.get(after) ?? limit : terminator(after, limit, ";");
                 const property = decl("property", first, n, last, detail);
-                if (block) variables(property, after + 1, last, false);
+                if (block) {
+                    variables(property, after + 1, last, false);
+                    if (owner.kind === "class" && !mods.has("static")) {
+                        for (let j = after + 1; j < last; j = (pairs.get(j) ?? j) + 1) {
+                            if (at(j) === "set" && [";", "{", "="].includes(at(j + 1))) {
+                                property.initializerAccess = mods.has("private") || at(j - 1) === "private" ? "private" : "public";
+                                break;
+                            }
+                        }
+                    }
+                }
                 owner.children.push(property);
                 i = last + 1;
             } else if (id(n) && n > i && [";", "=", "}", ""].includes(at(after))) {
                 const last = at(after) === "=" ? terminator(after, limit, ";") : at(after) === ";" ? after : n;
-                owner.children.push(decl(isEvent ? "event" : mods.has("const") || mods.has("constexpr") ? "constant" : "field", first, n, last, detail));
+                const field = decl(isEvent ? "event" : mods.has("const") || mods.has("constexpr") ? "constant" : "field", first, n, last, detail);
+                if (owner.kind === "class" && field.kind === "field" && !mods.has("static"))
+                    field.initializerAccess = mods.has("private") ? "private" : "public";
+                owner.children.push(field);
                 i = last + 1;
             } else i++;
         }
@@ -477,6 +491,70 @@ export function moduleCompletions(context: NonNullable<ReturnType<typeof usingCo
             seen.add(entry.name);
             result.push({ ...entry, project: group === project });
         }
+    }
+    return result;
+}
+
+// Inspect the nearest open initializer, skipping nested constructors, calls and
+// lambdas. The closing brace is often missing while the user is still typing.
+export function initializerContext(source: Source, offset: number) {
+    const tokens = source.tokens;
+    const at = (i: number) => tokens[i]?.text;
+    let i = tokens.length - 1;
+    while (i >= 0 && tokens[i].start >= offset) i--;
+    if (tokens[i]?.kind === "identifier") i--;
+    if (at(i) !== "{" && at(i) !== ",") return undefined;
+    const assigned = new Set<string>();
+    let depth = 0;
+    for (; i >= 0; i--) {
+        const token = at(i);
+        if (token === "{" && depth === 0) break;
+        if ([")", "]", "}"].includes(token)) depth++;
+        if (["(", "[", "{"].includes(token) && --depth < 0) return undefined;
+        if (depth === 0 && token === ";") return undefined;
+        if (depth === 0 && token === "=" && tokens[i - 1]?.kind === "identifier" &&
+            [",", "{"].includes(at(i - 2))) assigned.add(at(i - 1));
+    }
+    if (i <= 0) return undefined;
+    i--;
+    function skipPair(close: string, open: string) {
+        if (at(i) !== close) return;
+        let level = 1;
+        while (--i >= 0) {
+            if (at(i) === close) level++;
+            if (at(i) === open && --level === 0) { i--; break; }
+        }
+    }
+    skipPair(")", "(");
+    skipPair(">", "<");
+    if (tokens[i]?.kind !== "identifier") return undefined;
+    let name = at(i);
+    while (at(i - 1) === "." && tokens[i - 2]?.kind === "identifier") {
+        i -= 2;
+        name = at(i) + "." + name;
+    }
+    if (at(i - 1) !== "new") return undefined;
+    return { name, assigned, offset };
+}
+
+export function initializerMembers(source: Source, types: TypeRef[], context: NonNullable<ReturnType<typeof initializerContext>>) {
+    const { name, assigned, offset } = context;
+    const local = types.filter(t => t.source.root.name === source.root.name && t.node.name === name);
+    const matches = local.length ? local : types.filter(t => name.includes(".") ?
+        t.source.root.name + "." + t.node.name === name :
+        source.imports.includes(t.source.root.name) && t.node.name === name);
+    if (matches.length !== 1) return [];
+    const result: Declaration[] = [];
+    const visited = new Set<TypeRef>();
+    let current: TypeRef | undefined = matches[0];
+    while (current && !visited.has(current) && current.node.kind === "class") {
+        visited.add(current);
+        const inside = current.source.uri === source.uri && current.node.start <= offset && offset <= current.node.end;
+        for (const member of current.node.children) {
+            if (member.initializerAccess && (member.initializerAccess === "public" || inside) &&
+                !assigned.has(member.name)) result.push(member);
+        }
+        current = current.parents.find(parent => parent.node.kind === "class");
     }
     return result;
 }

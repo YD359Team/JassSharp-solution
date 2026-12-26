@@ -16,6 +16,10 @@ The repository contains a .NET 11 compiler/CLI and a Visual Studio Code extensio
 
 ## 0.3.0 preview
 
+[Object initializers](samples/initializers/src/Heroes.w3js) assign properties after construction. In `new Hero(7) { Name = "Scout", MaxHealth = 120, Health = 150 }`, the `Health` setter sees the new limit and stores `120`.
+
+In VS Code, type `using ` or `using Warcraft3.` to choose a module. IntelliSense also suggests writable fields and properties in project class initializers. Press **Ctrl+Space** to open the list manually.
+
 [Readonly structs](docs/wiki/en/language-reference.md#readonly-struct) support compact declarations such as `readonly struct Point(int X, int Y);`. Two points with the same coordinates compare equal. In the [TileGrid example](samples/structs/src/Tiles.w3js), the compiler calculates squared distance without creating a Lua table for the temporary point.
 
 [Extension methods](docs/wiki/en/language-reference.md#extension-methods) support calls such as `degrees.Clamp(0.0, 360.0).DegToRad()`. The [BitFlags](standard-library/BitFlags.w3js) module adds bit mask operations. The [standalone example](samples/extensions/src/Effects.w3js) removes casting permission while preserving other flags.
