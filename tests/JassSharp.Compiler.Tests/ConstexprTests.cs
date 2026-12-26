@@ -36,6 +36,49 @@ public sealed class ConstexprTests
         Assert.DoesNotContain("local n =", lua);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void FoldsOnlyTheTakenReturnAndPreservesRuntimeBranches(bool headless)
+    {
+        var lua = Compile("""
+            constexpr int Scale(int n) {
+                if (n == 0) { return 73; }
+                if (n < 0) {
+                    if (n < -2) { return 41; }
+                } else { return 48 / n; }
+                return 29;
+            }
+            constexpr int Total = Scale(0) + Scale(-3) + Scale(-1) + Scale(4);
+            int Fixed() => Total;
+            int Dynamic(int value) => Scale(value);
+            """, headless);
+        Assert.Contains("return 155", lua);
+        Assert.Contains("return Scale(value)", lua);
+    }
+
+    [Fact]
+    public void ImportsConditionalMethodsAndUsesTheSelectedNamespace()
+    {
+        var imported = Parse("""
+            namespace Balance {
+                constexpr int Limit = 42;
+                class Caps {
+                    public static constexpr int Cap(int n) {
+                        if (n > Limit) { return Limit; } else { return n; }
+                    }
+                }
+            }
+            """);
+        var lua = Compile("""
+            using Balance;
+            constexpr int Limit = 99;
+            constexpr int Bound = Caps.Cap(80);
+            int Read() => Bound;
+            """, imports: [imported]);
+        Assert.Contains("return 42", lua);
+    }
+
     [Fact]
     public void ConstantArgumentsUseTheDeclaringNamespaceAndRespectShadowing()
     {
@@ -115,6 +158,10 @@ public sealed class ConstexprTests
     [InlineData("constexpr int F(int n) => F(n);", "цикл")]
     [InlineData("int state; constexpr int F() => state;", "неизвестно")]
     [InlineData("constexpr int F(int n) { n++; return n; }", "return")]
+    [InlineData("constexpr int F(bool ok) { if (ok) { return 1; } }", "всех путях")]
+    [InlineData("int Next() => 5; constexpr int F() { if (false) { return Next(); } return 3; }", "выполнения")]
+    [InlineData("constexpr int F() { if (false) { return F(); } return 3; }", "цикл")]
+    [InlineData("constexpr int F(int n) { if (n == 0) { return 1 / n; } return n; } constexpr int N = F(0);", "ноль")]
     [InlineData("constexpr int N = 1 / 0;", "ноль")]
     [InlineData("constexpr int N = 1 / 2;", "дробного")]
     [InlineData("constexpr int N = 2147483647 + 1;", "переполнение")]

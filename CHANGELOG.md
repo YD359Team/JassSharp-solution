@@ -8,6 +8,7 @@ Versions follow Semantic Versioning.
 ## [Unreleased]
 
 ### Added
+- Conditional `constexpr` functions with early returns and compile-time support for `Math.Min`, `Max`, `Clamp`, `Abs` and `InverseLerp`. All branches are checked for purity. Only the selected branch is evaluated.
 - Readonly structs with positional or explicit constructors, interface support and equality by stored fields. The compiler can replace temporary structs with Lua locals when only their components are used.
 - Portable TileGrid coordinates and half-open bounds, a headless Lua sample, and VS Code support for struct navigation, constructor signatures and the `rostruct` snippet.
 - C#-style extension methods with static binding, overload resolution and single evaluation of the receiver. Math and BitFlags work in both build modes.

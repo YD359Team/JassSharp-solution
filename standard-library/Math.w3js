@@ -17,19 +17,19 @@ namespace Math
             return radians * (180.0 / Math.Pi());
         }
 
-        public static float Min(float a, float b)
+        public static constexpr float Min(float a, float b)
         {
             if (a < b) { return a; }
             return b;
         }
 
-        public static float Max(float a, float b)
+        public static constexpr float Max(float a, float b)
         {
             if (a > b) { return a; }
             return b;
         }
 
-        public static float Clamp(this float value, float min, float max)
+        public static constexpr float Clamp(this float value, float min, float max)
         {
             return Math.Max(min, Math.Min(value, max));
         }
@@ -39,7 +39,7 @@ namespace Math
             return a + (b - a) * t;
         }
 
-        public static float InverseLerp(float a, float b, float value)
+        public static constexpr float InverseLerp(float a, float b, float value)
         {
             if (a == b) { return 0.0; }
             return Math.Clamp((value - a) / (b - a), 0.0, 1.0);
@@ -104,7 +104,7 @@ namespace Math
             return math.sqrt(value);
         }
 
-        public static float Abs(float value)
+        public static constexpr float Abs(float value)
         {
             if (value < 0.0) { return -value; }
             return value;

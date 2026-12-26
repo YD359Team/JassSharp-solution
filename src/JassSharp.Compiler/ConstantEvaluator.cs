@@ -56,16 +56,16 @@ internal sealed class ConstantEvaluator
 
         foreach (var fn in _unit.Functions.Concat(_unit.Classes.SelectMany(c => c.Methods)).Where(f => f.IsConstexpr))
         {
-            if (fn.Body is not [ReturnStmt { Expr: { } body }] || !Primitive(fn.ReturnType) ||
+            if (!Primitive(fn.ReturnType) ||
                 fn.Params.Any(p => !Primitive(p.Type)) || fn.Attributes?.Contains("Trace") == true)
             {
-                report(1, 1, $"constexpr: {fn.Name} требует одно выражение return, простые типы и отсутствие Trace");
+                report(1, 1, $"constexpr: {fn.Name} требует простые типы и отсутствие Trace");
                 continue;
             }
             try
             {
                 _steps = 0;
-                ValidateShape(body, _unit, fn);
+                ValidateFunction(fn, new NameExpr(fn.Name));
             }
             catch (Error error) { report(error.At.Line, error.At.Col, error.Message); }
         }
@@ -155,6 +155,46 @@ internal sealed class ConstantEvaluator
         _ => throw new Error(e, "ожидалось имя")
     };
 
+    private void ValidateFunction(FnDecl fn, Expr at)
+    {
+        Enter(fn, at);
+        try
+        {
+            if (!ValidateBlock(fn.Body, fn, at, 0))
+                throw new Error(at, $"{fn.Name} требует return на всех путях выполнения");
+        }
+        finally { _stack.Remove(fn); }
+    }
+
+    // Validate every branch, even for conditions that are always false. A block
+    // can fall through to a later return in the enclosing function.
+    private bool ValidateBlock(List<Stmt> statements, FnDecl fn, Expr at, int depth)
+    {
+        if (depth > 64) throw new Error(at, "превышена глубина вычислений");
+        bool returns = false;
+        foreach (var statement in statements)
+        {
+            if (returns) throw new Error(at, "недостижимый код после return");
+            switch (statement)
+            {
+                case ReturnStmt { Expr: { } result }:
+                    ValidateShape(result, _owners[fn], fn);
+                    returns = true;
+                    break;
+                case IfStmt branch:
+                    ValidateShape(branch.Cond, _owners[fn], fn);
+                    bool thenReturns = ValidateBlock(branch.Then, fn, branch.Cond, depth + 1);
+                    bool elseReturns = branch.Else is not null &&
+                        ValidateBlock(branch.Else, fn, branch.Cond, depth + 1);
+                    returns = thenReturns && elseReturns;
+                    break;
+                default:
+                    throw new Error(at, $"{fn.Name} допускает только if, else и return");
+            }
+        }
+        return returns;
+    }
+
     // Inspect both sides of short-circuit operators for purity, but execute only the selected branch.
     private void ValidateShape(Expr e, NsUnit scope, FnDecl? fn)
     {
@@ -176,10 +216,7 @@ internal sealed class ConstantEvaluator
                 return;
             case CallExpr c when ResolveCall(scope, c, out var arguments) is { } target:
                 foreach (var arg in arguments) ValidateShape(arg, scope, fn);
-                if (target.Body is not [ReturnStmt { Expr: { } body }]) throw new Error(e, "ожидалось одно выражение");
-                Enter(target, e);
-                try { ValidateShape(body, _owners[target], target); }
-                finally { _stack.Remove(target); }
+                ValidateFunction(target, e);
                 return;
             default:
                 throw new Error(e, "выражение требует выполнения во время работы программы");
@@ -236,6 +273,23 @@ internal sealed class ConstantEvaluator
         finally { _stack.Remove(value); }
     }
 
+    // Select a return expression without evaluating any unselected branch.
+    private Expr? SelectReturn(List<Stmt> statements, NsUnit scope, Dictionary<string, object> args, Expr at, int depth)
+    {
+        if (depth > 64) throw new Error(at, "превышена глубина вычислений");
+        foreach (var statement in statements)
+        {
+            if (statement is ReturnStmt { Expr: { } result }) return result;
+            if (statement is not IfStmt branch) throw new Error(at, "ожидалось if или return");
+            if (Eval(branch.Cond, scope, args) is not bool condition)
+                throw new Error(branch.Cond, "условие if должно иметь тип bool");
+            var body = condition ? branch.Then : branch.Else;
+            if (body is not null && SelectReturn(body, scope, args, branch.Cond, depth + 1) is { } selected)
+                return selected;
+        }
+        return null;
+    }
+
     // A null scope denotes an ordinary call site. Only references already bound by
     // the checker may be substituted there, so lexical shadowing is preserved.
     private object Eval(Expr e, NsUnit? scope, Dictionary<string, object>? args)
@@ -277,7 +331,7 @@ internal sealed class ConstantEvaluator
                 case CallExpr call:
                     var fn = ResolveCall(scope, call, out var arguments);
                     if (fn is null || fn.Params.Count != arguments.Count ||
-                        fn.Body is not [ReturnStmt { Expr: { } body }] || fn.Attributes?.Contains("Trace") == true) break;
+                        fn.Attributes?.Contains("Trace") == true) break;
                     var locals = new Dictionary<string, object>(StringComparer.Ordinal);
                     for (int i = 0; i < arguments.Count; i++)
                     {
@@ -285,7 +339,12 @@ internal sealed class ConstantEvaluator
                         locals[p.Name] = ConvertValue(Eval(arguments[i], scope, args), p.Type, arguments[i]);
                     }
                     Enter(fn, call);
-                    try { return ConvertValue(Eval(body, _owners[fn], locals), fn.ReturnType, call); }
+                    try
+                    {
+                        var body = SelectReturn(fn.Body, _owners[fn], locals, call, 0)
+                            ?? throw new Error(call, $"{fn.Name} требует return");
+                        return ConvertValue(Eval(body, _owners[fn], locals), fn.ReturnType, call);
+                    }
                     finally { _stack.Remove(fn); }
             }
         }

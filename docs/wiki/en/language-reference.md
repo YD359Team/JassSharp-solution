@@ -83,7 +83,7 @@ Both `flags.CanAct()` and `Permissions.CanAct(flags)` emit the same direct call 
 
 - Extensions are visible in their own namespace and through an explicit `using` in the calling file. Transitive imports do not expose them.
 - Ordinary methods, built-in collection operations and Warcraft III members take priority. Overload resolution uses the receiver and argument types. Qualify the call with the class name if two extensions match equally well.
-- Import `Math` for `Clamp`, `Lerp`, `DegToRad` and `RadToDeg`. The latter three support `constexpr`. All `BitFlags` operations support `constexpr`.
+- Import `Math` for `Clamp`, `Lerp`, `DegToRad` and `RadToDeg`. All four support `constexpr`. All `BitFlags` operations support `constexpr`.
 - The VS Code snippet `extmethod` creates a declaration inside a class. Signature help omits the receiver when calling through a value.
 
 Run the [standalone example](../../../samples/extensions/src/Effects.w3js) from the repository root
@@ -146,11 +146,11 @@ namespace Rules
 The compiler substitutes `96` in `ReadyAt` and emits `return 64` in `GracePeriod`. Neither value needs a Lua variable. `BuffTicks` still calls `Ticks(seconds)`. Lua hosts and delegates can call the function as usual.
 
 - Use explicit types at namespace scope. Local declarations also support `constexpr var`. Reassignment is an error.
-- Write a free function or static method with an expression body or a single `return`. Supported inputs include `int`, `float`, `bool` and `string`, arithmetic, bit masks, comparisons, logical operators, string concatenation, rawcodes and `nameof`. Qualify other static methods with their class names. Overloaded static `constexpr` methods and generic classes are currently unsupported.
+- Write a free function or static method with an expression body or a block containing `if`, `else` and `return`. Each path must return a value, possibly through a shared final `return`. The compiler checks both branches for purity and evaluates only the selected branch. Loops and mutation inside the function are currently unsupported. Supported inputs include `int`, `float`, `bool` and `string`, arithmetic, bit masks, comparisons, logical operators, string concatenation, rawcodes and `nameof`. Qualify other static methods with their class names. Overloaded static `constexpr` methods and generic classes are currently unsupported.
 - Compile-time expressions cannot invoke Lua, read mutable state or call game functions. Recursion, hooks and `[Trace]` are disallowed. Required evaluation reports cycles, division by zero and integer overflow. Use `1.0 / 2` for a fractional result instead of `1 / 2`.
 - Evaluation is bounded by 4096 steps and a depth of 64. A regular call can remain in Lua when arguments are dynamic or evaluation fails. Assign the result to a `constexpr` value to require evaluation.
 
-The `Math` module supports compile-time calls to `Math.Pi()`, `Math.DegToRad`, `Math.RadToDeg` and `Math.Lerp`. VS Code includes the `constexpr` and `constexprfn` snippets.
+The `Math` module supports compile-time calls to `Math.Pi()`, `Math.DegToRad`, `Math.RadToDeg`, `Math.Lerp`, `Math.Min`, `Math.Max`, `Math.Clamp`, `Math.Abs` and `Math.InverseLerp`. For example, `Math.InverseLerp(2.0, 2.0, 9.0)` returns `0.0` immediately. The division by zero on the other path is never evaluated. VS Code includes the `constexpr` and `constexprfn` snippets.
 
 Run the [durations, angles and bit masks sample](../../../samples/constexpr/src/Rules.w3js) from the repository root
 

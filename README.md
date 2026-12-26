@@ -20,7 +20,7 @@ JASS# — язык с C#-подобным синтаксисом для разр
 
 [Методы расширения](docs/wiki/ru/language-reference.md#методы-расширения) позволяют писать `degrees.Clamp(0.0, 360.0).DegToRad()`. Модуль [BitFlags](standard-library/BitFlags.w3js) добавляет операции с битовыми масками. [Пример без Warcraft III](samples/extensions/src/Effects.w3js) показывает, как убрать право на применение заклинаний и сохранить остальные флаги.
 
-[constexpr](docs/wiki/ru/language-reference.md#constexpr) вычисляет значения при сборке. В [автономном примере](samples/constexpr/src/Rules.w3js) компилятор заменяет `Ticks(3)` числом `96`, а `Ticks(seconds)` с динамическим аргументом вызывает ту же функцию в Lua. Это работает в обоих режимах, включая `Math.DegToRad` и `Math.Lerp` из стандартной библиотеки.
+[constexpr](docs/wiki/ru/language-reference.md#constexpr) вычисляет значения при сборке. В [автономном примере](samples/constexpr/src/Rules.w3js) компилятор заменяет `Ticks(3)` числом `96`, а `Ticks(seconds)` с динамическим аргументом вызывает ту же функцию в Lua. В обоих режимах поддерживаются `if`, `else` и ранний `return`. При сборке можно вычислять `Math.Clamp`, `Math.InverseLerp`, `Math.DegToRad` и `Math.Lerp`.
 
 [Перегрузки методов и конструкторов](samples/overloads/src/Overloads.w3js) работают в обоих режимах. Компилятор выбирает метод по типам аргументов и генерирует прямой вызов в Lua. Цепочка `this(10)` → `base(initial)` инициализирует один экземпляр. Вспомогательные функции коллекций попадают в скрипт только при использовании.
 

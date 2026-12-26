@@ -7,6 +7,20 @@ namespace Rules
     public float FixedAngle() => HalfTurn;
     public float Midpoint() => Math.Lerp(5.0, 15.0, 0.5);
 
+    public constexpr float MaxBonus = Math.Clamp(125.0, 0.0, 100.0);
+    public float BonusLimit() => MaxBonus;
+    public float FixedProgress() => Math.InverseLerp(2.0, 2.0, 9.0);
+    public float Progress(float value) => Math.InverseLerp(0.0, 10.0, value);
+
+    public constexpr int Tier(int level)
+    {
+        if (level < 6) { return 1; }
+        if (level < 12) { return 2; }
+        return 3;
+    }
+
+    public int StartingTier() => Tier(6);
+
     public constexpr int TicksPerSecond = 32;
     public constexpr int Ticks(int seconds) => seconds * TicksPerSecond;
     public constexpr int Cooldown = Ticks(3);
