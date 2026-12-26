@@ -1,0 +1,26 @@
+namespace Effects
+{
+    using BitFlags;
+    using Math;
+
+    public constexpr int Move = 1;
+    public constexpr int Attack = 2;
+    public constexpr int Cast = 4;
+    public constexpr int All = Move | Attack | Cast;
+    public constexpr int Silenced = All.WithoutFlags(Cast);
+    public constexpr float HalfTurn = 180.0.DegToRad();
+
+    public class Permissions
+    {
+        public static bool CanAct(this int flags) => flags.HasAnyFlag(Attack | Cast);
+    }
+
+    public int ApplySilence(int flags) => flags.WithoutFlags(Cast);
+    public int Restore(int flags) => flags.WithFlags(Cast).WithFlags(Move);
+    public bool CanFight(int flags) => flags.CanAct();
+    public bool CanDoEverything(int flags) => flags.HasAllFlags(All);
+    public int InitialMask() => Silenced;
+    public int ToggleAttack(Func<int> read) => read().ToggleFlags(Attack);
+    public float Angle() => HalfTurn;
+    public float ToRadians(float degrees) => degrees.Clamp(0.0, 360.0).DegToRad();
+}

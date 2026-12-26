@@ -1,0 +1,6 @@
+{
+  "mode": "headless",
+  "entry": "src/Effects.w3js",
+  "output": "bin/Effects.lua",
+  "strictUnknownCalls": true
+}

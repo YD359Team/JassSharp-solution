@@ -119,7 +119,16 @@ public static partial class Checker
                 _classFields[identity] = new Dictionary<string, string>(StringComparer.Ordinal);
                 _classMethods[identity] = new Dictionary<string, FnDecl>(StringComparer.Ordinal);
                 foreach (var ctor in cls.Constructors) _declarationNamespaces[ctor] = unit.Name;
-                foreach (var method in cls.Methods) _declarationNamespaces[method] = unit.Name;
+                foreach (var method in cls.Methods)
+                {
+                    _declarationNamespaces[method] = unit.Name;
+                    if (method.IsExtension && (unit.Name == _unit.Name || _unit.Usings.Contains(unit.Name)))
+                    {
+                        if (!_extensionOwners.TryGetValue(method.Name, out var owners))
+                            _extensionOwners[method.Name] = owners = new(StringComparer.Ordinal);
+                        owners.Add(identity);
+                    }
+                }
                 foreach (var field in cls.Fields)
                 {
                     _classFields[identity][field.Name] = field.Type;
@@ -1561,6 +1570,12 @@ public static partial class Checker
                 }
                 else if (nativeMember is null)
                 {
+                    if (BindExtension(call, member, receiverType)) return;
+                    if (TryGetGenericArguments(receiverType, out var family, out _) && family == "ObservableCollection")
+                    {
+                        Add(member.Line, member.Col, "error", $"ObservableCollection: неизвестный метод {member.Name}");
+                        return;
+                    }
                     Add(member.Line, member.Col, _strictUnknownCalls || _generics.IsParameter(_currentClass, receiverType) ? "error" : "warning",
                         $"тип {receiverType} не содержит метода {member.Name}");
                 }
@@ -2461,12 +2476,7 @@ public static partial class Checker
                 "Dictionary" => member.Name is "Add" or "Remove" or "TryAdd" or "TryRemove" or "ContainsKey",
                 _ => false
             };
-            if (!known)
-            {
-                if (collectionName != "ObservableCollection") return false;
-                Add(member.Line, member.Col, "error", $"ObservableCollection: неизвестный метод {member.Name}");
-                return true;
-            }
+            if (!known) return false;
 
             if (args.Count != expected.Length)
                 Add(member.Line, member.Col, "error",

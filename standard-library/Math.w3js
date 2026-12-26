@@ -7,12 +7,12 @@ namespace Math
             return 3.141592653589793;
         }
 
-        public static constexpr float DegToRad(float degrees)
+        public static constexpr float DegToRad(this float degrees)
         {
             return degrees * (Math.Pi() / 180.0);
         }
 
-        public static constexpr float RadToDeg(float radians)
+        public static constexpr float RadToDeg(this float radians)
         {
             return radians * (180.0 / Math.Pi());
         }
@@ -29,12 +29,12 @@ namespace Math
             return b;
         }
 
-        public static float Clamp(float value, float min, float max)
+        public static float Clamp(this float value, float min, float max)
         {
             return Math.Max(min, Math.Min(value, max));
         }
 
-        public static constexpr float Lerp(float a, float b, float t)
+        public static constexpr float Lerp(this float a, float b, float t)
         {
             return a + (b - a) * t;
         }

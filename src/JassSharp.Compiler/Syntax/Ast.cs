@@ -20,7 +20,7 @@ public sealed record NsUnit(
     internal HashSet<AssignStmt> Subscriptions { get; } = new(ReferenceEqualityComparer.Instance);
     internal Dictionary<LambdaExpr, LambdaExpr> BoundLambdas { get; } = new(ReferenceEqualityComparer.Instance);
 }
-internal sealed record BoundMember(string Owner, FnDecl Method, string LuaName, string Result);
+internal sealed record BoundMember(string Owner, FnDecl Method, string LuaName, string Result, bool ExtensionCall = false);
 public sealed record ConstructorInitializer(bool IsThis, List<Expr> Arguments, int Line, int Col);
 public sealed record ConstDecl(string Type, string Name, Expr Value)
 {
@@ -34,7 +34,10 @@ public sealed record FieldDecl(string Type, string Name, bool IsArray = false)
 // Null bodies denote automatic accessors. A missing setter is distinct from an automatic one.
 public sealed record PropertyDecl(List<Stmt>? Getter, List<Stmt>? Setter, bool HasSetter,
     bool PrivateSetter, int Line, int Col);
-public sealed record ParamDecl(string Type, string Name);
+public sealed record ParamDecl(string Type, string Name)
+{
+    public bool IsReceiver { get; init; }
+}
 public sealed record ClassDecl(string Name, List<FieldDecl> Fields, FnDecl? Ctor, List<FnDecl> Methods, List<string>? BaseTypes = null)
 {
     public List<FnDecl> AdditionalConstructors { get; init; } = [];
@@ -52,6 +55,7 @@ public sealed record EnumDecl(string Name, List<EnumMember> Members);
 public sealed record FnDecl(string ReturnType, string Name, List<ParamDecl> Params, List<Stmt> Body, HashSet<string> Attributes = null!, bool IsStatic = false, string? Operator = null, bool IsHook = false)
 {
     public bool IsConstexpr { get; init; }
+    public bool IsExtension => Params is [{ IsReceiver: true }, ..];
     public ConstructorInitializer? Initializer { get; init; }
 }
 public sealed record LambdaExpr(List<ParamDecl> Params, List<Stmt> Body, int Line = 1, int Col = 1) : Expr(Line, Col)

@@ -241,7 +241,7 @@ public sealed class Parser(List<Token> tokens)
                 throw new ParseException($"класс {name} уже объявляет Dispose()", memberToken.Line, memberToken.Col);
             if (Accept("("))
             {
-                var ps = ParseParams();
+                var ps = ParseParams(allowReceiver: isStatic && typeParameters.Count == 0);
                 Expect(")");
                 methods.Add(new FnDecl(type, id, ps, ParseMethodBody(type), attrs, isStatic) { IsConstexpr = constexpr });
             }
@@ -476,15 +476,18 @@ public sealed class Parser(List<Token> tokens)
         return typeName;
     }
 
-    private List<ParamDecl> ParseParams()
+    private List<ParamDecl> ParseParams(bool allowReceiver = false)
     {
         var list = new List<ParamDecl>();
         if (Check(")")) return list;
         do
         {
+            if (CheckId("this") && (!allowReceiver || list.Count != 0))
+                throw new ParseException("this допустим только у первого параметра static-метода необобщённого класса", Peek.Line, Peek.Col);
+            bool receiver = AcceptId("this");
             string type = ParseTypeName();
             string name = Eat(TokKind.Id).Text;
-            list.Add(new ParamDecl(type, name));
+            list.Add(new ParamDecl(type, name) { IsReceiver = receiver });
         }
         while (Accept(","));
         return list;

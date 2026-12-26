@@ -97,7 +97,11 @@ public sealed class Lexer(string source)
                     while (_i < source.Length && char.IsDigit(source[_i]))
                         Advance();
 
-                    if (_i < source.Length && source[_i] == '.' && Peek(1) != '.')
+                    // Preserve the dot in 3.Seconds(), including methods starting with E.
+                    bool exponent = Peek(1) is 'e' or 'E' && (char.IsDigit(Peek(2)) ||
+                        Peek(2) is '+' or '-' && char.IsDigit(Peek(3)));
+                    if (c != '.' && _i < source.Length && source[_i] == '.' && Peek(1) != '.' &&
+                        (exponent || !(char.IsLetter(Peek(1)) || Peek(1) == '_')))
                     {
                         Advance();
                         while (_i < source.Length && char.IsDigit(source[_i]))

@@ -867,6 +867,7 @@ public sealed partial class Codegen
         var cur = e;
         while (cur is CallExpr { Callee: MemberExpr mem } call)
         {
+            if (_unit.Targets.TryGetValue(call, out var binding) && binding.ExtensionCall) return false;
             parts.Insert(0, (mem.Object, mem.Name, call.Args));
             cur = mem.Object;
         }
@@ -1572,7 +1573,10 @@ public sealed partial class Codegen
             string target = selected.Method.IsStatic
                 ? ResolveQualifiedClassLuaName(selected.Owner) + "."
                 : (c.Callee is MemberExpr receiver ? EmitExpr(receiver.Object) : "self") + ":";
-            return $"{target}{selected.LuaName}({string.Join(", ", c.Args.Select(EmitExpr))})";
+            IEnumerable<Expr> arguments = selected.ExtensionCall
+                ? c.Args.Prepend(((MemberExpr)c.Callee).Object)
+                : c.Args;
+            return $"{target}{selected.LuaName}({string.Join(", ", arguments.Select(EmitExpr))})";
         }
         // Fold literal FourCC values at compile time. Dynamic values keep the Warcraft Lua helper.
         if (c.Callee is NameExpr { Name: "FourCC" } &&

@@ -1,0 +1,15 @@
+local path = arg[1] or "samples/extensions/bin/Effects.lua"
+local host = setmetatable({}, { __index = _G })
+assert(loadfile(path, "t", host))()
+assert(host.InitialMask() == 3)
+assert(host.ApplySilence(7) == 3 and host.ApplySilence(3) == 3)
+assert(host.Restore(2) == 7)
+assert(host.CanFight(2) and host.CanFight(4) and not host.CanFight(1))
+assert(host.CanDoEverything(7) and not host.CanDoEverything(6))
+local reads = 0
+assert(host.ToggleAttack(function() reads = reads + 1 return 3 end) == 1)
+assert(reads == 1, "extension receiver evaluated more than once")
+assert(math.abs(host.Angle() - math.pi) < 1e-12)
+assert(math.abs(host.ToRadians(400) - 2 * math.pi) < 1e-12)
+assert(host.ToRadians(-90) == 0)
+print("Extension methods, bit masks, angles and single evaluation passed.")

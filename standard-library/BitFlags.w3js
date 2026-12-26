@@ -1,0 +1,12 @@
+namespace BitFlags
+{
+    // Test or update a mask without mutating the caller's value.
+    public class BitFlags
+    {
+        public static constexpr bool HasAllFlags(this int flags, int mask) => (flags & mask) == mask;
+        public static constexpr bool HasAnyFlag(this int flags, int mask) => (flags & mask) != 0;
+        public static constexpr int WithFlags(this int flags, int mask) => flags | mask;
+        public static constexpr int WithoutFlags(this int flags, int mask) => flags ^ (flags & mask);
+        public static constexpr int ToggleFlags(this int flags, int mask) => flags ^ mask;
+    }
+}

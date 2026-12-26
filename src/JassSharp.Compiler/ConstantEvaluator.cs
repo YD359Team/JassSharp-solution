@@ -119,6 +119,35 @@ internal sealed class ConstantEvaluator
         return found;
     }
 
+    private FnDecl? ResolveCall(NsUnit? scope, CallExpr call, out IReadOnlyList<Expr> arguments)
+    {
+        arguments = call.Args;
+        // A checked call already has a unique target. Reuse it for local constexpr
+        // values and for folding ordinary calls with constant arguments.
+        if (scope is null || ReferenceEquals(scope, _unit) && _boundCalls.ContainsKey(call))
+        {
+            if (_unit.Targets.TryGetValue(call, out var binding) && binding.ExtensionCall)
+                arguments = [((MemberExpr)call.Callee).Object, .. call.Args];
+            return _boundCalls.GetValueOrDefault(call);
+        }
+
+        // Namespace initializers are evaluated before method bodies are bound.
+        var root = call.Callee;
+        while (root is MemberExpr part) root = part.Object;
+        if (root is NameExpr && ResolveFunction(scope, Name(call.Callee)) is { } direct) return direct;
+        if (call.Callee is not MemberExpr member) return null;
+        FnDecl? match = null;
+        foreach (var (key, method) in _staticMethods)
+        {
+            if (!method.IsExtension || method.Name != member.Name ||
+                key.Namespace != scope.Name && !scope.Usings.Contains(key.Namespace)) continue;
+            if (match is not null) throw new Error(call, $"неоднозначный метод {member.Name}, укажите класс");
+            match = method;
+        }
+        if (match is not null) arguments = [member.Object, .. call.Args];
+        return match;
+    }
+
     private static string Name(Expr e) => e switch
     {
         NameExpr id => id.Name,
@@ -145,8 +174,8 @@ internal sealed class ConstantEvaluator
                 ValidateShape(b.Left, scope, fn);
                 ValidateShape(b.Right, scope, fn);
                 return;
-            case CallExpr c when ResolveFunction(scope, Name(c.Callee)) is { } target:
-                foreach (var arg in c.Args) ValidateShape(arg, scope, fn);
+            case CallExpr c when ResolveCall(scope, c, out var arguments) is { } target:
+                foreach (var arg in arguments) ValidateShape(arg, scope, fn);
                 if (target.Body is not [ReturnStmt { Expr: { } body }]) throw new Error(e, "ожидалось одно выражение");
                 Enter(target, e);
                 try { ValidateShape(body, _owners[target], target); }
@@ -246,14 +275,14 @@ internal sealed class ConstantEvaluator
                     if (left is true && b.Op is "||" or "or") return true;
                     return Binary(b, left, Eval(b.Right, scope, args));
                 case CallExpr call:
-                    var fn = scope is null ? _boundCalls.GetValueOrDefault(call) : ResolveFunction(scope, Name(call.Callee));
-                    if (fn is null || fn.Params.Count != call.Args.Count ||
+                    var fn = ResolveCall(scope, call, out var arguments);
+                    if (fn is null || fn.Params.Count != arguments.Count ||
                         fn.Body is not [ReturnStmt { Expr: { } body }] || fn.Attributes?.Contains("Trace") == true) break;
                     var locals = new Dictionary<string, object>(StringComparer.Ordinal);
-                    for (int i = 0; i < call.Args.Count; i++)
+                    for (int i = 0; i < arguments.Count; i++)
                     {
                         var p = fn.Params[i];
-                        locals[p.Name] = ConvertValue(Eval(call.Args[i], scope, args), p.Type, call.Args[i]);
+                        locals[p.Name] = ConvertValue(Eval(arguments[i], scope, args), p.Type, arguments[i]);
                     }
                     Enter(fn, call);
                     try { return ConvertValue(Eval(body, _owners[fn], locals), fn.ReturnType, call); }
