@@ -1,0 +1,6 @@
+{
+  "mode": "headless",
+  "entry": "src/Heroes.w3js",
+  "output": "bin/Heroes.lua",
+  "strictUnknownCalls": true
+}

@@ -56,6 +56,9 @@ dotnet run --configuration Release --no-build --project "$COMPILER" -- map --pro
 dotnet run --configuration Release --no-build --project "$COMPILER" -- map --project "$ROOT/samples/extensions"
 "$LUA_BIN" "$ROOT/samples/extensions/run.lua" "$ROOT/samples/extensions/bin/Effects.lua"
 
+dotnet run --configuration Release --no-build --project "$COMPILER" -- map --project "$ROOT/samples/initializers"
+"$LUA_BIN" "$ROOT/samples/initializers/run.lua" "$ROOT/samples/initializers/bin/Heroes.lua"
+
 dotnet run --configuration Release --no-build --project "$COMPILER" -- map --project "$ROOT/samples/structs"
 "$LUA_BIN" "$ROOT/samples/structs/run.lua" "$ROOT/samples/structs/bin/Tiles.lua"
 

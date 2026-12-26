@@ -76,7 +76,7 @@ public sealed partial class Codegen
                 case CallExpr { Callee: MemberExpr { Object: NameExpr owner } } when owner.Name == variable.Name:
                     return false;
                 case CallExpr c: return Safe(c.Callee) && c.Args.All(Safe);
-                case NewExpr n: return n.Args.All(Safe);
+                case NewExpr n: return n.Args.All(Safe) && n.Initializers.All(m => Safe(m.Value));
                 case IndexExpr ix: return Safe(ix.Object) && Safe(ix.Index);
                 default: return false;
             }

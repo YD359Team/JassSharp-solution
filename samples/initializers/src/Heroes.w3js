@@ -1,0 +1,50 @@
+namespace Heroes
+{
+    public class Weapon
+    {
+        public int Damage { get; set; }
+    }
+
+    public class Hero
+    {
+        public int Id { get; }
+        public string Name { get; set; }
+        public Weapon MainHand { get; set; }
+        public int MaxHealth { get; set; }
+        private int current;
+
+        public int Health
+        {
+            get => current;
+            set
+            {
+                current = value;
+                if (current > MaxHealth) current = MaxHealth;
+            }
+        }
+
+        public Hero(int id) { Id = id; }
+    }
+
+    public Hero Create(int id)
+    {
+        return new Hero(id)
+        {
+            Name = "Scout",
+            MaxHealth = 120,
+            Health = 150,
+            MainHand = new Weapon { Damage = 18 },
+        };
+    }
+
+    public Hero Roll(Func<int> next)
+    {
+        var hero = new Hero(next())
+        {
+            MaxHealth = next(),
+            Health = next(),
+            MainHand = new Weapon() { Damage = next() }
+        };
+        return hero;
+    }
+}

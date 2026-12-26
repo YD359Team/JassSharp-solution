@@ -200,7 +200,8 @@ public sealed class Parser(List<Token> tokens)
         {
             if (Peek.Kind == TokKind.Eof) throw new ParseException($"незакрытый class {name}", Peek.Line, Peek.Col);
             var attrs = ParseAttributes();
-            bool hasVisibilityModifier = CheckId("public") || CheckId("private");
+            bool isPrivate = CheckId("private");
+            bool hasVisibilityModifier = CheckId("public") || isPrivate;
             SkipVis();
             bool isStatic = false;
             if (CheckId("static"))
@@ -281,14 +282,15 @@ public sealed class Parser(List<Token> tokens)
             {
                 if (isStatic)
                     throw new ParseException("static-свойства не поддерживаются", memberToken.Line, memberToken.Col);
-                fields.Add(ParseProperty(type, memberToken));
+                fields.Add(ParseProperty(type, memberToken) with { IsPrivate = isPrivate });
             }
             else
             {
                 Accept(";");
                 if (readOnly && isStatic)
                     throw new ParseException("static-поля readonly struct не поддерживаются", memberToken.Line, memberToken.Col);
-                fields.Add(readOnly ? ReadOnlyField(type, memberToken) : new FieldDecl(type, id, isArray));
+                var field = readOnly ? ReadOnlyField(type, memberToken) : new FieldDecl(type, id, isArray);
+                fields.Add(field with { IsPrivate = isPrivate, IsStatic = isStatic });
             }
         }
         _classTypeParameters = null;
@@ -1114,8 +1116,25 @@ public sealed class Parser(List<Token> tokens)
             if (type.EndsWith("[]", StringComparison.Ordinal) && !Check("("))
                 return new NewExpr(type, [], newTok.Line, newTok.Col);
 
-            Expect("(");
-            return new NewExpr(type, ParseArguments(), newTok.Line, newTok.Col);
+            List<Expr> args = [];
+            if (!Check("{"))
+            {
+                Expect("(");
+                args = ParseArguments();
+            }
+            var creation = new NewExpr(type, args, newTok.Line, newTok.Col);
+            if (!Accept("{")) return creation;
+
+            var members = new List<MemberInitializer>();
+            while (!Check("}"))
+            {
+                var member = Eat(TokKind.Id);
+                Expect("=");
+                members.Add(new MemberInitializer(member.Text, ParseExpr(), member.Line, member.Col));
+                if (!Accept(",")) break;
+            }
+            Expect("}");
+            return creation with { Initializers = members };
         }
         if (CheckId("this")) { var t = Eat(TokKind.Id); return new ThisExpr(t.Line, t.Col); }
         if (CheckId("true")) { var t = Eat(TokKind.Id); return new BoolExpr(true, t.Line, t.Col); }

@@ -29,6 +29,8 @@ public sealed record ConstDecl(string Type, string Name, Expr Value)
 public sealed record FieldDecl(string Type, string Name, bool IsArray = false)
 {
     public bool IsEvent { get; init; }
+    public bool IsPrivate { get; init; }
+    public bool IsStatic { get; init; }
     public PropertyDecl? Property { get; init; }
 }
 // Null bodies denote automatic accessors. A missing setter is distinct from an automatic one.
@@ -104,5 +106,9 @@ public sealed record IndexExpr(Expr Object, Expr Index, int Line = 1, int Col = 
 public sealed record FromEndExpr(Expr Inner, int Line = 1, int Col = 1) : Expr(Line, Col);
 public sealed record CallExpr(Expr Callee, List<Expr> Args, int Line = 1, int Col = 1) : Expr(Line, Col);
 public sealed record NameOfExpr(Expr Target, int Line = 1, int Col = 1) : Expr(Line, Col);
-public sealed record NewExpr(string Type, List<Expr> Args, int Line = 1, int Col = 1) : Expr(Line, Col);
+public sealed record MemberInitializer(string Name, Expr Value, int Line, int Col);
+public sealed record NewExpr(string Type, List<Expr> Args, int Line = 1, int Col = 1) : Expr(Line, Col)
+{
+    public IReadOnlyList<MemberInitializer> Initializers { get; init; } = [];
+}
 public sealed record BinaryExpr(string Op, Expr Left, Expr Right, int Line = 1, int Col = 1) : Expr(Line, Col);

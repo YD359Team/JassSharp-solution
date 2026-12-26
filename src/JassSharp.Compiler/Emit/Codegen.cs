@@ -554,6 +554,12 @@ public sealed partial class Codegen
                     var inferredType = v.Type == "var" && v.Init is not null
                         ? InferType(v.Init) ?? throw new InvalidOperationException($"Не удалось вывести тип переменной {v.Name}")
                         : v.Type;
+                    if (v.Init is NewExpr { Initializers.Count: > 0 } initialized && !v.IsConstexpr)
+                    {
+                        EmitInitializedLocal(initialized, v.Name);
+                        _locals[v.Name] = ResolveQualifiedTypeIdentity(inferredType, _namespaceName);
+                        break;
+                    }
                     _locals[v.Name] = ResolveQualifiedTypeIdentity(inferredType, _namespaceName);
                     if (v.IsConstexpr) break;
                     var init = v.Init is null ? null : EmitExpr(v.Init);
@@ -584,8 +590,12 @@ public sealed partial class Codegen
                     {
                         // Lua accepts a call statement, but not a bare arithmetic expression.
                         var ex = e.Expr is CallExpr call ? EmitCall(call) : EmitExpr(e.Expr);
-                        Line(ex);
+                        // A leading '(' could continue a call on the preceding Lua line.
+                        Line(ex.StartsWith('(') ? ";" + ex : ex);
                     }
+                    break;
+                case ReturnStmt { Expr: NewExpr { Initializers.Count: > 0 } returned }:
+                    EmitInitializedLocal(returned, null);
                     break;
                 case ReturnStmt r:
                     Line(r.Expr is null ? "return" : $"return {EmitExpr(r.Expr)}");
@@ -1316,8 +1326,7 @@ public sealed partial class Codegen
         NewExpr n when NativeTable.Constructors.TryGetValue(n.Type, out var ctor) =>
             $"{ctor}({string.Join(", ", n.Args.Select(EmitExpr))})",
 
-        NewExpr n =>
-            $"{ResolveQualifiedClassLuaName(n.Type)}.{_unit.Targets.GetValueOrDefault(n)?.LuaName ?? "new"}({string.Join(", ", n.Args.Select(EmitExpr))})",
+        NewExpr n => n.Initializers.Count == 0 ? EmitConstruction(n) : EmitInitializedExpression(n),
 
         MemberExpr m when _scalarReads.TryGetValue(m, out var scalar) => scalar,
         MemberExpr m => EmitMember(m),
@@ -1334,6 +1343,45 @@ public sealed partial class Codegen
         MemberExpr member => member.Name,
         _ => throw new NotSupportedException("nameof target must be an identifier or member access")
     };
+
+    private string EmitConstruction(NewExpr creation) =>
+        $"{ResolveQualifiedClassLuaName(creation.Type)}.{_unit.Targets.GetValueOrDefault(creation)?.LuaName ?? "new"}({string.Join(", ", creation.Args.Select(EmitExpr))})";
+
+    // Keep the new object private until all writes complete. Choose a temporary
+    // that cannot capture an outer reference, including one inside a lambda.
+    private (string Target, string[] Writes) InitializerWrites(NewExpr creation, string? local)
+    {
+        var values = creation.Initializers.Select(m => EmitExpr(m.Value)).ToArray();
+        bool Captures(string name) => _locals.ContainsKey(name) ||
+            values.Any(value => System.Text.RegularExpressions.Regex.IsMatch(value, $@"\b{System.Text.RegularExpressions.Regex.Escape(name)}\b"));
+        string target = local ?? "__jasssharp_init";
+        if (Captures(target))
+        {
+            target = "__jasssharp_init";
+            while (Captures(target)) target += "_";
+        }
+        var writes = creation.Initializers.Select((m, i) => $"{target}.{m.Name} = {values[i]}").ToArray();
+        return (target, writes);
+    }
+
+    private void EmitInitializedLocal(NewExpr creation, string? local)
+    {
+        string construction = EmitConstruction(creation);
+        var (target, writes) = InitializerWrites(creation, local);
+        Line($"local {target} = {construction}");
+        foreach (var write in writes) Line(write);
+        if (local is null) Line($"return {target}");
+        else if (target != local) Line($"local {local} = {target}");
+    }
+
+    // Only nested expression contexts need an immediately invoked function.
+    // Passing the constructor result as the argument keeps it ahead of all writes.
+    private string EmitInitializedExpression(NewExpr creation)
+    {
+        string construction = EmitConstruction(creation);
+        var (target, writes) = InitializerWrites(creation, null);
+        return $"(function({target}) {string.Join("; ", writes)}; return {target} end)({construction})";
+    }
 
     private string EmitLambda(LambdaExpr l)
     {

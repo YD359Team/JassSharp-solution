@@ -1076,6 +1076,41 @@ public static partial class Checker
                 Add(target.Line, target.Col, "error", "event: требуется экземпляр класса");
         }
 
+        private void CheckObjectInitializer(NewExpr creation, string type)
+        {
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var member in creation.Initializers)
+            {
+                if (!names.Add(member.Name))
+                {
+                    Add(member.Line, member.Col, "error", $"повторная инициализация {member.Name}");
+                    continue;
+                }
+
+                string? owner = Definition(type);
+                FieldDecl? field = null;
+                var visited = new HashSet<string>(StringComparer.Ordinal);
+                while (owner is not null && visited.Add(owner) && _classDeclarations.TryGetValue(owner, out var cls))
+                {
+                    field = cls.Fields.FirstOrDefault(f => f.Name == member.Name);
+                    if (field is not null) break;
+                    owner = _classBaseTypes.GetValueOrDefault(owner);
+                }
+
+                if (field is null || field.IsStatic || field.IsEvent)
+                    Add(member.Line, member.Col, "error", $"инициализатор {creation.Type} требует поле или свойство экземпляра: {member.Name}");
+                else if (field.IsPrivate && owner != _currentClass)
+                    Add(member.Line, member.Col, "error", $"член {member.Name} объявлен как private");
+                else
+                {
+                    // Reuse ordinary assignment checks, including setter visibility,
+                    // generic substitution and contextual typing of lambdas.
+                    var target = new MemberExpr(creation, member.Name, member.Line, member.Col);
+                    CheckStatement(new AssignStmt(target, member.Value));
+                }
+            }
+        }
+
         private void CheckExpression(Expr expression, string? expectedType = null)
         {
             if (expression is CallExpr or NewExpr && !_checkedCalls.Add(expression)) return;
@@ -1202,6 +1237,8 @@ public static partial class Checker
                     else
                         foreach (var argument in creation.Args)
                             CheckExpression(argument);
+                    if (creation.Initializers.Count != 0)
+                        CheckObjectInitializer(creation, resolvedCreationType);
                     break;
 
                 case MemberExpr member:
