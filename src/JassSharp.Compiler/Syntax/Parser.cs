@@ -68,6 +68,13 @@ public sealed class Parser(List<Token> tokens)
                 Eat(TokKind.Id);
                 ns.Consts.Add(new ConstDecl(Eat(TokKind.Id).Text, Eat(TokKind.Id).Text, AfterEq()));
             }
+            else if (AcceptId("readonly"))
+            {
+                EatId("struct");
+                ns.Classes.Add(ParseClass(attrs, readOnly: true));
+            }
+            else if (CheckId("struct"))
+                throw new ParseException("для структуры используйте readonly struct", Peek.Line, Peek.Col);
             else if (CheckId("class"))
             {
                 Eat(TokKind.Id);
@@ -133,7 +140,7 @@ public sealed class Parser(List<Token> tokens)
         return e;
     }
 
-    private ClassDecl ParseClass(HashSet<string> classAttrs)
+    private ClassDecl ParseClass(HashSet<string> classAttrs, bool readOnly = false)
     {
         var name = Eat(TokKind.Id).Text;
         var typeParameters = new List<string>();
@@ -153,6 +160,31 @@ public sealed class Parser(List<Token> tokens)
             Expect(">");
         }
         _classTypeParameters = typeParameters;
+        var fields = new List<FieldDecl>();
+        var methods = new List<FnDecl>();
+        var constructors = new List<FnDecl>();
+        bool positional = readOnly && Accept("(");
+        if (positional)
+        {
+            var parameters = new List<ParamDecl>();
+            var assignments = new List<Stmt>();
+            if (!Check(")"))
+            {
+                do
+                {
+                    string type = ParseTypeName();
+                    var field = Eat(TokKind.Id);
+                    fields.Add(ReadOnlyField(type, field));
+                    parameters.Add(new ParamDecl(type, field.Text));
+                    assignments.Add(new AssignStmt(
+                        new MemberExpr(new ThisExpr(field.Line, field.Col), field.Text, field.Line, field.Col),
+                        new NameExpr(field.Text, field.Line, field.Col)));
+                }
+                while (Accept(","));
+            }
+            Expect(")");
+            constructors.Add(new FnDecl(name, "create", parameters, assignments));
+        }
         var baseTypes = new List<string>();
         if (Accept(":"))
         {
@@ -162,11 +194,9 @@ public sealed class Parser(List<Token> tokens)
             }
             while (Accept(","));
         }
-        Expect("{");
-        var fields = new List<FieldDecl>();
-        var methods = new List<FnDecl>();
-        var constructors = new List<FnDecl>();
-        while (!Accept("}"))
+        bool hasBody = !positional || !Accept(";");
+        if (hasBody) Expect("{");
+        while (hasBody && !Accept("}"))
         {
             if (Peek.Kind == TokKind.Eof) throw new ParseException($"незакрытый class {name}", Peek.Line, Peek.Col);
             var attrs = ParseAttributes();
@@ -178,6 +208,8 @@ public sealed class Parser(List<Token> tokens)
                 Eat(TokKind.Id);
                 isStatic = true;
             }
+            if (readOnly && Check("~"))
+                throw new ParseException("readonly struct не может иметь деструктор", Peek.Line, Peek.Col);
             if (TryParseEvent(fields, isStatic)) continue;
             if (CheckId(name) && _i + 1 < tokens.Count && tokens[_i + 1].Text == "(")
             {
@@ -254,7 +286,9 @@ public sealed class Parser(List<Token> tokens)
             else
             {
                 Accept(";");
-                fields.Add(new FieldDecl(type, id, isArray));
+                if (readOnly && isStatic)
+                    throw new ParseException("static-поля readonly struct не поддерживаются", memberToken.Line, memberToken.Col);
+                fields.Add(readOnly ? ReadOnlyField(type, memberToken) : new FieldDecl(type, id, isArray));
             }
         }
         _classTypeParameters = null;
@@ -262,10 +296,18 @@ public sealed class Parser(List<Token> tokens)
         var ordered = constructors.OrderBy(c => c.Params.Count == 0 ? 0 : 1).ToList();
         return new ClassDecl(name, fields, ordered.FirstOrDefault(), methods, baseTypes)
         {
+            IsReadOnlyStruct = readOnly,
             TypeParameters = typeParameters,
             AdditionalConstructors = ordered.Skip(1).ToList()
         };
     }
+
+    // A stored member follows the same write rules as a get-only auto-property.
+    private static FieldDecl ReadOnlyField(string type, Token name) =>
+        new(type, name.Text, type.EndsWith("[]", StringComparison.Ordinal))
+        {
+            Property = new PropertyDecl(null, null, false, false, name.Line, name.Col)
+        };
 
     private FieldDecl ParseProperty(string type, Token name, bool contract = false)
     {

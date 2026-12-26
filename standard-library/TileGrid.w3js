@@ -1,0 +1,31 @@
+namespace TileGrid
+{
+    // Integer coordinates with no dependency on a game engine or world units.
+    public readonly struct TileCoord(int X, int Y)
+    {
+        public TileCoord Offset(int dx, int dy) => new TileCoord(X + dx, Y + dy);
+
+        public int ManhattanDistance(TileCoord other)
+        {
+            int dx = X - other.X;
+            int dy = Y - other.Y;
+            if (dx < 0) dx = -dx;
+            if (dy < 0) dy = -dy;
+            return dx + dy;
+        }
+
+        public bool IsAdjacent(TileCoord other) => ManhattanDistance(other) == 1;
+    }
+
+    // Half-open bounds allow adjacent regions to share an edge without overlap.
+    public readonly struct TileBounds(int Left, int Top, int Right, int Bottom)
+    {
+        public bool IsEmpty => Right <= Left || Bottom <= Top;
+        public bool Contains(TileCoord tile) =>
+            tile.X >= Left && tile.X < Right && tile.Y >= Top && tile.Y < Bottom;
+
+        public bool Intersects(TileBounds other) =>
+            !IsEmpty && !other.IsEmpty && Left < other.Right && other.Left < Right &&
+            Top < other.Bottom && other.Top < Bottom;
+    }
+}

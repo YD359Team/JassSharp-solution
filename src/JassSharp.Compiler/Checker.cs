@@ -115,6 +115,7 @@ public static partial class Checker
                 _typeSymbols.Add((identity, unit.Name, cls.Name, "class"));
                 _classes.Add(identity); _qualifiedClasses[identity] = identity;
                 _generics.Register(identity, cls);
+                _hasReadOnlyStructs |= cls.IsReadOnlyStruct;
                 _classNamespaces[identity] = unit.Name; _classDeclarations[identity] = cls;
                 _classFields[identity] = new Dictionary<string, string>(StringComparer.Ordinal);
                 _classMethods[identity] = new Dictionary<string, FnDecl>(StringComparer.Ordinal);
@@ -571,6 +572,8 @@ public static partial class Checker
                     if (declaredType != "?")
                         ValidateDeclaredType(declaredType, variable.Line, variable.Col, allowVoid: false);
 
+                    if (variable.Init is null && IsReadOnlyStruct(declaredType))
+                        Add(variable.Line, variable.Col, "error", $"readonly struct {declaredType} требует инициализатор");
                     Declare(variable.Name, declaredType, variable.Line, variable.Col);
                     if (variable.IsConstexpr && variable.Init is { } initializer)
                     {
@@ -608,8 +611,8 @@ public static partial class Checker
                         TryGetGenericArguments(propertyOwner, out var container, out _) &&
                         (container == "CollectionChange" || container == "ObservableCollection"))
                         Add(property.Line, property.Col, "error", $"{container}.{property.Name} доступно только для чтения");
-                    CheckPropertyWrite(assignment.Target);
                     CheckExpression(assignment.Target);
+                    CheckPropertyWrite(assignment.Target);
                     if (_unit.Folded.ContainsKey(assignment.Target))
                         Add(assignment.Target.Line, assignment.Target.Col, "error", "присваивание constexpr запрещено");
                     var targetType = InferType(assignment.Target);
@@ -1181,6 +1184,7 @@ public static partial class Checker
                         Add(creation.Line, creation.Col, "error",
                             $"{constructedCollection} does not accept constructor arguments");
 
+                    CheckStructDictionaryKey(creation.Type, creation.Line, creation.Col);
                     if (!IsKnownType(creation.Type, allowVoid: false))
                     {
                         string baseType = StripArrayRanks(creation.Type);
@@ -1286,6 +1290,13 @@ public static partial class Checker
                     var binaryOverload = isNullComparison
                         ? null
                         : FindOperator(leftType, rightType, binary.Op, [binary.Left, binary.Right]);
+                    if (binary.Op is "==" or "!=" && (IsReadOnlyStruct(leftType) || IsReadOnlyStruct(rightType)))
+                    {
+                        if (leftType is null || rightType is null ||
+                            ResolveQualifiedUserType(leftType) != ResolveQualifiedUserType(rightType))
+                            Add(binary.Line, binary.Col, "error", "сравнение readonly struct требует одинаковых типов");
+                        break;
+                    }
                     if (binaryOverload is not null)
                     {
                         CheckMethodArguments(binary, [binary.Left, binary.Right], binaryOverload);
@@ -1982,8 +1993,8 @@ public static partial class Checker
                 return ResolveSignatureType(actual, _unit.Name) == ResolveSignatureType(expected, _unit.Name);
             actual = ResolveQualifiedUserType(actual);
             expected = ResolveQualifiedUserType(expected);
-            if (actual == expected || actual == "null")
-                return true;
+            if (actual == "null") return !IsReadOnlyStruct(expected);
+            if (actual == expected) return true;
             if (expected == "code" && TryGetCallableSignature(actual, out _, out _))
                 return true;
             if (expected == "float" && actual == "int")
@@ -2065,6 +2076,9 @@ public static partial class Checker
                     Add(1, 1, "error", $"generic base class {parent} пока не поддерживается");
                 var classBases = resolvedBases.Where(_classes.Contains).ToList();
                 var interfaceBases = resolvedBases.Where(_interfaces.Contains).ToList();
+                if (cls.IsReadOnlyStruct) ValidateReadOnlyStruct(cls, classBases);
+                if (classBases.Any(IsReadOnlyStruct))
+                    Add(1, 1, "error", $"тип {cls.Name} не может наследовать readonly struct");
 
                 foreach (var (baseName, resolvedBaseName) in bases.Zip(resolvedBases))
                     if (!_classes.Contains(resolvedBaseName) && !_interfaces.Contains(resolvedBaseName))
@@ -2504,6 +2518,7 @@ public static partial class Checker
 
         private void ValidateDeclaredType(string type, int line, int col, bool allowVoid)
         {
+            CheckStructDictionaryKey(type, line, col);
             if (!IsKnownType(type, allowVoid))
             {
                 string resolved = ResolveQualifiedUserType(StripArrayRanks(type));

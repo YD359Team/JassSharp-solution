@@ -88,6 +88,7 @@ public sealed partial class Codegen
                     string identity = GetTypeIdentity(imported.Name, cls.Name);
                     _qualifiedClasses[NormalizeQualifiedTypeName(identity)] = identity;
                     _classNamespaces[identity] = imported.Name;
+                    if (cls.IsReadOnlyStruct) _structs[identity] = cls;
                     _generics.Register(identity, cls);
                     _classFields[identity] = cls.Fields.ToDictionary(field => field.Name, field => field.Type, StringComparer.Ordinal);
                     _classBaseCandidates[identity] = cls.BaseTypes ?? [];
@@ -148,6 +149,7 @@ public sealed partial class Codegen
             string identity = GetTypeIdentity(unit.Name, cls.Name);
             _qualifiedClasses[NormalizeQualifiedTypeName(identity)] = identity;
             _classNamespaces[identity] = unit.Name;
+            if (cls.IsReadOnlyStruct) _structs[identity] = cls;
             _generics.Register(identity, cls);
             _classFields[identity] = cls.Fields.ToDictionary(field => field.Name, field => field.Type, StringComparer.Ordinal);
             _classBaseCandidates[identity] = cls.BaseTypes ?? [];
@@ -356,6 +358,7 @@ public sealed partial class Codegen
             Line("end");
         }
         EmitOperatorMetamethods(cls);
+        if (cls.IsReadOnlyStruct) EmitValueEquality(cls);
         Line("");
         _currentMethodIsStatic = false;
         _className = null;
@@ -520,8 +523,12 @@ public sealed partial class Codegen
 
     private void EmitStmts(List<Stmt> ss, bool trace = false)
     {
-        foreach (var s in ss)
+        for (int statementIndex = 0; statementIndex < ss.Count; statementIndex++)
         {
+            var s = ss[statementIndex];
+            if (!trace && _structs.Count != 0 && s is VarStmt { Init: NewExpr creation } local &&
+                TryEmitStructLocal(ss, statementIndex, local, creation))
+                continue;
             if (trace)
             {
                 var loc = s switch
@@ -1312,6 +1319,7 @@ public sealed partial class Codegen
         NewExpr n =>
             $"{ResolveQualifiedClassLuaName(n.Type)}.{_unit.Targets.GetValueOrDefault(n)?.LuaName ?? "new"}({string.Join(", ", n.Args.Select(EmitExpr))})",
 
+        MemberExpr m when _scalarReads.TryGetValue(m, out var scalar) => scalar,
         MemberExpr m => EmitMember(m),
         CallExpr c => InlineArithmetic(c) ?? EmitCall(c),
         LambdaExpr l => EmitLambda(_boundLambdas.GetValueOrDefault(l, l)),

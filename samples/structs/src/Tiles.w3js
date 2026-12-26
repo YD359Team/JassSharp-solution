@@ -1,0 +1,57 @@
+namespace TileDemo
+{
+    using TileGrid;
+
+    public readonly struct Damage
+    {
+        public int Amount;
+        public Damage(int amount)
+        {
+            if (amount < 0) amount = 0;
+            Amount = amount;
+        }
+    }
+
+    public int SquaredDistance(int dx, int dy)
+    {
+        var delta = new TileCoord(dx, dy);
+        return delta.X * delta.X + delta.Y * delta.Y;
+    }
+
+    public int SampleX(Func<int> read)
+    {
+        var position = new TileCoord(read(), read());
+        return position.X + position.X;
+    }
+
+    public TileCoord Step(TileCoord start) => start.Offset(1, 0);
+    public TileCoord Origin() => new TileCoord(0, 0);
+    public bool Same(TileCoord a, TileCoord b) => a == b;
+    public bool Different(TileCoord a, TileCoord b) => a != b;
+
+    public int Locate()
+    {
+        var path = new List<TileCoord>();
+        path.Add(new TileCoord(1, 2));
+        path.Add(new TileCoord(4, 5));
+        return path.IndexOf(new TileCoord(4, 5));
+    }
+
+    public bool Inside(int x, int y)
+    {
+        var bounds = new TileBounds(0, 0, 10, 10);
+        return bounds.Contains(new TileCoord(x, y));
+    }
+
+    public bool TouchingEdges()
+    {
+        var first = new TileBounds(0, 0, 2, 2);
+        return first.Intersects(new TileBounds(2, 0, 4, 2));
+    }
+
+    public int Normalize(int raw)
+    {
+        var value = new Damage(raw);
+        return value.Amount;
+    }
+}

@@ -1,0 +1,6 @@
+{
+  "mode": "headless",
+  "entry": "src/Tiles.w3js",
+  "output": "bin/Tiles.lua",
+  "strictUnknownCalls": true
+}

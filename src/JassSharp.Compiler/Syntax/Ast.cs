@@ -40,6 +40,7 @@ public sealed record ParamDecl(string Type, string Name)
 }
 public sealed record ClassDecl(string Name, List<FieldDecl> Fields, FnDecl? Ctor, List<FnDecl> Methods, List<string>? BaseTypes = null)
 {
+    public bool IsReadOnlyStruct { get; init; }
     public List<FnDecl> AdditionalConstructors { get; init; } = [];
     public IEnumerable<FnDecl> Constructors => Ctor is null ? [] : AdditionalConstructors.Prepend(Ctor);
     public List<string> TypeParameters { get; init; } = [];
