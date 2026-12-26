@@ -33,6 +33,7 @@ function single<T>(entries: T[]): T | undefined {
 export class References {
     readonly declarations: Binding[] = [];
     private byNode = new Map<Declaration, Binding>();
+    private extensions = new Map<string, Binding[]>();
     private names = new Map<string, Binding[]>();
     private parents = new Map<Binding, Binding[]>();
     private sites = new Map<string, Occurrence[]>();
@@ -41,6 +42,10 @@ export class References {
         const add = (source: Source, node: Declaration, owner?: Binding) => {
             const binding: Binding = { source, node, owner, uses: [], calls: [] };
             this.declarations.push(binding);
+            if (node.extensionReceiver) {
+                if (!this.extensions.has(node.name)) this.extensions.set(node.name, []);
+                this.extensions.get(node.name)!.push(binding);
+            }
             this.byNode.set(node, binding);
             if (!owner) {
                 const key = source.root.name + "." + node.name;
@@ -118,6 +123,15 @@ export class References {
                 if (receiver) {
                     const cls = this.receiver(receiver);
                     if (cls) target = this.member(cls, name);
+                    if (!target && text(i + 1) === "(" && this.extensions.has(name) &&
+                        ["parameter", "local", "field", "constant", "property"].includes(receiver.node.kind)) {
+                        const type = receiver.node.detail.split(" ").pop();
+                        const available = this.extensions.get(name)!.filter(b =>
+                            b.source.root.name === source.root.name || source.imports.includes(b.source.root.name));
+                        const exact = available.filter(b => b.node.extensionReceiver === type);
+                        target = single(exact.length || type !== "int" ? exact :
+                            available.filter(b => b.node.extensionReceiver === "float"));
+                    }
                 } else if (tokens[i - 2]?.kind === "identifier") {
                     let first = i - 2;
                     while (text(first - 1) === "." && tokens[first - 2]?.kind === "identifier") first -= 2;

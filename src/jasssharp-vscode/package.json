@@ -234,6 +234,7 @@
     "sync-version": "node scripts/sync-version.cjs",
     "precompile": "npm run sync-version",
     "compile": "tsc -p .",
+    "postcompile": "node scripts/index-extension-methods.cjs",
     "watch": "tsc -p . -w",
     "prepackage": "npm run sync-version && node --test tests/marketplaceIcon.test.cjs",
     "package": "vsce package",

@@ -74,6 +74,7 @@ export interface Declaration {
     nameEnd: number;
     children: Declaration[];
     bases: string[];
+    extensionReceiver?: string;
     scopeStart?: number;
     scopeEnd?: number;
 }
@@ -134,18 +135,20 @@ export function indexSource(uri: string, text: string): Source | undefined {
         for (let i = from; i < limit; i++) {
             if (at(i) === "{") scopes.push(pairs.get(i) ?? limit);
             if (at(i) === "}" && scopes.length > 1) scopes.pop();
-            if (!id(i) || statements.has(at(i))) continue;
+            const receiver = params && i === from && at(i) === "this" && owner.kind === "method";
+            if (!id(i) || !receiver && statements.has(at(i))) continue;
             if (params ? i !== from && at(i - 1) !== "," :
                 !["{", "}", ";"].includes(at(i - 1)) &&
                 !(at(i - 1) === "(" && ["for", "foreach"].includes(at(i - 2)))) continue;
             const first = i;
-            if (!params && at(i) === "constexpr") i++;
+            if (receiver || !params && at(i) === "constexpr") i++;
             const n = typeEnd(i);
             if (n <= i || n >= limit || !id(n)) continue;
             if (!params && ![";", "=", "in", "}", ""].includes(at(n + 1))) continue;
             let type = join(i, n);
             if (type === "var" && at(n + 1) === "=" && at(n + 2) === "new" && id(n + 3))
                 type = join(n + 3, typeEnd(n + 3)) || type;
+            if (receiver) owner.extensionReceiver = type;
             const variable = decl(params ? "parameter" : "local", first, n, n, type);
             const loop = !params && at(first - 1) === "(" ? pairs.get(first - 1) : undefined;
             const block = loop === undefined ? undefined : pairs.get(loop + 1);
@@ -231,7 +234,9 @@ export function indexSource(uri: string, text: string): Source | undefined {
                     owner.kind === "namespace" ? "function" : "method";
                 const item = decl(kind, first, n, last, detail, after - 1);
                 variables(item, after + 1, close, true);
-                const signature = item.children.map(p => p.detail + " " + p.name).join(", ");
+                if (!mods.has("static")) item.extensionReceiver = undefined;
+                const signature = (item.extensionReceiver ? "this " : "") +
+                    item.children.map(p => p.detail + " " + p.name).join(", ");
                 item.detail = "(" + signature + ")" + (detail ? " · " + detail : "");
                 if (block) variables(item, body + 1, last, false);
                 owner.children.push(item);
@@ -329,4 +334,38 @@ export function localSignatures(source: Source, offset: number, name: string, re
         owner = find(owner.bases[0] ?? "");
     }
     return result;
+}
+
+export interface ExtensionSignature {
+    namespace: string;
+    owner: string;
+    receiver: string;
+    name: string;
+    ret: string;
+    parameters: string[];
+}
+
+export function extensionSignatures(sources: Source[]): ExtensionSignature[] {
+    const result: ExtensionSignature[] = [];
+    for (const { root } of sources) {
+        for (const owner of root.children) {
+            if (owner.kind !== "class") continue;
+            for (const member of owner.children) {
+                if (!member.extensionReceiver) continue;
+                result.push({
+                    namespace: root.name, owner: owner.name, receiver: member.extensionReceiver, name: member.name,
+                    ret: member.detail.split(" ").pop()!,
+                    parameters: member.children.filter(p => p.kind === "parameter").slice(1).map(p => p.detail + " " + p.name)
+                });
+            }
+        }
+    }
+    return result;
+}
+
+export function visibleExtensions(source: Source, receiver: string, methods: ExtensionSignature[]) {
+    const type = receiver.replace(/\s+/g, "");
+    return methods.filter(m => (m.namespace === source.root.name || source.imports.includes(m.namespace)) &&
+        (m.receiver === type || type === "int" && m.receiver === "float"))
+        .sort((a, b) => Number(b.receiver === type) - Number(a.receiver === type));
 }

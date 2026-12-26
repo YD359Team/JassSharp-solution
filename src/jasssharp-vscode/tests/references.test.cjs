@@ -108,3 +108,17 @@ test("constexpr declarations keep their kind, scope and references", () => {
     assert.equal(duration.node.kind, "local");
     assert.equal(at(0, "duration;"), duration);
 });
+
+test("imported extensions navigate to a unique method and keep the receiver parameter", () => {
+    const { at } = project(
+        "namespace Tools { class Ext { public static int Scale(this int n, int factor) => n * factor; } }",
+        "namespace Demo { using Tools; int Run(int x) => x.Scale(3); }",
+        "namespace Other { int Run(int x) => x.Scale(3); }"
+    );
+    const decl = at(0, "Scale(");
+    assert.equal(decl.node.extensionReceiver, "int");
+    assert.deepEqual(decl.node.children.map(c => c.name), ["n", "factor"]);
+    assert.equal(at(0, "n *"), at(0, "n, int"));
+    assert.equal(at(1, "Scale("), decl);
+    assert.equal(at(2, "Scale("), undefined);
+});

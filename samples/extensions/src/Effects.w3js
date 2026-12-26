@@ -1,4 +1,4 @@
-namespace Effects
+namespace ExtensionDemo
 {
     using BitFlags;
     using Math;

@@ -1,6 +1,6 @@
 import { Binding, callable, Occurrence, References } from "./references";
 import * as vscode from "vscode";
-import { Declaration, hierarchy, indexSource, Kind, Source, TypeRef } from "./symbolIndex";
+import { Declaration, ExtensionSignature, extensionSignatures, hierarchy, indexSource, Kind, Source, TypeRef } from "./symbolIndex";
 
 const kinds: Record<Kind, vscode.SymbolKind> = {
     namespace: vscode.SymbolKind.Namespace, class: vscode.SymbolKind.Class,
@@ -54,9 +54,10 @@ interface Snapshot {
     sources: Source[];
     types: TypeRef[];
     references?: References;
+    extensions?: ExtensionSignature[];
 }
 
-class ProjectIndex {
+export class ProjectIndex {
     readonly lensChanges = new vscode.EventEmitter<void>();
     private cache = new Map<string, Promise<Source | undefined>>();
     private files = new Map<string, Thenable<vscode.Uri[]>>();
@@ -92,6 +93,11 @@ class ProjectIndex {
             this.snapshots.set(key, snapshot);
         }
         return snapshot;
+    }
+
+    async extensions(uri: vscode.Uri): Promise<ExtensionSignature[]> {
+        const snapshot = await this.project(uri);
+        return snapshot.extensions ??= extensionSignatures(snapshot.sources);
     }
 
     async references(uri: vscode.Uri): Promise<References> {
@@ -239,6 +245,7 @@ export function registerSymbolExplorer(context: vscode.ExtensionContext) {
         watcher.onDidDelete(uri => refresh(uri, true)),
         watcher.onDidChange(uri => refresh(uri))
     );
+    return index;
 }
 
 function registerNavigation(context: vscode.ExtensionContext, index: ProjectIndex) {

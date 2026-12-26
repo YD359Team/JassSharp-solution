@@ -1,8 +1,10 @@
 import { constructedType, createdType, specializeType } from "./genericTypes";
-import { tokenize, indexSource, localSignatures } from "./symbolIndex";
+import { tokenize, indexSource, localSignatures, visibleExtensions, ExtensionSignature } from "./symbolIndex";
+import type { ProjectIndex } from "./symbolExplorer";
 import * as vscode from "vscode";
 import { execFile } from "child_process";
 import * as path from "path";
+import { existsSync } from "fs";
 import { MEMBERS, HANDLE_TYPES } from "./members";
 import { CONSTANTS } from "./constants";
 import { NATIVES } from "./completion";
@@ -720,7 +722,7 @@ function readVariables(text: string, classes = readClasses(text), functions = re
     for (const fn of functions) {
         if (fn.bodyStart === undefined || fn.bodyEnd === undefined) continue;
         for (const parameter of fn.parameters) {
-            const match = /^\s*([A-Za-z_]\w*(?:\.\w+)*(?:<[\w.,<>\[\] \t]+>)?(?:\[\])*)\s+([A-Za-z_]\w*)/.exec(parameter);
+            const match = /^\s*(?:this\s+)?([A-Za-z_]\w*(?:\.\w+)*(?:<[\w.,<>\[\] \t]+>)?(?:\[\])*)\s+([A-Za-z_]\w*)/.exec(parameter);
             if (!match) continue;
             const fnText = text.slice(fn.offset);
             const paren = fnText.indexOf("(");
@@ -1208,6 +1210,9 @@ function parseOpenCall(text: string, offset: number): { name: string; owner?: st
     const before = text.slice(0, open.start).trimEnd();
     const creation = /\bnew\s+([A-Za-z_]\w*(?:\.\w+)*(?:<[\w.\[\],<>\s]+>)?)$/.exec(before)?.[1];
     if (creation) return { name: constructedType(creation).name, creation, start: open.start, argumentIndex: open.commas };
+    const numeric = /(\d+(?:\.\d+)?)\.([A-Za-z_]\w*)$/.exec(before);
+    if (numeric && !/\w/.test(before[numeric.index - 1] ?? ""))
+        return { owner: numeric[1], name: numeric[2], start: open.start, argumentIndex: open.commas };
     const match = /([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)$/.exec(before);
     if (!match) return undefined;
     const segments = match[1].split(".");
@@ -1224,7 +1229,17 @@ function buildFunctionSignatures(document: vscode.TextDocument): Map<string, Fun
     return new Map(readFunctions(document.getText(), classes).map(f => [f.name, f]));
 }
 
-export function registerLanguageFeatures(context: vscode.ExtensionContext): void {
+export function registerLanguageFeatures(context: vscode.ExtensionContext, symbols: ProjectIndex): void {
+    // A standalone tsc/watch build can run before npm's catalog generation step.
+    const catalog = path.join(__dirname, "extensionMethods.json");
+    const library: ExtensionSignature[] = existsSync(catalog) ? require(catalog) : [];
+    async function extensions(document: vscode.TextDocument, type: string) {
+        const source = await symbols.read(document.uri);
+        if (!source) return [];
+        const project = await symbols.extensions(document.uri);
+        return visibleExtensions(source, type, [...project, ...library]);
+    }
+
     const liveDiagnostics = vscode.languages.createDiagnosticCollection("jasssharp-live-types");
     context.subscriptions.push(liveDiagnostics);
     const refreshLiveDiagnostics = (document: vscode.TextDocument): void => {
@@ -1247,7 +1262,7 @@ export function registerLanguageFeatures(context: vscode.ExtensionContext): void
 
             const range = document.getWordRangeAtPosition(position) ?? new vscode.Range(position, position);
             const beforeCursor = document.lineAt(position.line).text.slice(0, position.character);
-            const dotMatch = /([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)\.([A-Za-z_]\w*)?$/.exec(beforeCursor);
+            const dotMatch = /([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*|\d+(?:\.\d+)?)\.([A-Za-z_]\w*)?$/.exec(beforeCursor);
             const items: vscode.CompletionItem[] = [];
             const seen = new Set<string>();
 
@@ -1292,6 +1307,12 @@ export function registerLanguageFeatures(context: vscode.ExtensionContext): void
                         isMethod ? vscode.CompletionItemKind.Method : member.kind === "Event" ? vscode.CompletionItemKind.Event : vscode.CompletionItemKind.Property,
                         `${member.name} : ${member.type}${isMethod ? " (method)" : ""}`,
                         range, "01", isMethod ? new vscode.SnippetString(`${member.name}($0)`) : undefined);
+                }
+                for (const method of await extensions(document, receiverType)) {
+                    if (_token.isCancellationRequested) return [];
+                    addCompletion(items, seen, method.name, vscode.CompletionItemKind.Method,
+                        method.owner + "." + method.name + "(" + method.parameters.join(", ") + ") : " + method.ret + " (extension)",
+                        range, "02", new vscode.SnippetString(method.name + "($0)"));
                 }
                 return items;
             }
@@ -1386,7 +1407,7 @@ export function registerLanguageFeatures(context: vscode.ExtensionContext): void
     );
 
     const signatureProvider: vscode.SignatureHelpProvider = {
-        provideSignatureHelp(document, position) {
+        async provideSignatureHelp(document, position) {
             const text = document.getText();
             const call = parseOpenCall(text, document.offsetAt(position));
             if (!call) return undefined;
@@ -1432,6 +1453,23 @@ export function registerLanguageFeatures(context: vscode.ExtensionContext): void
             let label: string;
             let parameters: string[];
             let documentation = "";
+
+            if (inferred && !customMember && !standardMember && !(member && member.type === inferred)) {
+                const matches = (await extensions(document, inferred)).filter(m => m.name === call.name);
+                if (matches.length) {
+                    const help = new vscode.SignatureHelp();
+                    help.signatures = matches.map(method => {
+                        const sig = new vscode.SignatureInformation(inferred + "." + method.name +
+                            "(" + method.parameters.join(", ") + ") : " + method.ret,
+                            "Extension · " + method.namespace + "." + method.owner);
+                        sig.parameters = method.parameters.map(p => new vscode.ParameterInformation(p));
+                        return sig;
+                    });
+                    help.activeSignature = Math.max(0, matches.findIndex(m => m.parameters.length > call.argumentIndex));
+                    help.activeParameter = call.argumentIndex;
+                    return help;
+                }
+            }
 
             if (customMember) {
                 parameters = customMember.parameters;

@@ -1,4 +1,9 @@
 {
+  "ExtensionMethod": {
+    "prefix": "extmethod",
+    "body": "public static ${1:int} ${2:Double}(this ${3:int} ${4:value}) => ${5:value * 2};$0",
+    "description": "Метод расширения внутри класса"
+  },
   "ConstexprValue": {
     "prefix": "constexpr",
     "body": "constexpr ${1:int} ${2:TicksPerSecond} = ${3:32};$0",

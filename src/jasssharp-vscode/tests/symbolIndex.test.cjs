@@ -159,3 +159,24 @@ test("signature help follows constructor chains and includes inherited overloads
     assert.deepEqual(labels(0, "Add", "B", "instance"), ["B(int)", "A(float)"]);
     assert.deepEqual(labels(0, "Add", "B", "static"), ["B(int,int)"]);
 });
+
+test("extension help hides the receiver and respects imports in the generated library catalog", () => {
+    const { visibleExtensions, extensionSignatures } = require("../out/symbolIndex");
+    const builtins = require("../out/extensionMethods.json");
+    const source = indexSource("a", `namespace Demo {
+        using BitFlags;
+        class Tools { static int Times(this int value, int n) => value * n; }
+    }`);
+    const local = extensionSignatures([source]);
+    assert.deepEqual(local[0].parameters, ["int n"]);
+    assert.equal(local[0].receiver, "int");
+    const methods = visibleExtensions(source, "int", [...builtins, ...local]);
+    assert.deepEqual(methods.find(m => m.name === "WithoutFlags").parameters, ["int mask"]);
+    assert.equal(methods.some(m => m.name === "Times"), true);
+    assert.equal(methods.some(m => m.name === "DegToRad"), false);
+    assert.equal(visibleExtensions(source, "float", builtins).length, 0);
+    const math = indexSource("b", "namespace App { using Math; }");
+    const angle = visibleExtensions(math, "float", builtins).find(m => m.name === "DegToRad");
+    assert.deepEqual(angle.parameters, []);
+    assert.equal(angle.ret, "float");
+});

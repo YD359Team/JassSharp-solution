@@ -16,9 +16,9 @@ export function activate(context: vscode.ExtensionContext) {
     const diagnostics = vscode.languages.createDiagnosticCollection("jasssharp");
     context.subscriptions.push(diagnostics);
 
-    registerLanguageFeatures(context);
+    const symbols = registerSymbolExplorer(context);
+    registerLanguageFeatures(context, symbols);
     registerFormatting(context);
-    registerSymbolExplorer(context);
 
     const buildButton = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 101);
     buildButton.command = "jasssharp.buildLua";
