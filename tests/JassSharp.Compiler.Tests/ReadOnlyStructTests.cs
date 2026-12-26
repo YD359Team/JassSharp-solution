@@ -114,6 +114,19 @@ public sealed class ReadOnlyStructTests
         Assert.Contains(".Twice(p)", lua);
     }
 
+    [Fact]
+    public void NullChoosesOnlyTheReferenceOverload()
+    {
+        Compile("""
+            readonly struct P(int X);
+            class Ops {
+                public static int Read(P value) => value.X;
+                public static int Read(string value) => 0;
+            }
+            int Run() => Ops.Read(null);
+            """);
+    }
+
     [Theory]
     [InlineData("void Set(P p) { p.X = 9; }", "только для чтения")]
     [InlineData("void Set(P p) { p.X++; }", "только для чтения")]

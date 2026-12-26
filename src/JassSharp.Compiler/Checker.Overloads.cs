@@ -114,7 +114,7 @@ public static partial class Checker
                                 ResolveQualifiedUserType(p.Type) != ResolveQualifiedUserType(parameters[index])).Any())
                             valid = false;
                     }
-                    else if (types[j] is { } actual && actual != "null")
+                    else if (types[j] is { } actual)
                     {
                         if (!IsCompatible(actual, expected)) { valid = false; break; }
                         costs[j] = ResolveQualifiedUserType(actual) == expected ? 0 : 1;

@@ -122,3 +122,21 @@ test("imported extensions navigate to a unique method and keep the receiver para
     assert.equal(at(1, "Scale("), decl);
     assert.equal(at(2, "Scale("), undefined);
 });
+
+test("readonly structs expose positional members, interfaces and constructor signatures", () => {
+    const { localSignatures } = require("../out/symbolIndex");
+    const text = "namespace Map { interface IPoint { int X { get; } } readonly struct Point(int X, int Y) : IPoint { int Sum() => X + Y; } readonly struct Flag(bool On); int Read() { var p = new Point(1,2); return p.X; } }";
+    const source = indexSource("0", text);
+    const point = source.root.children[1];
+    assert.equal(point.kind, "struct");
+    assert.deepEqual(point.bases, ["IPoint"]);
+    assert.equal(source.root.children[2].children[0].name, "On");
+    const signatures = localSignatures(source, text.indexOf("new Point"), "Point", "Point", "new");
+    assert.deepEqual(signatures.map(s => s.parameters.map(p => p.name)), [["X", "Y"]]);
+    const { at } = project(text);
+    const x = at(0, "X, int Y");
+    assert.equal(x.node.kind, "property");
+    assert.equal(at(0, "X + Y"), x);
+    assert.equal(at(0, "p.X", 2), x);
+    assert.equal(at(0, "new Point", 4), at(0, "Point(int"));
+});

@@ -1,4 +1,9 @@
 {
+  "ReadonlyStruct": {
+    "prefix": "rostruct",
+    "body": "public readonly struct ${1:Point}(${2:int X, int Y});$0",
+    "description": "Структура с доступными только для чтения компонентами"
+  },
   "ExtensionMethod": {
     "prefix": "extmethod",
     "body": "public static ${1:int} ${2:Double}(this ${3:int} ${4:value}) => ${5:value * 2};$0",

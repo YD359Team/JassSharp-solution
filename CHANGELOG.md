@@ -8,6 +8,8 @@ Versions follow Semantic Versioning.
 ## [Unreleased]
 
 ### Added
+- Readonly structs with positional or explicit constructors, interface support and equality by stored fields. The compiler can replace temporary structs with Lua locals when only their components are used.
+- Portable TileGrid coordinates and half-open bounds, a headless Lua sample, and VS Code support for struct navigation, constructor signatures and the `rostruct` snippet.
 - C#-style extension methods with static binding, overload resolution and single evaluation of the receiver. Math and BitFlags work in both build modes.
 - VS Code completion, signatures, project navigation and the extmethod snippet. The standard library extension catalog is generated from JASS# source during packaging.
 - Compile-time namespace and local `constexpr` values, pure functions and static methods. Dynamic calls remain available to Lua. The standard library folds constant `Math.Pi`, `DegToRad`, `RadToDeg` and `Lerp` calls.

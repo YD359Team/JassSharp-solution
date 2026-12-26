@@ -100,7 +100,7 @@
         },
         {
           "name": "meta.class.jasssharp",
-          "begin": "\\b(class)\\s+([A-Za-z_]\\w*)",
+          "begin": "\\b(class|struct)\\s+([A-Za-z_]\\w*)",
           "beginCaptures": {
             "1": {
               "name": "storage.type.class.jasssharp"
@@ -109,7 +109,7 @@
               "name": "entity.name.type.class.jasssharp"
             }
           },
-          "end": "(?=\\{)",
+          "end": "(?=[{;])",
           "patterns": []
         },
         {
@@ -128,7 +128,7 @@
     },
     "keyword": {
       "name": "keyword.control.jasssharp",
-      "match": "\\b(namespace|using|class|interface|enum|delegate|event|const|constexpr|public|private|static|if|else|do|while|for|foreach|return|break|continue|new|this|in|is|as|get|set|nameof)\\b"
+      "match": "\\b(namespace|using|readonly|struct|class|interface|enum|delegate|event|const|constexpr|public|private|static|if|else|do|while|for|foreach|return|break|continue|new|this|in|is|as|get|set|nameof)\\b"
     },
     "type": {
       "name": "storage.type.jasssharp",

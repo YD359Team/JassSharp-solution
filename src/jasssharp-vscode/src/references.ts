@@ -20,7 +20,7 @@ export function callable(binding: Binding): boolean {
     return ["method", "function", "constructor"].includes(binding.node.kind);
 }
 
-const keywords = new Set(("namespace using private public class enum interface const constexpr delegate event static hook " +
+const keywords = new Set(("namespace using private public class readonly struct enum interface const constexpr delegate event static hook " +
     "new this base if else while do foreach for in return continue break true false null var nameof " +
     "void int float string bool code operator as is integer real boolean and end function goto local " +
     "nil not or repeat then until elseif self _ENV _G").split(" "));
@@ -83,7 +83,7 @@ export class References {
     }
 
     private receiver(value: Binding): Binding | undefined {
-        if (["class", "interface", "enum"].includes(value.node.kind)) return value;
+        if (["class", "struct", "interface", "enum"].includes(value.node.kind)) return value;
         if (!["local", "parameter", "field", "property"].includes(value.node.kind)) return undefined;
         const type = value.node.detail.split(" ").pop()!.split("<")[0];
         return this.global(value.source, type);
@@ -110,7 +110,7 @@ export class References {
             const top = source.root.children[topIndex];
             if (!top || top.start > start) continue;
             const outer = this.byNode.get(top)!;
-            const type = ["class", "interface", "enum"].includes(top.kind) ? outer : undefined;
+            const type = ["class", "struct", "interface", "enum"].includes(top.kind) ? outer : undefined;
             while (top.children[childIndex]?.end <= start) childIndex++;
             const child = top.children[childIndex];
             const container = type && child && child.start <= start ? this.byNode.get(child)! : outer;
@@ -152,7 +152,7 @@ export class References {
             if (declared) continue;
             target.uses.push(site);
             if (fn && text(i + 1) === "(") {
-                const callee = target.node.kind === "class" ?
+                const callee = target.node.kind === "class" || target.node.kind === "struct" ?
                     target.node.children.find(c => c.kind === "constructor") : target.node;
                 const dest = callee && this.byNode.get(callee);
                 if (dest && callable(dest)) {

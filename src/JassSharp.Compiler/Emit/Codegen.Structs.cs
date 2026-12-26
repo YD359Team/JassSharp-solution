@@ -53,7 +53,9 @@ public sealed partial class Codegen
     // straight-line code. Returning, capturing or passing the whole value escapes.
     private bool TryEmitStructLocal(List<Stmt> statements, int start, VarStmt variable, NewExpr creation)
     {
-        if (variable.IsConstexpr || _locals.Count > 150 || !TryGetComponents(creation, out var fields)) return false;
+        if (variable.IsConstexpr || !TryGetComponents(creation, out var fields)) return false;
+        // Reserve room for later declarations and Lua's implicit loop locals.
+        if (_locals.Count + fields.Count + statements.Count - start > 180) return false;
         if (variable.Type != "var" && ResolveQualifiedTypeIdentity(variable.Type, _namespaceName) !=
             ResolveQualifiedTypeIdentity(creation.Type, _namespaceName)) return false;
         var reads = new List<MemberExpr>();
@@ -101,6 +103,8 @@ public sealed partial class Codegen
         string arguments = string.Join(", ", creation.Args.Select(EmitExpr));
         Line($"local {string.Join(", ", names)} = {arguments}");
         _locals[variable.Name] = ResolveQualifiedTypeIdentity(creation.Type, _namespaceName);
+        // Include generated names in the budget for subsequent replacements.
+        foreach (var name in names) _locals[name] = "?";
         foreach (var read in reads) _scalarReads[read] = names[fields[read.Name]];
         return true;
     }

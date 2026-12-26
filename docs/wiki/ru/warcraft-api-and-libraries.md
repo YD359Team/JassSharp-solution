@@ -28,6 +28,7 @@ using Warcraft3;
 | Модуль | Назначение |
 |---|---|
 | [BitFlags](../../../standard-library/BitFlags.w3js) | Проверка и изменение отдельных флагов в маске типа int |
+| [TileGrid](../../../standard-library/TileGrid.w3js) | Координаты клеток и прямоугольные области на сетке |
 | Math | Математические функции, интерполяция, ограничение диапазона и углы |
 | Vectors | Vector2, Vector3, векторные операции |
 | Geometry | Circle, Rect2, LineSegment2 |
@@ -46,6 +47,12 @@ using Warcraft3;
 | Audio | Настройки тематической музыки |
 
 Подробные страницы: [Frames](../../frames.md), [Timers](../../timers.md), [Groups](../../groups.md), [Abilities](../../abilities.md), [Inventory/RPG](../../inventory-rpg.md), [RPG Stats](../../rpg-stats.md), [Colors](../../colors.md), [Effects](../../effects.md), [Floating Text](../../floating-text.md), [Lightning](../../lightning.md), [Camera/Audio](../../camera-audio.md).
+
+### TileGrid
+
+Подключите `using TileGrid;`. Метод `tile.Offset(dx, dy)` возвращает новую клетку. `ManhattanDistance` считает шаги по горизонтали и вертикали, а `IsAdjacent` проверяет соседство по стороне. Диагональные клетки соседями не считаются.
+
+Область `new TileBounds(0, 0, 10, 10)` включает клетки с координатами от 0 до 9 по каждой оси. `Contains` проверяет принадлежность клетки, `IsEmpty` выявляет пустые области. `Intersects` возвращает `false`, если области только касаются границами.
 
 ### BitFlags
 

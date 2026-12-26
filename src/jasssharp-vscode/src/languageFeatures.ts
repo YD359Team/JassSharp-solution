@@ -67,7 +67,7 @@ const BITWISE_OPERATORS = [
 ] as const;
 
 const KEYWORDS = new Set([
-    "namespace", "using", "class", "interface", "enum", "const", "constexpr", "public", "private", "static", "event", "delegate",
+    "namespace", "using", "readonly", "struct", "class", "interface", "enum", "const", "constexpr", "public", "private", "static", "event", "delegate",
     "void", "int", "integer", "float", "real", "bool", "boolean", "string", "code",
     "new", "this", "if", "else", "do", "while", "for", "foreach", "return", "break", "continue",
     "true", "false", "null", "var", "in", "is", "as", "get", "set"
@@ -75,6 +75,22 @@ const KEYWORDS = new Set([
 
 const PRIMITIVE_TYPES = new Set(["void", "int", "integer", "float", "real", "bool", "boolean", "string", "code"]);
 const STANDARD_LIBRARY_MEMBERS: Record<string, Array<{ name: string; ret: string; kind: "Method" | "Property" | "Event"; parameters: string[] }>> = {
+    TileCoord: [
+        { name: "X", ret: "int", kind: "Property", parameters: [] },
+        { name: "Y", ret: "int", kind: "Property", parameters: [] },
+        { name: "Offset", ret: "TileCoord", kind: "Method", parameters: ["int dx", "int dy"] },
+        { name: "ManhattanDistance", ret: "int", kind: "Method", parameters: ["TileCoord other"] },
+        { name: "IsAdjacent", ret: "bool", kind: "Method", parameters: ["TileCoord other"] }
+    ],
+    TileBounds: [
+        { name: "Left", ret: "int", kind: "Property", parameters: [] },
+        { name: "Top", ret: "int", kind: "Property", parameters: [] },
+        { name: "Right", ret: "int", kind: "Property", parameters: [] },
+        { name: "Bottom", ret: "int", kind: "Property", parameters: [] },
+        { name: "IsEmpty", ret: "bool", kind: "Property", parameters: [] },
+        { name: "Contains", ret: "bool", kind: "Method", parameters: ["TileCoord tile"] },
+        { name: "Intersects", ret: "bool", kind: "Method", parameters: ["TileBounds other"] }
+    ],
     Signal: [
         { name: "Raised", ret: "Action<T>", kind: "Event", parameters: [] },
         { name: "Subscribe", ret: "void", kind: "Method", parameters: ["Action<T> handler"] },
@@ -397,7 +413,7 @@ const STANDARD_LIBRARY_MEMBERS: Record<string, Array<{ name: string; ret: string
     ]
 };
 
-const DECLARATION_STOPWORDS = new Set(["namespace", "using", "class", "enum", "const", "constexpr", "public", "private", "static", "new", "this", "if", "else", "do", "while", "for", "return", "break", "true", "false", "null", "var", "in", "is", "as", "get", "set"]);
+const DECLARATION_STOPWORDS = new Set(["namespace", "using", "readonly", "struct", "class", "enum", "const", "constexpr", "public", "private", "static", "new", "this", "if", "else", "do", "while", "for", "return", "break", "true", "false", "null", "var", "in", "is", "as", "get", "set"]);
 
 function standardMembers(type: string) {
     const { name, args } = constructedType(type);
@@ -600,7 +616,7 @@ function maskNonCode(text: string): string {
 function readClasses(text: string, includeInterfaces = false): ClassInfo[] {
     const result: ClassInfo[] = [];
     const source = maskNonCode(text);
-    const re = includeInterfaces ? /\b(?:class|interface)\s+([A-Za-z_]\w*)[^\{]*\{/g : /\bclass\s+([A-Za-z_]\w*)[^\{]*\{/g;
+    const re = includeInterfaces ? /\b(?:class|struct|interface)\s+([A-Za-z_]\w*)[^;{]*\{/g : /\b(?:class|struct)\s+([A-Za-z_]\w*)[^;{]*\{/g;
     for (const match of source.matchAll(re)) {
         const open = (match.index ?? 0) + match[0].lastIndexOf("{");
         result.push({
@@ -947,11 +963,15 @@ function readClassMembers(text: string, classInfo: ClassInfo): Array<{ name: str
 function customMembersFor(text: string, type: string) {
     const { name, args } = constructedType(type);
     const info = readClasses(text, true).find(c => c.name === name);
-    if (!info) return [];
+    const structure = text.includes("struct") ? indexSource("", text)?.root.children
+        .find(node => node.kind === "struct" && node.name === name) : undefined;
+    const components = structure?.children.filter(p => p.positional)
+        .map(p => ({ name: p.name, type: p.detail, kind: "Property" as const, parameters: [] as string[] })) ?? [];
+    if (!info) return components;
     const bind = (value: string) => specializeType(value, info.typeParameters, args);
-    return readClassMembers(text, info).map(member => ({
+    return [...components, ...readClassMembers(text, info).map(member => ({
         ...member, type: bind(member.type), parameters: member.parameters.map(bind)
-    }));
+    }))];
 }
 
 function getCurrentClass(text: string, offset: number): ClassInfo | undefined {
@@ -1446,7 +1466,7 @@ export function registerLanguageFeatures(context: vscode.ExtensionContext, symbo
                         const typeParameters = constructedType(owner.name + owner.detail.split(":")[0]).args;
                         const bind = (type: string) => specializeType(type, typeParameters, args);
                         const params = parameters.map(p => bind(p.detail) + " " + p.name);
-                        const ctor = member.kind === "constructor";
+                        const ctor = member.kind === "constructor" || member.kind === "struct";
                         const method = ctor ? owner.name : owner.name + "." + member.name;
                         const result = ctor ? "" : " : " + bind(member.detail.split(" · ")[1]?.split(" ").pop() ?? "");
                         const sig = new vscode.SignatureInformation(method + "(" + params.join(", ") + ")" + result);

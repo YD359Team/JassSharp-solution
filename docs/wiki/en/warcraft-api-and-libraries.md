@@ -28,6 +28,7 @@ Library sources live in standard-library/ and are embedded into the compiler.
 | Module | Purpose |
 |---|---|
 | [BitFlags](../../../standard-library/BitFlags.w3js) | Test or update flags in an integer mask |
+| [TileGrid](../../../standard-library/TileGrid.w3js) | Grid coordinates and rectangular tile regions |
 | Math | Mathematical functions, interpolation, clamping, and angles |
 | Vectors | Vector2, Vector3, and vector operations |
 | Geometry | Circle, Rect2, and LineSegment2 |
@@ -46,6 +47,12 @@ Library sources live in standard-library/ and are embedded into the compiler.
 | Audio | Thematic music settings |
 
 Detailed pages: [Frames](../../frames.md), [Timers](../../timers.md), [Groups](../../groups.md), [Abilities](../../abilities.md), [Inventory/RPG](../../inventory-rpg.md), [RPG Stats](../../rpg-stats.md), [Colors](../../colors.md), [Effects](../../effects.md), [Floating Text](../../floating-text.md), [Lightning](../../lightning.md), and [Camera/Audio](../../camera-audio.md).
+
+### TileGrid
+
+Import `TileGrid` with `using TileGrid;`. The method `tile.Offset(dx, dy)` returns a new cell. `ManhattanDistance` counts horizontal and vertical steps. `IsAdjacent` checks for a shared side and excludes diagonals.
+
+The region `new TileBounds(0, 0, 10, 10)` includes coordinates 0 through 9 on each axis. `Contains` checks membership and `IsEmpty` detects empty regions. `Intersects` returns `false` when regions only touch at the boundary.
 
 ### BitFlags
 

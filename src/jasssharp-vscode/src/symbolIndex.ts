@@ -62,7 +62,7 @@ export function tokenize(text: string): LexToken[] {
     return result;
 }
 
-export type Kind = "namespace" | "class" | "interface" | "enum" | "enumMember" | "delegate" |
+export type Kind = "namespace" | "class" | "struct" | "interface" | "enum" | "enumMember" | "delegate" |
     "function" | "method" | "constructor" | "event" | "property" | "field" | "constant" | "parameter" | "local";
 
 export interface Declaration {
@@ -75,6 +75,7 @@ export interface Declaration {
     nameEnd: number;
     children: Declaration[];
     bases: string[];
+    positional?: boolean;
     extensionReceiver?: string;
     scopeStart?: number;
     scopeEnd?: number;
@@ -88,9 +89,9 @@ export interface Source {
     tokens: LexToken[];
 }
 
-const modifiers = new Set(["public", "private", "static", "hook", "const", "constexpr", "delegate"]);
+const modifiers = new Set(["readonly", "public", "private", "static", "hook", "const", "constexpr", "delegate"]);
 const statements = new Set(["return", "break", "continue", "else", "do", "while", "for", "foreach",
-    "if", "new", "this", "in", "using", "namespace", "class", "interface", "enum"]);
+    "if", "new", "this", "in", "using", "namespace", "class", "readonly", "struct", "interface", "enum"]);
 
 // Keep UTF-16 offsets in the same coordinate system as TextDocument. No compiler process
 // or well-formed closing brace is required while a declaration is being edited.
@@ -184,10 +185,10 @@ export function indexSource(uri: string, text: string): Source | undefined {
             const mods = new Set<string>();
             while (modifiers.has(at(i))) mods.add(at(i++));
             // Native Warcraft event handles (event handle, event Get()) remain ordinary members.
-            const isEvent = (owner.kind === "class" || owner.kind === "interface") && at(i) === "event" && id(i + 1) && id(typeEnd(i + 1));
+            const isEvent = (owner.kind === "class" || owner.kind === "struct" || owner.kind === "interface") && at(i) === "event" && id(i + 1) && id(typeEnd(i + 1));
             if (isEvent) i++;
             const keyword = at(i);
-            if (owner.kind === "namespace" && (keyword === "class" || keyword === "interface" || keyword === "enum") && id(i + 1)) {
+            if (owner.kind === "namespace" && (keyword === "class" || keyword === "struct" || keyword === "interface" || keyword === "enum") && id(i + 1)) {
                 const n = i + 1;
                 i += 2;
                 const typeStart = i;
@@ -195,7 +196,9 @@ export function indexSource(uri: string, text: string): Source | undefined {
                     const after = typeEnd(n);
                     if (after > i) i = after;
                 }
-                const parameters = join(typeStart, i);
+                const primary = keyword === "struct" && at(i) === "(" ? pairs.get(i) : undefined;
+                if (primary !== undefined) i = primary + 1;
+                const parameters = primary === undefined ? join(typeStart, i) : text.slice(start(typeStart), end(primary));
                 const bases: string[] = [];
                 while ([":", ","].includes(at(i)) && id(i + 1)) {
                     const next = dotted(i + 1);
@@ -203,16 +206,25 @@ export function indexSource(uri: string, text: string): Source | undefined {
                     i = next;
                 }
                 const body = at(i) === "{";
-                const last = body ? pairs.get(i) ?? limit : i - 1;
+                const last = body ? pairs.get(i) ?? limit : at(i) === ";" ? i : i - 1;
                 const child = decl(keyword, first, n, last, parameters + (bases.length ? ": " + bases.join(", ") : ""));
                 child.bases = bases;
+                if (primary !== undefined) {
+                    variables(child, typeStart + 1, primary, true);
+                    for (const component of child.children) {
+                        component.kind = "property";
+                        component.positional = true;
+                        delete component.scopeStart;
+                        delete component.scopeEnd;
+                    }
+                }
                 owner.children.push(child);
                 if (body) members(child, i + 1, last);
                 i = last + 1;
                 continue;
             }
             const destructor = keyword === "~" && at(i + 1) === owner.name;
-            const ctor = owner.kind === "class" && keyword === owner.name && at(i + 1) === "(";
+            const ctor = (owner.kind === "class" || owner.kind === "struct") && keyword === owner.name && at(i + 1) === "(";
             if (!destructor && (!id(i) || statements.has(keyword))) { i = (pairs.get(i) ?? i) + 1; continue; }
             const n = ctor || destructor ? i : typeEnd(i);
             const type = ctor || destructor ? "" : join(i, n);
@@ -242,7 +254,7 @@ export function indexSource(uri: string, text: string): Source | undefined {
                 if (block) variables(item, body + 1, last, false);
                 owner.children.push(item);
                 i = last + 1;
-            } else if ((owner.kind === "class" || owner.kind === "interface") && id(n) &&
+            } else if ((owner.kind === "class" || owner.kind === "struct" || owner.kind === "interface") && id(n) &&
                        (at(after) === "{" || (at(after) === "=" && at(after + 1) === ">"))) {
                 const block = at(after) === "{";
                 const last = block ? pairs.get(after) ?? limit : terminator(after, limit, ";");
@@ -281,7 +293,7 @@ export function hierarchy(sources: Source[]): TypeRef[] {
     const byName = new Map<string, TypeRef[]>();
     for (const source of sources) {
         for (const node of source.root.children) {
-            if (node.kind !== "class" && node.kind !== "interface") continue;
+            if (node.kind !== "class" && node.kind !== "struct" && node.kind !== "interface") continue;
             const type: TypeRef = { source, node, parents: [], children: [] };
             types.push(type);
             const key = source.root.name + "." + node.name;
@@ -307,7 +319,7 @@ export function hierarchy(sources: Source[]): TypeRef[] {
 // Signature help may run before the user finishes typing the argument list.
 export function localSignatures(source: Source, offset: number, name: string, receiver?: string,
     mode: "static" | "instance" | "new" | "implicit" = "implicit") {
-    const classes = source.root.children.filter(c => c.kind === "class");
+    const classes = source.root.children.filter(c => c.kind === "class" || c.kind === "struct");
     const find = (type: string) => classes.find(c => c.name === type || source.root.name + "." + c.name === type);
     const current = classes.find(c => c.start <= offset && offset <= c.end);
     let owner = receiver ? find(receiver) : current;
@@ -319,6 +331,13 @@ export function localSignatures(source: Source, offset: number, name: string, re
     const result: { owner: Declaration; member: Declaration; parameters: Declaration[] }[] = [];
     while (owner && !seen.has(owner)) {
         seen.add(owner);
+        if (constructors && owner.kind === "struct") {
+            const parameters = owner.children.filter(p => p.positional);
+            if (parameters.length) {
+                signatures.add(parameters.map(p => p.detail).join(","));
+                result.push({ owner, member: owner, parameters });
+            }
+        }
         for (const member of owner.children) {
             if (constructors ? member.kind !== "constructor" : member.kind !== "method" || member.name !== name) continue;
             if (init && name === "this" && member.start <= offset && offset <= member.end) continue;

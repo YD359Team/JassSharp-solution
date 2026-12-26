@@ -3,7 +3,7 @@ import * as vscode from "vscode";
 import { Declaration, ExtensionSignature, extensionSignatures, hierarchy, indexSource, Kind, Source, TypeRef } from "./symbolIndex";
 
 const kinds: Record<Kind, vscode.SymbolKind> = {
-    namespace: vscode.SymbolKind.Namespace, class: vscode.SymbolKind.Class,
+    namespace: vscode.SymbolKind.Namespace, class: vscode.SymbolKind.Class, struct: vscode.SymbolKind.Struct,
     interface: vscode.SymbolKind.Interface, enum: vscode.SymbolKind.Enum,
     enumMember: vscode.SymbolKind.EnumMember, delegate: vscode.SymbolKind.Event,
     function: vscode.SymbolKind.Function, method: vscode.SymbolKind.Method,

@@ -19,7 +19,7 @@ The [sensor example](samples/telemetry/src/Telemetry.w3js) accepts ordinary Lua 
 
 - [x] Support compile-time values, pure functions and static math methods with `constexpr`. Test folded and dynamic calls in standalone Lua.
 - [x] Add extension methods that compile to direct calls. Exercise Math and BitFlags in the portable sample.
-- [ ] Explore readonly structs and eliminate temporary allocations where value semantics permit it.
+- [x] Support readonly structs and replace eligible local values with scalar components. Test [TileGrid](samples/structs/src/Tiles.w3js) in standalone Lua.
 - [ ] Evaluate standard library tree shaking and specialized iteration with generated Lua tests.
 - [x] Infer parameters from callback signatures and support expression lambdas.
 - [ ] Share semantic analysis between the compiler and editor. Preserve source locations during lowering.

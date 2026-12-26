@@ -93,6 +93,32 @@ dotnet run --project src/JassSharp.Compiler -- map --project samples/extensions
 lua5.3 samples/extensions/run.lua
 ~~~
 
+## readonly struct
+
+In 0.3.0 both `headless` and `wc3` support readonly structs. The short form creates a constructor and read-only properties. Use the `rostruct` snippet in VS Code to insert it.
+
+```csharp
+namespace Grid
+{
+    public readonly struct Point(int X, int Y);
+
+    public int SquaredDistance(int dx, int dy)
+    {
+        var p = new Point(dx, dy);
+        return p.X * p.X + p.Y * p.Y;
+    }
+
+    public bool Same() => new Point(2, 3) == new Point(2, 3);
+}
+```
+
+In `SquaredDistance` the compiler replaces the temporary point with two Lua locals. Arguments are evaluated once in source order, even when a component goes unused. This optimization covers simple constructors that copy arguments to fields and straight-line code that reads those fields. Passing or returning the entire point, capturing it in a closure or running extra constructor logic retains the Lua table.
+
+- A full declaration can include fields, a constructor, computed properties and methods. See [Damage](../../../samples/structs/src/Tiles.w3js) for input validation. Only the constructor can assign stored fields on its own instance.
+- Operators `==` and `!=` compare stored fields of the same struct type and skip computed getters. Reference fields still point to the original objects. JASS# enforces read-only access. External Lua code can mutate a materialized table.
+- Local variables require an initializer. A struct cannot be `null`. Structs can implement interfaces. Class inheritance and generic structs are currently unsupported.
+- Use a cell ID as a `Dictionary` key. Lua distinguishes table keys by identity, so the compiler rejects `Dictionary<Point, int>`.
+
 ## constexpr
 
 In 0.3.0, both `headless` and `wc3` support `constexpr`. A value with this modifier must be known at build time. On a function, the modifier allows the compiler to evaluate calls with known arguments. The same formula can handle map settings and live game data.

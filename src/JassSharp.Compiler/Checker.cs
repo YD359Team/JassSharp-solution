@@ -1911,7 +1911,7 @@ public static partial class Checker
                     {
                         var actual = InferType(arguments[i]);
                         var expected = ResolveQualifiedUserType(overload.Params[i].Type, ownerNamespace);
-                        if (actual is null || actual == "null" || actual == expected)
+                        if (actual is null || actual == expected || (actual == "null" && !IsReadOnlyStruct(expected)))
                             continue;
                         if (actual == "int" && expected == "float")
                         {
