@@ -1,5 +1,5 @@
 import { constructedType, createdType, specializeType } from "./genericTypes";
-import { tokenize, indexSource, localSignatures, extensionChain, visibleExtensions, ExtensionSignature } from "./symbolIndex";
+import { usingContext, moduleCompletions, moduleCatalog, ModuleInfo, tokenize, indexSource, localSignatures, extensionChain, visibleExtensions, ExtensionSignature } from "./symbolIndex";
 import type { ProjectIndex } from "./symbolExplorer";
 import * as vscode from "vscode";
 import { execFile } from "child_process";
@@ -1253,6 +1253,8 @@ export function registerLanguageFeatures(context: vscode.ExtensionContext, symbo
     // A standalone tsc/watch build can run before npm's catalog generation step.
     const catalog = path.join(__dirname, "extensionMethods.json");
     const library: ExtensionSignature[] = existsSync(catalog) ? require(catalog) : [];
+    const modulesPath = path.join(__dirname, "modules.json");
+    const modules: ModuleInfo[] = existsSync(modulesPath) ? require(modulesPath) : [{ name: "Warcraft3", symbols: [] }];
     async function extensions(document: vscode.TextDocument, type: string) {
         const source = await symbols.read(document.uri);
         if (!source) return [];
@@ -1292,12 +1294,31 @@ export function registerLanguageFeatures(context: vscode.ExtensionContext, symbo
 
     const completionProvider: vscode.CompletionItemProvider = {
         async provideCompletionItems(document, position, _token, _context) {
+            const beforeCursor = document.lineAt(position.line).text.slice(0, position.character);
+            // Space is a trigger only for imports. Avoid project work for ordinary typing.
+            if (_context.triggerCharacter === " " && !/\busing[ \t]+$/.test(beforeCursor)) return [];
             const fullText = document.getText();
             const offset = document.offsetAt(position);
             if (isInsideCommentOrString(fullText, offset)) return [];
 
+            const directive = usingContext(fullText, offset);
+            if (directive) {
+                const snapshot = await symbols.project(document.uri);
+                if (_token.isCancellationRequested) return [];
+                const pathRange = new vscode.Range(document.positionAt(directive.start), document.positionAt(directive.end));
+                return moduleCompletions(directive, moduleCatalog(snapshot.sources), modules).map(entry => {
+                    const item = new vscode.CompletionItem(entry.name, vscode.CompletionItemKind.Module);
+                    item.range = pathRange;
+                    item.filterText = entry.name;
+                    item.sortText = (entry.project ? "00_" : "01_") + entry.name;
+                    item.detail = entry.project ? "Project module" : entry.name === "Warcraft3" ? "Warcraft III API" : "JASS# standard library";
+                    if (entry.symbols.length) item.documentation = entry.symbols.join(", ");
+                    item.insertText = entry.name + directive.semicolon;
+                    return item;
+                });
+            }
+
             const range = document.getWordRangeAtPosition(position) ?? new vscode.Range(position, position);
-            const beforeCursor = document.lineAt(position.line).text.slice(0, position.character);
             const dotMatch = /([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*|\d+(?:\.\d+)?)\.([A-Za-z_]\w*)?$/.exec(beforeCursor);
             const items: vscode.CompletionItem[] = [];
             const seen = new Set<string>();
@@ -1441,7 +1462,7 @@ export function registerLanguageFeatures(context: vscode.ExtensionContext, symbo
     };
 
     context.subscriptions.push(
-        vscode.languages.registerCompletionItemProvider({ language: "jasssharp" }, completionProvider, ".")
+        vscode.languages.registerCompletionItemProvider({ language: "jasssharp" }, completionProvider, ".", " ")
     );
 
     const signatureProvider: vscode.SignatureHelpProvider = {

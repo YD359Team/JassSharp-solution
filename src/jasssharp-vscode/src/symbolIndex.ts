@@ -414,3 +414,69 @@ export function extensionChain(before: string) {
     while (tokens[first - 1]?.text === "." && tokens[first - 2]?.kind === "identifier") first -= 2;
     return { receiver: tokens.slice(first, i + 1).map(t => t.text).join(""), methods };
 }
+
+// Generate the same short previews for project files and bundled sources.
+// A namespace can be split over several embedded library files.
+export interface ModuleInfo { name: string; symbols: string[] }
+
+export function moduleCatalog(sources: Source[]): ModuleInfo[] {
+    const names = new Map<string, Set<string>>();
+    for (const { root } of sources) {
+        const preview = names.get(root.name) ?? new Set<string>();
+        names.set(root.name, preview);
+        for (const child of root.children) {
+            if (preview.size >= 5) break;
+            if (["class", "struct", "interface", "function", "enum", "delegate"].includes(child.kind))
+                preview.add(child.name);
+        }
+    }
+    return [...names].map(([name, symbols]) => ({ name, symbols: [...symbols] }));
+}
+
+// Replace the whole dotted path, even when the cursor is midway through it.
+// An unfinished import must not exclude itself from its own completion list.
+export function usingContext(text: string, offset: number) {
+    const lineStart = text.lastIndexOf("\n", offset - 1) + 1;
+    const match = /\busing[ \t]+([\w.]*)$/.exec(text.slice(lineStart, offset));
+    if (!match) return undefined;
+    const keyword = lineStart + match.index;
+    const start = offset - match[1].length;
+    const end = offset + /^[\w.]*/.exec(text.slice(offset))![0].length;
+    const tokens = tokenize(text).filter(t => t.kind !== "comment");
+    const excluded = new Set<string>();
+    let depth = 0, found = false;
+    for (let i = 0; i < tokens.length; i++) {
+        const token = tokens[i];
+        if (token.text === "{") depth++;
+        if (token.text === "}") depth--;
+        if (token.start === keyword && token.text === "using") {
+            if (depth !== 1) return undefined;
+            found = true;
+            continue;
+        }
+        if (!(depth === 0 && token.text === "namespace" || depth === 1 && token.text === "using")) continue;
+        if (tokens[i + 1]?.kind !== "identifier" || tokens[i + 1].text === "using") continue;
+        let name = tokens[i + 1].text;
+        for (let j = i + 2; tokens[j]?.text === "." && tokens[j + 1]?.kind === "identifier"; j += 2)
+            name += "." + tokens[j + 1].text;
+        excluded.add(name);
+    }
+    if (!found) return undefined;
+    const semicolon = tokens.find(t => t.start >= end)?.text === ";" ? "" : ";";
+    return { start, end, prefix: match[1], excluded, semicolon };
+}
+
+export function moduleCompletions(context: NonNullable<ReturnType<typeof usingContext>>,
+    project: ModuleInfo[], library: ModuleInfo[]) {
+    const seen = new Set(context.excluded);
+    const prefix = context.prefix.toLowerCase();
+    const result: (ModuleInfo & { project: boolean })[] = [];
+    for (const group of [project, library]) {
+        for (const entry of group) {
+            if (seen.has(entry.name) || !entry.name.toLowerCase().startsWith(prefix)) continue;
+            seen.add(entry.name);
+            result.push({ ...entry, project: group === project });
+        }
+    }
+    return result;
+}

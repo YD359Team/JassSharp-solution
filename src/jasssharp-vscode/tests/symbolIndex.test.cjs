@@ -191,3 +191,49 @@ test("extension chains preserve nested arguments and numeric receivers", () => {
     assert.deepEqual(tokenize("3.Exp() + 1e-2").map(t => t.text), ["3", ".", "Exp", "(", ")", "+", "1e-2"]);
     assert.equal(extensionChain("return value."), undefined);
 });
+
+test("using completion merges project and generated library modules, excluding self and imports", () => {
+    const { usingContext, moduleCatalog, moduleCompletions } = require("../out/symbolIndex");
+    const library = require("../out/modules.json");
+    const project = moduleCatalog([
+        indexSource("game", "namespace Game.Main { }"),
+        indexSource("stats", "namespace Game.Stats { class Hero {} }"),
+        indexSource("stats2", "namespace Game.Stats { class Level {} }"),
+    ]);
+    const source = "namespace Game.Main { using Math; using ";
+    const context = usingContext(source, source.length);
+    const items = moduleCompletions(context, project, library);
+    const names = items.map(i => i.name);
+    assert.deepEqual(names.slice(0, 1), ["Game.Stats"]);
+    assert.deepEqual(items[0].symbols, ["Hero", "Level"]);
+    assert.equal(items[0].project, true);
+    assert.equal(names.includes("Game.Main") || names.includes("Math"), false);
+    assert.ok(names.includes("Warcraft3") && names.includes("Warcraft3.Units"));
+    assert.ok(names.includes("TileGrid") && names.includes("BitFlags"));
+    assert.ok(items.find(i => i.name === "TileGrid").symbols.includes("TileCoord"));
+    assert.equal(names.length, new Set(names).size);
+    assert.equal(context.semicolon, ";");
+});
+
+test("using completion replaces a dotted path only once, including a suffix after the caret", () => {
+    const { usingContext, moduleCompletions } = require("../out/symbolIndex");
+    const library = require("../out/modules.json");
+    const source = "namespace Game { using Warcraft3.Units; using warcraft3.obsolete; }";
+    const context = usingContext(source, source.indexOf("obsolete"));
+    const items = moduleCompletions(context, [], library);
+    assert.ok(items.every(i => i.name.startsWith("Warcraft3.") && i.name !== "Warcraft3.Units"));
+    const name = items.find(i => i.name === "Warcraft3.ObjectData").name;
+    assert.equal(source.slice(0, context.start) + name + context.semicolon + source.slice(context.end),
+        "namespace Game { using Warcraft3.Units; using Warcraft3.ObjectData; }");
+    const exact = "namespace Game { using Math;";
+    assert.deepEqual(moduleCompletions(usingContext(exact, exact.length - 1), [], library)
+        .map(m => m.name), ["Math"]);
+});
+
+test("using completion ignores comments, string literals, expressions and method bodies", () => {
+    const { usingContext } = require("../out/symbolIndex");
+    for (const tail of ["// using ", "/* using Math", 'string s = "using ', "Myusing ", "void F() { using ", "hero."]) {
+        const source = "namespace Demo { " + tail;
+        assert.equal(usingContext(source, source.length), undefined, tail);
+    }
+});

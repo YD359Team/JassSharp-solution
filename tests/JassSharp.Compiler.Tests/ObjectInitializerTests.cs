@@ -70,7 +70,7 @@ public sealed class ObjectInitializerTests
             }
             """);
         Assert.Contains(".Id = 4", lua);
-        Assert.Contains(".Apply = function(n)", lua);
+        Assert.Matches(@"\.Apply\s*=\s*function\(n\)", lua);
     }
 
     [Theory]

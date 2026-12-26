@@ -4,6 +4,7 @@ assert(loadfile(path, "t", host))()
 
 local scout = host.Create(7)
 assert(scout.Id == 7 and scout.Name == "Scout" and scout.MainHand.Damage == 18)
+assert(scout.MainHand.Scale(scout.MainHand.Damage) == 36)
 assert(scout.MaxHealth == 120 and scout.Health == 120, "custom setter did not see the earlier write")
 
 local calls, order = 0, {}

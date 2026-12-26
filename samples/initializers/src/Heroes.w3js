@@ -3,6 +3,7 @@ namespace Heroes
     public class Weapon
     {
         public int Damage { get; set; }
+        public Func<int, int> Scale { get; set; }
     }
 
     public class Hero
@@ -33,7 +34,7 @@ namespace Heroes
             Name = "Scout",
             MaxHealth = 120,
             Health = 150,
-            MainHand = new Weapon { Damage = 18 },
+            MainHand = new Weapon { Damage = 18, Scale = n => n * 2 },
         };
     }
 
