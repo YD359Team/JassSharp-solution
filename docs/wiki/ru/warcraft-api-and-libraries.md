@@ -27,6 +27,7 @@ using Warcraft3;
 
 | Модуль | Назначение |
 |---|---|
+| [BitFlags](../../../standard-library/BitFlags.w3js) | Проверка и изменение отдельных флагов в маске типа int |
 | Math | Математические функции, интерполяция, ограничение диапазона и углы |
 | Vectors | Vector2, Vector3, векторные операции |
 | Geometry | Circle, Rect2, LineSegment2 |
@@ -45,6 +46,14 @@ using Warcraft3;
 | Audio | Настройки тематической музыки |
 
 Подробные страницы: [Frames](../../frames.md), [Timers](../../timers.md), [Groups](../../groups.md), [Abilities](../../abilities.md), [Inventory/RPG](../../inventory-rpg.md), [RPG Stats](../../rpg-stats.md), [Colors](../../colors.md), [Effects](../../effects.md), [Floating Text](../../floating-text.md), [Lightning](../../lightning.md), [Camera/Audio](../../camera-audio.md).
+
+### BitFlags
+
+После `using BitFlags;` метод `flags.HasAllFlags(mask)` проверяет наличие всех битов маски, а `flags.HasAnyFlag(mask)` — хотя бы одного. Для нулевой маски они возвращают `true` и `false` соответственно. Методы `WithFlags`, `WithoutFlags` и `ToggleFlags` возвращают новое число. Чтобы сохранить результат, присвойте его обратно переменной.
+
+~~~csharp
+flags = flags.WithoutFlags(Cast).WithFlags(Move);
+~~~
 
 ## Object-data fields
 

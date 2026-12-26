@@ -51,8 +51,9 @@ export function tokenize(text: string): LexToken[] {
             continue;
         }
         if (/\d/.test(ch)) {
-            i++;
-            while (i < text.length && /[A-Za-z0-9_.]/.test(text[i])) i++;
+            // Keep the member access in 3.Ticks() separate from the literal.
+            const number = /^(?:0[xX][a-fA-F0-9]+|\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)/.exec(text.slice(i))!;
+            i += number[0].length;
             result.push({ kind: "number", text: text.slice(start, i), start, end: i });
             continue;
         }
@@ -368,4 +369,29 @@ export function visibleExtensions(source: Source, receiver: string, methods: Ext
     return methods.filter(m => (m.namespace === source.root.name || source.imports.includes(m.namespace)) &&
         (m.receiver === type || type === "int" && m.receiver === "float"))
         .sort((a, b) => Number(b.receiver === type) - Number(a.receiver === type));
+}
+
+// Resolve the receiver before a trailing dot or a partially typed method name.
+// Walk balanced arguments backwards so decimals and nested calls stay intact.
+export function extensionChain(before: string) {
+    if (!/\)\s*\.\s*[\p{L}\p{Nd}_]*$/u.test(before)) return undefined;
+    const tokens = tokenize(before).filter(t => t.kind !== "comment");
+    let i = tokens.length - 1;
+    if (tokens[i]?.kind === "identifier") i--;
+    if (tokens[i--]?.text !== ".") return undefined;
+    const methods: string[] = [];
+    while (tokens[i]?.text === ")") {
+        let depth = 1;
+        while (--i >= 0) {
+            if (tokens[i].text === ")") depth++;
+            if (tokens[i].text === "(" && --depth === 0) break;
+        }
+        if (depth || tokens[i - 1]?.kind !== "identifier" || tokens[i - 2]?.text !== ".") return undefined;
+        methods.unshift(tokens[i - 1].text);
+        i -= 3;
+    }
+    if (!methods.length || !["identifier", "number", "string"].includes(tokens[i]?.kind)) return undefined;
+    let first = i;
+    while (tokens[first - 1]?.text === "." && tokens[first - 2]?.kind === "identifier") first -= 2;
+    return { receiver: tokens.slice(first, i + 1).map(t => t.text).join(""), methods };
 }

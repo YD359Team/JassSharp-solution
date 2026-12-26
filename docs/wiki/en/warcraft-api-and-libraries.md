@@ -27,6 +27,7 @@ Library sources live in standard-library/ and are embedded into the compiler.
 
 | Module | Purpose |
 |---|---|
+| [BitFlags](../../../standard-library/BitFlags.w3js) | Test or update flags in an integer mask |
 | Math | Mathematical functions, interpolation, clamping, and angles |
 | Vectors | Vector2, Vector3, and vector operations |
 | Geometry | Circle, Rect2, and LineSegment2 |
@@ -45,6 +46,14 @@ Library sources live in standard-library/ and are embedded into the compiler.
 | Audio | Thematic music settings |
 
 Detailed pages: [Frames](../../frames.md), [Timers](../../timers.md), [Groups](../../groups.md), [Abilities](../../abilities.md), [Inventory/RPG](../../inventory-rpg.md), [RPG Stats](../../rpg-stats.md), [Colors](../../colors.md), [Effects](../../effects.md), [Floating Text](../../floating-text.md), [Lightning](../../lightning.md), and [Camera/Audio](../../camera-audio.md).
+
+### BitFlags
+
+With `using BitFlags;`, `flags.HasAllFlags(mask)` checks for every bit in the mask and `flags.HasAnyFlag(mask)` checks for at least one. For a zero mask the results are `true` and `false` respectively. The methods `WithFlags`, `WithoutFlags` and `ToggleFlags` return a new integer. Assign it back to keep the result.
+
+~~~csharp
+flags = flags.WithoutFlags(Cast).WithFlags(Move);
+~~~
 
 ## Object-data fields
 

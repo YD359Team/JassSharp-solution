@@ -58,6 +58,41 @@ string methodName = nameof(Unit.TakeDamage);
 string fieldName = nameof(unit.Life);
 ~~~
 
+## Extension methods
+
+In 0.3.0 you can add an operation to an existing type. Declare a static method in a non-generic class and put `this` before the first parameter type.
+
+~~~csharp
+namespace Movement
+{
+    using Math;
+    using BitFlags;
+
+    public class Permissions
+    {
+        public static bool CanAct(this int flags) => flags.HasAnyFlag(2 | 4);
+    }
+
+    public constexpr int Silenced = 7.WithoutFlags(4);
+    public bool CanFight(int flags) => flags.CanAct();
+    public float Angle(float degrees) => degrees.Clamp(0.0, 360.0).DegToRad();
+}
+~~~
+
+Both `flags.CanAct()` and `Permissions.CanAct(flags)` emit the same direct call to a static Lua function. The receiver is evaluated once. Its metatable remains untouched. The example computes `Silenced` at build time as `3`.
+
+- Extensions are visible in their own namespace and through an explicit `using` in the calling file. Transitive imports do not expose them.
+- Ordinary methods, built-in collection operations and Warcraft III members take priority. Overload resolution uses the receiver and argument types. Qualify the call with the class name if two extensions match equally well.
+- Import `Math` for `Clamp`, `Lerp`, `DegToRad` and `RadToDeg`. The latter three support `constexpr`. All `BitFlags` operations support `constexpr`.
+- The VS Code snippet `extmethod` creates a declaration inside a class. Signature help omits the receiver when calling through a value.
+
+Run the [standalone example](../../../samples/extensions/src/Effects.w3js) from the repository root
+
+~~~sh
+dotnet run --project src/JassSharp.Compiler -- map --project samples/extensions
+lua5.3 samples/extensions/run.lua
+~~~
+
 ## constexpr
 
 In 0.3.0, both `headless` and `wc3` support `constexpr`. A value with this modifier must be known at build time. On a function, the modifier allows the compiler to evaluate calls with known arguments. The same formula can handle map settings and live game data.

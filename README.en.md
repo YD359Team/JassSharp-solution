@@ -16,6 +16,8 @@ The repository contains a .NET 11 compiler/CLI and a Visual Studio Code extensio
 
 ## 0.3.0 preview
 
+[Extension methods](docs/wiki/en/language-reference.md#extension-methods) support calls such as `degrees.Clamp(0.0, 360.0).DegToRad()`. The [BitFlags](standard-library/BitFlags.w3js) module adds bit mask operations. The [standalone example](samples/extensions/src/Effects.w3js) removes casting permission while preserving other flags.
+
 [constexpr](docs/wiki/en/language-reference.md#constexpr) evaluates values at build time. In the [standalone example](samples/constexpr/src/Rules.w3js), the compiler replaces `Ticks(3)` with `96` while `Ticks(seconds)` with a dynamic argument calls the same function in Lua. Both modes also support compile-time calls to `Math.DegToRad` and `Math.Lerp`.
 
 [Method and constructor overloads](samples/overloads/src/Overloads.w3js) work in both modes. The compiler selects a signature from the argument types and emits a direct Lua call. The `this(10)` → `base(initial)` chain initializes a single instance. Scripts include only the collection helpers they use.
@@ -117,7 +119,7 @@ Pushing a <code>v&lt;Version&gt;</code> Git tag starts CI. CI verifies the tag a
 - Typed callbacks through <code>Action</code> and <code>Func</code>, with lambda parameter and return-type validation.
 - Namespaces, <code>using</code> directives, and cross-file dependency resolution.
 - `check` and `build` check symbols in the source and its imports. The `map` command validates all included modules. Qualify ambiguous references with the namespace name.
-- Built-in Warcraft III API support and standard libraries for <code>Math</code>, <code>Strings</code>, <code>Color</code>, vectors, geometry, timers, groups, abilities, floating text, lightning, extended inventory, talents, RPG integration, effects, camera/audio settings, and the Frame API.
+- Built-in Warcraft III API support and standard libraries for <code>Math</code>, <code>BitFlags</code>, <code>Strings</code>, <code>Color</code>, vectors, geometry, timers, groups, abilities, floating text, lightning, extended inventory, talents, RPG integration, effects, camera/audio settings, and the Frame API.
 
 Lua is the only JASS# backend. vJASS/JASS generation and conditional compilation for those targets are not part of the language.
 

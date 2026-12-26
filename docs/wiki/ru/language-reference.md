@@ -58,6 +58,41 @@ string methodName = nameof(Unit.TakeDamage);
 string fieldName = nameof(unit.Life);
 ~~~
 
+## Методы расширения
+
+В 0.3.0 можно добавить операцию существующему типу. Объявите статический метод в обычном необобщённом классе и поставьте `this` перед типом первого параметра.
+
+~~~csharp
+namespace Movement
+{
+    using Math;
+    using BitFlags;
+
+    public class Permissions
+    {
+        public static bool CanAct(this int flags) => flags.HasAnyFlag(2 | 4);
+    }
+
+    public constexpr int Silenced = 7.WithoutFlags(4);
+    public bool CanFight(int flags) => flags.CanAct();
+    public float Angle(float degrees) => degrees.Clamp(0.0, 360.0).DegToRad();
+}
+~~~
+
+Вызовы `flags.CanAct()` и `Permissions.CanAct(flags)` дают один и тот же прямой вызов статической функции Lua. Получатель вычисляется ровно один раз. Компилятор не меняет метатаблицу получателя. В примере `Silenced` вычисляется при сборке и равен `3`.
+
+- В текущем пространстве имён методы доступны сразу. В другом файле подключите пространство имён расширений через `using`. Транзитивного импорта недостаточно.
+- Обычные методы, встроенные операции коллекций и методы Warcraft III имеют приоритет. Перегрузка выбирается по типу получателя и аргументам. Если два расширения одинаково подходят, укажите класс явно.
+- В `Math` доступны `Clamp`, `Lerp`, `DegToRad` и `RadToDeg`. Последние три поддерживают `constexpr`. В `BitFlags` все операции поддерживают `constexpr`.
+- В VS Code используйте сниппет `extmethod` внутри класса. Для вызова через точку подсказка сигнатуры пропускает первый параметр.
+
+Запуск [автономного примера](../../../samples/extensions/src/Effects.w3js) из корня репозитория
+
+~~~sh
+dotnet run --project src/JassSharp.Compiler -- map --project samples/extensions
+lua5.3 samples/extensions/run.lua
+~~~
+
 ## constexpr
 
 В ветке 0.3.0 `constexpr` работает в `headless` и `wc3`. У значения с этим модификатором результат должен быть известен при сборке. У функции модификатор разрешает вычислять вызовы заранее, если аргументы известны. Так одну формулу можно использовать для настройки карты и для параметров, полученных в игре.

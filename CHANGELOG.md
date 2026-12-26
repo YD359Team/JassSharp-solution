@@ -8,6 +8,8 @@ Versions follow Semantic Versioning.
 ## [Unreleased]
 
 ### Added
+- C#-style extension methods with static binding, overload resolution and single evaluation of the receiver. Math and BitFlags work in both build modes.
+- VS Code completion, signatures, project navigation and the extmethod snippet. The standard library extension catalog is generated from JASS# source during packaging.
 - Compile-time namespace and local `constexpr` values, pure functions and static methods. Dynamic calls remain available to Lua. The standard library folds constant `Math.Pi`, `DegToRad`, `RadToDeg` and `Lerp` calls.
 - VS Code highlighting, navigation and snippets for `constexpr`. The standalone rules sample covers time conversion, bit masks and angles.
 - Expand small `[Inline]` numeric expressions at compile time. Calls with side effects retain single evaluation, and discarding a result no longer returns from the caller.

@@ -180,3 +180,14 @@ test("extension help hides the receiver and respects imports in the generated li
     assert.deepEqual(angle.parameters, []);
     assert.equal(angle.ret, "float");
 });
+
+test("extension chains preserve nested arguments and numeric receivers", () => {
+    const { extensionChain, tokenize } = require("../out/symbolIndex");
+    assert.deepEqual(extensionChain("return degrees.Clamp(0.0, Max(360.0, cap)).Deg"),
+        {receiver: "degrees", methods: ["Clamp"]});
+    assert.deepEqual(extensionChain("obj.flags.WithFlags(1).WithoutFlags(2)."),
+        {receiver: "obj.flags", methods: ["WithFlags", "WithoutFlags"]});
+    assert.deepEqual(extensionChain("180.0.DegToRad()."), {receiver: "180.0", methods: ["DegToRad"]});
+    assert.deepEqual(tokenize("3.Exp() + 1e-2").map(t => t.text), ["3", ".", "Exp", "(", ")", "+", "1e-2"]);
+    assert.equal(extensionChain("return value."), undefined);
+});

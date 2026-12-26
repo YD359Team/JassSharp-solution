@@ -4,6 +4,8 @@ JASS# — статически проверяемый язык с C#-подоб�
 
 ## 0.3.0 в разработке
 
+[Методы расширения](language-reference.md#методы-расширения) · [constexpr](language-reference.md#constexpr)
+
 [События и наблюдаемые коллекции](events.md)
 
 [Лямбды и Lua-хост](language-reference.md)

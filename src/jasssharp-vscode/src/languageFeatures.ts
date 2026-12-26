@@ -1,5 +1,5 @@
 import { constructedType, createdType, specializeType } from "./genericTypes";
-import { tokenize, indexSource, localSignatures, visibleExtensions, ExtensionSignature } from "./symbolIndex";
+import { tokenize, indexSource, localSignatures, extensionChain, visibleExtensions, ExtensionSignature } from "./symbolIndex";
 import type { ProjectIndex } from "./symbolExplorer";
 import * as vscode from "vscode";
 import { execFile } from "child_process";
@@ -1240,6 +1240,22 @@ export function registerLanguageFeatures(context: vscode.ExtensionContext, symbo
         return visibleExtensions(source, type, [...project, ...library]);
     }
 
+    async function chainedType(document: vscode.TextDocument, text: string, offset: number,
+        chain: NonNullable<ReturnType<typeof extensionChain>>) {
+        let type = inferExpressionType(chain.receiver, text, offset);
+        for (const name of chain.methods) {
+            if (!type) return undefined;
+            const own: string | undefined = customMembersFor(text, type).find(m => m.name === name && m.kind === "Method")?.type ??
+                standardMembers(type).find(m => m.name === name && m.kind === "Method")?.ret;
+            if (own) { type = own; continue; }
+            const methods = await extensions(document, type);
+            const returns = new Set(methods.filter(m => m.name === name).map(m => m.ret));
+            if (returns.size !== 1) return undefined;
+            type = [...returns][0];
+        }
+        return type;
+    }
+
     const liveDiagnostics = vscode.languages.createDiagnosticCollection("jasssharp-live-types");
     context.subscriptions.push(liveDiagnostics);
     const refreshLiveDiagnostics = (document: vscode.TextDocument): void => {
@@ -1267,9 +1283,11 @@ export function registerLanguageFeatures(context: vscode.ExtensionContext, symbo
             const seen = new Set<string>();
 
             const hasObjectData = /\busing\s+Warcraft3\.ObjectData\b/.test(maskNonCode(fullText));
-            if (dotMatch) {
-                const receiver = dotMatch[1];
-                const receiverType = inferExpressionType(receiver, fullText, offset);
+            const chain = extensionChain(beforeCursor);
+            if (dotMatch || chain) {
+                const receiver = chain?.receiver ?? dotMatch![1];
+                const receiverType = chain ? await chainedType(document, fullText, offset, chain) :
+                    inferExpressionType(receiver, fullText, offset);
                 if (receiver === "ObjectData" && hasObjectData) {
                     for (const kind of objectKinds)
                         addCompletion(items, seen, kind, vscode.CompletionItemKind.Method,
@@ -1412,7 +1430,10 @@ export function registerLanguageFeatures(context: vscode.ExtensionContext, symbo
             const call = parseOpenCall(text, document.offsetAt(position));
             if (!call) return undefined;
 
-            const inferred = call.owner ? inferExpressionType(call.owner, text, call.start) : undefined;
+            const chain = extensionChain(text.slice(text.lastIndexOf("\n", call.start) + 1, call.start));
+            if (chain) call.owner = chain.receiver;
+            const inferred = chain ? await chainedType(document, text, call.start, chain) :
+                call.owner ? inferExpressionType(call.owner, text, call.start) : undefined;
             const ownerType = inferred ?? call.owner;
             const source = indexSource(document.uri.toString(), text);
             if (source) {
