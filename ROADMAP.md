@@ -30,7 +30,8 @@ The [sensor example](samples/telemetry/src/Telemetry.w3js) accepts ordinary Lua 
 - [x] Emit collection helpers only when needed and share them across namespaces in each Lua script.
 - [x] Support [object initializers](samples/initializers/src/Heroes.w3js) with ordered writes and single evaluation of each expression.
 - [x] Complete project and library modules after `using` and suggest writable project members in object initializers.
-- [ ] Support collection initializers with single evaluation of each expression.
+- [x] Support [collection initializers](samples/collections/src/Loadout.w3js) with single evaluation of each expression.
+- [x] Infer constructor targets for `new()` and `new(args)` in typed contexts, including collection elements.
 - [ ] Design typed Lua imports and exports with explicit naming. Test integration with an existing host module.
 - [ ] Evaluate multiple return values, destructuring and null-safe access. Cover false, nil and single evaluation of side effects.
 

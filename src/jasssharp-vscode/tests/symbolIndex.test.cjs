@@ -275,3 +275,34 @@ test("initializer completion permits private setters in their declaring class", 
     const context = initializerContext(source, text.length);
     assert.deepEqual(initializerMembers(source, hierarchy([source]), context).map(m => m.name), ["Id"]);
 });
+
+test("target-typed new uses the visible declaration, assignment or return type", () => {
+    const { targetNewType, initializerContext, initializerMembers, localSignatures } = require("../out/symbolIndex");
+    const model = "class Gear { public int Power { get; set; } public Gear(int level) {} }";
+    for (const body of [
+        "void F() { Gear item = new(1) { ",
+        "void F(Gear item) { item = new(1) { ",
+        "Gear F() { return new(1) { ",
+        "Gear F() => new(1) { "
+    ]) {
+        const text = "namespace Demo { " + model + body;
+        const src = indexSource("demo", text + " Power = 5 }; } }");
+        const open = text.indexOf("new(") + 3;
+        const type = targetNewType(src, open);
+        assert.equal(type, "Gear", body);
+        const signatures = localSignatures(src, open, "new", type, "new");
+        assert.deepEqual(signatures[0].parameters.map(p => p.name), ["level"]);
+        const init = initializerContext(src, text.length);
+        assert.deepEqual(initializerMembers(src, hierarchy([src]), init).map(p => p.name), ["Power"]);
+    }
+});
+
+test("collection initializers retain normal expression completion and var provides no target", () => {
+    const { initializerContext, targetNewType } = require("../out/symbolIndex");
+    for (const line of ["List<int> values = new() { ", "var values = new List<int> { ", "var item = new() { "]) {
+        const text = "namespace Demo { void Run() { " + line;
+        const src = indexSource("demo", text + " }; } }");
+        assert.equal(initializerContext(src, text.length), undefined);
+        if (line.startsWith("var item")) assert.equal(targetNewType(src, text.indexOf("new(") + 3), undefined);
+    }
+});

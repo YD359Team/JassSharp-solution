@@ -24,7 +24,7 @@ Named delegates and method groups are supported. See [supported callback scenari
 | Functions as values | Action, Func, delegates, lambdas | Inferring the delegate type itself |
 | Varargs (...) | No syntax | params T[] or a dedicated vararg parameter with constraints |
 | Multiple return values | Not supported | Tuple/record or restricted multi-return |
-| Table constructors | No general literal | Array and dictionary initializers |
+| Table constructors | Typed collection initializers | Arbitrary Lua table literals |
 | local function | No nested function declarations | Local functions with lexical scope |
 | pairs/ipairs | foreach supports arrays, groups, and standard collections | A foreach protocol for user-defined types (if generics/interfaces are added) |
 | pcall/xpcall | No language-level try/catch | try/catch/finally with defined Lua-error semantics |
@@ -38,21 +38,9 @@ Named delegates and method groups are supported. See [supported callback scenari
 
 Define overload selection and ambiguity diagnostics when more than one callback signature might apply.
 
-### P1 — initializers and data ergonomics
+### P1 — collection initializers in 0.3.0
 
-Dictionary foreach is already implemented. The next natural collection feature is compact initializers:
-
-~~~csharp
-int[] levels = { 1, 2, 3 };
-
-Dictionary<int, string> names =
-{
-    { 0, "Human" },
-    { 1, "Orc" }
-};
-~~~
-
-The syntax must be aligned across the parser, type checker, and Lua code generator. Duplicate-key and null behavior must be defined separately.
+[Collection initializers](language-reference.md#collection-initializers) are implemented. Dictionary entries support checked additions and indexer writes.
 
 ### P2 — local functions, varargs, and expression ergonomics
 

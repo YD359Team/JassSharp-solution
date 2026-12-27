@@ -495,6 +495,34 @@ export function moduleCompletions(context: NonNullable<ReturnType<typeof usingCo
     return result;
 }
 
+// Only infer a constructor when its target is visible in the current source.
+// Keep untyped locals and ambiguous calls unresolved while the user is typing.
+export function targetNewType(source: Source, offset: number): string | undefined {
+    const { tokens, root } = source;
+    let i = tokens.length - 1;
+    while (i >= 0 && tokens[i].start >= offset) i--;
+    if (tokens[i]?.text !== "new") return undefined;
+    const at = (j: number) => tokens[j]?.text;
+    const start = tokens[i].start;
+    const top = root.children.find(n => n.start <= start && start <= n.end);
+    const fn = top?.kind === "class" || top?.kind === "struct" ?
+        top.children.find(n => n.start <= start && start <= n.end) : top;
+    if (!fn) return undefined;
+    if (at(i - 1) === "=" && tokens[i - 2]?.kind === "identifier" && at(i - 3) !== ".") {
+        const local = fn.children.filter(v => (v.kind === "local" || v.kind === "parameter") &&
+            v.name === at(i - 2) && v.scopeStart! <= start && start < v.scopeEnd!).pop();
+        if (local && local.detail !== "var") return local.detail;
+    }
+    if ((fn.kind === "function" || fn.kind === "method") &&
+        (at(i - 1) === "return" || at(i - 2) === "=" && at(i - 1) === ">" && at(i - 3) === ")")) {
+        const result = fn.detail.split(" · ")[1]?.split(" ").pop();
+        if (result && result !== "void") return result;
+    }
+    return undefined;
+}
+
+const collectionNames = new Set(["List", "Queue", "Stack", "Dictionary", "ObservableCollection"]);
+
 // Inspect the nearest open initializer, skipping nested constructors, calls and
 // lambdas. The closing brace is often missing while the user is still typing.
 export function initializerContext(source: Source, offset: number) {
@@ -526,6 +554,13 @@ export function initializerContext(source: Source, offset: number) {
         }
     }
     skipPair(")", "(");
+    if (at(i) === "new") {
+        const target = targetNewType(source, tokens[i].end);
+        if (!target || target.endsWith("[]")) return undefined;
+        const name = target.split("<")[0];
+        if (collectionNames.has(name)) return undefined;
+        return { name, assigned, offset };
+    }
     skipPair(">", "<");
     if (tokens[i]?.kind !== "identifier") return undefined;
     let name = at(i);
@@ -533,7 +568,8 @@ export function initializerContext(source: Source, offset: number) {
         i -= 2;
         name = at(i) + "." + name;
     }
-    if (at(i - 1) !== "new") return undefined;
+    if (at(i - 1) !== "new" || collectionNames.has(name))
+        return undefined;
     return { name, assigned, offset };
 }
 

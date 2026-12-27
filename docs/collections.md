@@ -10,6 +10,24 @@ JASS# provides generic collection types on the Lua backend:
 
 Type arguments are preserved by the parser and checked by the semantic analyzer. A value of the wrong element/key/value type is rejected at compile time when its type is known.
 
+## Initializers in 0.3.0
+
+~~~csharp
+int[] levels = { 1, 2, 3 };
+List<Gear> items = new() { new("Bow") { Power = 8 }, new("Knife") { Power = 3 } };
+Queue<int> turns = new() { 2, 4, 6 };
+Stack<int> undo = { 1, 3, 5 };
+ObservableCollection<int> history = new() { turns.Dequeue(), undo.Pop() };
+Dictionary<string, int> bonuses = new()
+{
+    { "speed", 2 },
+    ["speed"] = 5,
+    ["range"] = 1
+};
+~~~
+
+See the [language reference](wiki/en/language-reference.md#collection-initializers) for evaluation order and the [loadout sample](../samples/collections/src/Loadout.w3js) for a complete program. Dictionary pairs call `Add`, while indexer entries can replace a previous value or store `null`.
+
 ## List<T>
 
 ```csharp

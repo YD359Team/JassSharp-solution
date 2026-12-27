@@ -16,6 +16,13 @@ The repository contains a .NET 11 compiler/CLI and a Visual Studio Code extensio
 
 ## 0.3.0 preview
 
+[Collection initializers and target-typed `new()`](samples/collections/src/Loadout.w3js) work in `wc3` and `headless`. The compiler infers the type of each item from `List<Gear>`.
+
+~~~csharp
+List<Gear> items = new() { new("Bow") { Power = 8 }, new("Knife") { Power = 3 } };
+Dictionary<string, int> bonuses = { ["speed"] = 5, ["range"] = 1 };
+~~~
+
 [Object initializers](samples/initializers/src/Heroes.w3js) assign properties after construction. In `new Hero(7) { Name = "Scout", MaxHealth = 120, Health = 150 }`, the `Health` setter sees the new limit and stores `120`.
 
 In VS Code, type `using ` or `using Warcraft3.` to choose a module. IntelliSense also suggests writable fields and properties in project class initializers. Press **Ctrl+Space** to open the list manually.

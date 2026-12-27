@@ -1857,6 +1857,7 @@ public sealed partial class Codegen
     private string EmitIndex(IndexExpr ix)
     {
         var obj = EmitExpr(ix.Object);
+        if (obj == "{}") obj = "({})";
         var t = RecvType(ix.Object);
 
         // string
@@ -1884,7 +1885,7 @@ public sealed partial class Codegen
         // An inline initializer may have side effects. Never emit it twice for ^n.
         if (ix.Object is NewExpr && ix.Index is FromEndExpr reverseIndex)
         {
-            string access = "(function(t, n) return t[#t - n + 1] end)(" + obj + ", " + EmitExpr(reverseIndex.Inner) + ")";
+            string access = $"{Runtime.Require("__collection_from_end")}({obj}, {EmitExpr(reverseIndex.Inner)})";
             return t is not null && IsGenericType(t, "List") ? $"{Runtime.Require("__collection_load")}({access})" : access;
         }
 

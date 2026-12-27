@@ -67,6 +67,8 @@ The extension builds the standard module catalog from library sources during pac
 
 In an [object initializer](language-reference.md#object-initializers), press **Ctrl+Space** after `{` or a comma. For project classes, including imported classes, the list accounts for inherited members, setter visibility and earlier assignments. Choosing a member inserts `=` when needed.
 
+When you type `new(`, the extension looks for constructor signatures in the current file. For `Gear gear = new() { }`, local assignments and `return new() { }`, it uses the declared type for member completion.
+
 ### Symbol explorer
 
 1. Open a .w3js file and expand **JASS# Symbols** in Explorer or run **JASS#: Show Symbols** in the Command Palette.

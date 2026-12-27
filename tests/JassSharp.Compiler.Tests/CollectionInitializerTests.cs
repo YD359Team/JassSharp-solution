@@ -67,6 +67,18 @@ public sealed class CollectionInitializerTests
     }
 
     [Fact]
+    public void IndexingTemporaryCollectionsFromEndSharesOneHelper()
+    {
+        var lua = Compile("""
+            int A(Func<int> roll) => new List<int> { roll(), roll() }[^1];
+            int B(Func<int> roll) => new int[] { roll(), roll() }[^2];
+            """);
+        Assert.Equal(1, lua.Split("local function __collection_from_end(").Length - 1);
+        Assert.Equal(4, lua.Split("roll()").Length - 1);
+        Assert.DoesNotContain("(function(", lua);
+    }
+
+    [Fact]
     public void DictionaryAddAndIndexerWritesRemainDistinct()
     {
         var lua = Compile("""

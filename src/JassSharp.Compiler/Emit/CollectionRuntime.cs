@@ -35,6 +35,13 @@ internal sealed class CollectionRuntime
                     end
                     """);
                 break;
+            case "__collection_from_end":
+                _pending.Add("""
+                    local function __collection_from_end(items, offset)
+                        return items[#items - offset + 1]
+                    end
+                    """);
+                break;
             case "__list_remove":
                 Require("__collection_store");
                 _pending.Add("""

@@ -8,6 +8,8 @@ Versions follow Semantic Versioning.
 ## [Unreleased]
 
 ### Added
+- Target-typed `new()` and `new(args)` in typed declarations, assignments, returns, arguments and initializers. VS Code infers local constructor signatures and writable members from simple typed contexts.
+- Collection initializers for arrays, List, Queue, Stack, ObservableCollection and Dictionary. Plain sequences use Lua table literals. Dictionary pair entries reject duplicate keys and indexer entries allow replacement.
 - Object initializers for writable instance fields and properties. Constructor arguments and member expressions execute once in source order. The standalone Heroes sample exercises nested objects, custom setters and callbacks.
 - IntelliSense for `using` directives with project namespaces, built-in modules and dotted paths. Object initializers offer writable members of project classes.
 - Conditional `constexpr` functions with early returns and compile-time support for `Math.Min`, `Max`, `Clamp`, `Abs` and `InverseLerp`. All branches are checked for purity. Only the selected branch is evaluated.

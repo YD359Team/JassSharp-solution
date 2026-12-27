@@ -1,5 +1,5 @@
 import { constructedType, createdType, specializeType } from "./genericTypes";
-import { initializerContext, initializerMembers, usingContext, moduleCompletions, moduleCatalog, ModuleInfo, tokenize, indexSource, localSignatures, extensionChain, visibleExtensions, ExtensionSignature } from "./symbolIndex";
+import { targetNewType, initializerContext, initializerMembers, usingContext, moduleCompletions, moduleCatalog, ModuleInfo, tokenize, indexSource, localSignatures, extensionChain, visibleExtensions, ExtensionSignature } from "./symbolIndex";
 import type { ProjectIndex } from "./symbolExplorer";
 import * as vscode from "vscode";
 import { execFile } from "child_process";
@@ -1202,7 +1202,8 @@ function parameterNames(parameters: string[]): string[] {
 }
 
 function parseOpenCall(text: string, offset: number): { name: string; owner?: string; creation?: string; argumentIndex: number; start: number } | undefined {
-    const stack: Array<{ start: number; commas: number }> = [];
+    const stack: Array<{ start: number; commas: number; depth: number }> = [];
+    let depth = 0;
     let state: "normal" | "string" | "char" | "lineComment" | "blockComment" = "normal";
     let escaped = false;
 
@@ -1220,9 +1221,12 @@ function parseOpenCall(text: string, offset: number): { name: string; owner?: st
         if (ch === "/" && next === "*") { state = "blockComment"; i++; continue; }
         if (ch === '"') { state = "string"; continue; }
         if (ch === "'") { state = "char"; continue; }
-        if (ch === "(") stack.push({ start: i, commas: 0 });
+        if (ch === "(") stack.push({ start: i, commas: 0, depth });
         else if (ch === ")") stack.pop();
-        else if (ch === "," && stack.length) stack[stack.length - 1].commas++;
+        else if (ch === "{" || ch === "[") depth++;
+        else if (ch === "}" || ch === "]") depth--;
+        else if (ch === "," && stack.length && stack[stack.length - 1].depth === depth)
+            stack[stack.length - 1].commas++;
     }
 
     const open = stack[stack.length - 1];
@@ -1496,6 +1500,10 @@ export function registerLanguageFeatures(context: vscode.ExtensionContext, symbo
             const ownerType = inferred ?? call.owner;
             const source = indexSource(document.uri.toString(), text);
             if (source) {
+                if (call.name === "new" && !call.owner) {
+                    call.creation = targetNewType(source, call.start);
+                    if (!call.creation) return undefined;
+                }
                 const { name, args } = constructedType(call.creation ?? ownerType ?? "");
                 const candidates = localSignatures(source, call.start, call.name, name,
                     call.creation ? "new" : !call.owner ? "implicit" : inferred ? "instance" : "static");

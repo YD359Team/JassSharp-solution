@@ -16,6 +16,13 @@ JASS# — язык с C#-подобным синтаксисом для разр
 
 ## 0.3.0 в разработке
 
+[Инициализаторы коллекций и короткий `new()`](samples/collections/src/Loadout.w3js) работают в `wc3` и `headless`. Тип каждого предмета следует из `List<Gear>`.
+
+~~~csharp
+List<Gear> items = new() { new("Bow") { Power = 8 }, new("Knife") { Power = 3 } };
+Dictionary<string, int> bonuses = { ["speed"] = 5, ["range"] = 1 };
+~~~
+
 [Инициализаторы объектов](samples/initializers/src/Heroes.w3js) позволяют заполнить свойства сразу после конструктора, например `new Hero(7) { Name = "Scout", MaxHealth = 120, Health = 150 }`. Сеттер `Health` уже видит заданный предел и сохраняет `120`.
 
 В VS Code наберите `using ` или `using Warcraft3.` для выбора модуля. Внутри инициализатора класса проекта IntelliSense предлагает доступные для записи поля и свойства. Список можно вызвать вручную клавишами **Ctrl+Space**.

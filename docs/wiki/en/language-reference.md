@@ -314,7 +314,7 @@ The constructor `Hero(7)` runs first. Each expression is evaluated once and assi
 
 For a parameterless constructor, use `new Weapon()` or omit the parentheses before the initializer. A trailing comma is optional. Initializers can be nested, passed as arguments or returned from functions.
 
-The compiler checks types and write access, including inherited properties. Duplicate names, events, static fields and properties without setters are rejected. Only the declaring class can write a property with `private set`. Collection element initializers are currently unsupported.
+The compiler checks types and write access, including inherited properties. Duplicate names, events, static fields and properties without setters are rejected. Only the declaring class can write a property with `private set`.
 
 ## Destructors
 
@@ -345,6 +345,35 @@ for (int i = 0; i < 10; i++)
 ~~~
 
 The foreach construct supports arrays, Warcraft group values, List<T>, ObservableCollection<T>, Queue<T>, Stack<T>, and Dictionary<TKey, TValue>. For a Dictionary, var infers KeyValuePair<TKey, TValue>; the pair exposes read-only Key and Value properties. Dictionary iteration uses Lua pairs(), so element order is not guaranteed.
+
+## Target-typed new()
+
+Omit the type after `new` when the surrounding expression supplies it. For example, `Gear bow = new("Bow") { Power = 8 };` calls the `Gear(string)` constructor. This works in assignments, returns, call arguments, properties and collection elements. The compiler resolves the type at build time.
+
+In `var bow = new();` neither side supplies a type. Specify it on the left or after `new`. If several overloads accept different possible construction targets, write the type explicitly after `new`.
+
+## Collection initializers
+
+The [loadout example](../../../samples/collections/src/Loadout.w3js) defines a `Gear` class that accepts an item name. The following declarations belong inside a function.
+
+~~~csharp
+int[] levels = { 1, 2, 3 };
+List<Gear> items = new() { new("Bow") { Power = 8 }, new("Knife") { Power = 3 } };
+Queue<int> turns = new() { 2, 4, 6 };
+Stack<int> undo = { 1, 3, 5 };
+ObservableCollection<int> history = new() { turns.Dequeue(), undo.Pop() };
+Dictionary<string, int> bonuses = new()
+{
+    { "speed", 2 },
+    ["speed"] = 5,
+    ["range"] = 1
+};
+~~~
+
+- A typed local collection declaration can use braces directly after `=`. With `var`, spell out the type, as in `var levels = new int[] { 1, 2, 3 };`.
+- Elements are evaluated once in source order. A queue uses `Enqueue`, a stack uses `Push` and an observable collection uses `Add`. In this example, `history` contains `2` and `5`.
+- A dictionary entry `{ key, value }` uses `Add`. Duplicate keys raise a runtime error. An entry `[key] = value` inserts or replaces the value. The dictionary ends up with two keys and `bonuses["speed"]` equals `5`.
+- Keys cannot be `null`. Use an indexer entry to store a null dictionary value. For sequences with null slots, use `List<T>`. Raw arrays rely on Lua's length operator, which is unreliable for sparse tables.
 
 ## Collections
 
