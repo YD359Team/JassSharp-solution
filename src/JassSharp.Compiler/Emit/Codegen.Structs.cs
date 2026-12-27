@@ -57,7 +57,7 @@ public sealed partial class Codegen
         // Reserve room for later declarations and Lua's implicit loop locals.
         if (_locals.Count + fields.Count + statements.Count - start > 180) return false;
         if (variable.Type != "var" && ResolveQualifiedTypeIdentity(variable.Type, _namespaceName) !=
-            ResolveQualifiedTypeIdentity(creation.Type, _namespaceName)) return false;
+            ResolveQualifiedTypeIdentity(_unit.CreationType(creation), _namespaceName)) return false;
         var reads = new List<MemberExpr>();
         const string prefix = "__jasssharp_component_";
         bool Safe(Expr expression)
@@ -76,7 +76,9 @@ public sealed partial class Codegen
                 case CallExpr { Callee: MemberExpr { Object: NameExpr owner } } when owner.Name == variable.Name:
                     return false;
                 case CallExpr c: return Safe(c.Callee) && c.Args.All(Safe);
-                case NewExpr n: return n.Args.All(Safe) && n.Initializers.All(m => Safe(m.Value));
+                case NewExpr n:
+                    return n.Args.All(Safe) && n.Initializers.All(m => Safe(m.Value)) &&
+                        n.Elements.All(e => (e.Key is null || Safe(e.Key)) && Safe(e.Value));
                 case IndexExpr ix: return Safe(ix.Object) && Safe(ix.Index);
                 default: return false;
             }
@@ -102,7 +104,7 @@ public sealed partial class Codegen
         if (names.Any(_locals.ContainsKey)) return false;
         string arguments = string.Join(", ", creation.Args.Select(EmitExpr));
         Line($"local {string.Join(", ", names)} = {arguments}");
-        _locals[variable.Name] = ResolveQualifiedTypeIdentity(creation.Type, _namespaceName);
+        _locals[variable.Name] = ResolveQualifiedTypeIdentity(_unit.CreationType(creation), _namespaceName);
         // Include generated names in the budget for subsequent replacements.
         foreach (var name in names) _locals[name] = "?";
         foreach (var read in reads) _scalarReads[read] = names[fields[read.Name]];

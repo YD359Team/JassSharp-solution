@@ -713,7 +713,13 @@ public sealed class Parser(List<Token> tokens)
             string typeName = ParseTypeName();
             var id = Eat(TokKind.Id).Text;
             Expr? init = null;
-            if (Accept("=")) init = ParseExpr();
+            if (Accept("="))
+            {
+                if (Check("{") && (typeName.EndsWith("[]", StringComparison.Ordinal) ||
+                    GenericTypes.Definition(typeName) is "List" or "ObservableCollection" or "Queue" or "Stack" or "Dictionary"))
+                    init = ParseInitializer(new NewExpr(typeName, [], Peek.Line, Peek.Col));
+                else init = ParseExpr();
+            }
             else if (constexpr) throw new ParseException("constexpr требует инициализатор", typeTok.Line, typeTok.Col);
             Accept(";");
             return new VarStmt(typeName, id, init, typeTok.Line, typeTok.Col) { IsConstexpr = constexpr };
@@ -1112,29 +1118,13 @@ public sealed class Parser(List<Token> tokens)
         if (CheckId("new")) 
         { 
             var newTok = Eat(TokKind.Id);
-            string type = ParseTypeName();
-            if (type.EndsWith("[]", StringComparison.Ordinal) && !Check("("))
-                return new NewExpr(type, [], newTok.Line, newTok.Col);
-
+            string type = Check("(") ? "" : ParseTypeName();
             List<Expr> args = [];
-            if (!Check("{"))
-            {
-                Expect("(");
-                args = ParseArguments();
-            }
+            if (Accept("(")) args = ParseArguments();
+            else if (!Check("{") && !type.EndsWith("[]", StringComparison.Ordinal))
+                throw new ParseException("ожидалось «(» или «{»", Peek.Line, Peek.Col);
             var creation = new NewExpr(type, args, newTok.Line, newTok.Col);
-            if (!Accept("{")) return creation;
-
-            var members = new List<MemberInitializer>();
-            while (!Check("}"))
-            {
-                var member = Eat(TokKind.Id);
-                Expect("=");
-                members.Add(new MemberInitializer(member.Text, ParseExpr(), member.Line, member.Col));
-                if (!Accept(",")) break;
-            }
-            Expect("}");
-            return creation with { Initializers = members };
+            return Check("{") ? ParseInitializer(creation) : creation;
         }
         if (CheckId("this")) { var t = Eat(TokKind.Id); return new ThisExpr(t.Line, t.Col); }
         if (CheckId("true")) { var t = Eat(TokKind.Id); return new BoolExpr(true, t.Line, t.Col); }
@@ -1142,6 +1132,43 @@ public sealed class Parser(List<Token> tokens)
         if (CheckId("null")) { var t = Eat(TokKind.Id); return new NullExpr(t.Line, t.Col); }
         var tok = tokens[_i++]; return tok.Kind switch { TokKind.Id => new NameExpr(tok.Text, tok.Line, tok.Col), TokKind.Num => new NumExpr(tok.Text, tok.Line, tok.Col), TokKind.Str => new StrExpr(tok.Text, tok.Line, tok.Col), TokKind.Raw => new RawExpr(tok.Text, tok.Line, tok.Col), _ => throw new ParseException($"неожиданный токен {tok.Text}", tok.Line, tok.Col), };
     }
+    private NewExpr ParseInitializer(NewExpr creation)
+    {
+        Expect("{");
+        var members = new List<MemberInitializer>();
+        var elements = new List<ElementInitializer>();
+        while (!Check("}"))
+        {
+            bool member = Peek.Kind == TokKind.Id && tokens[_i + 1] is { Kind: TokKind.Sym, Text: "=" };
+            if (member ? elements.Count != 0 : members.Count != 0)
+                throw new ParseException("нельзя смешивать свойства и элементы коллекции", Peek.Line, Peek.Col);
+            if (member)
+            {
+                var name = Eat(TokKind.Id);
+                Expect("=");
+                members.Add(new MemberInitializer(name.Text, ParseExpr(), name.Line, name.Col));
+            }
+            else if (Accept("["))
+            {
+                var key = ParseExpr();
+                Expect("]");
+                Expect("=");
+                elements.Add(new ElementInitializer(ParseExpr(), key, IsIndexer: true));
+            }
+            else if (Accept("{"))
+            {
+                var key = ParseExpr();
+                Expect(",");
+                elements.Add(new ElementInitializer(ParseExpr(), key));
+                Expect("}");
+            }
+            else elements.Add(new ElementInitializer(ParseExpr()));
+            if (!Accept(",")) break;
+        }
+        Expect("}");
+        return creation with { Initializers = members, Elements = elements };
+    }
+
     private void SkipVis() { while (CheckId("public") || CheckId("private")) Eat(TokKind.Id); }
     private bool CheckId(string id) => Peek.Kind == TokKind.Id && Peek.Text == id;
     private bool Check(string sym) => Peek.Kind == TokKind.Sym && Peek.Text == sym;

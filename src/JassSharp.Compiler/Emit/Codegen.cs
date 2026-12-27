@@ -554,7 +554,7 @@ public sealed partial class Codegen
                     var inferredType = v.Type == "var" && v.Init is not null
                         ? InferType(v.Init) ?? throw new InvalidOperationException($"Не удалось вывести тип переменной {v.Name}")
                         : v.Type;
-                    if (v.Init is NewExpr { Initializers.Count: > 0 } initialized && !v.IsConstexpr)
+                    if (v.Init is NewExpr initialized && NeedsWrites(initialized) && !v.IsConstexpr)
                     {
                         EmitInitializedLocal(initialized, v.Name);
                         _locals[v.Name] = ResolveQualifiedTypeIdentity(inferredType, _namespaceName);
@@ -594,7 +594,7 @@ public sealed partial class Codegen
                         Line(ex.StartsWith('(') ? ";" + ex : ex);
                     }
                     break;
-                case ReturnStmt { Expr: NewExpr { Initializers.Count: > 0 } returned }:
+                case ReturnStmt { Expr: NewExpr returned } when NeedsWrites(returned):
                     EmitInitializedLocal(returned, null);
                     break;
                 case ReturnStmt r:
@@ -959,7 +959,7 @@ public sealed partial class Codegen
         NameExpr n when _locals.TryGetValue(n.Name, out var t) => t,
         NameExpr n when CurrentFieldType(n.Name) is { } fieldType => fieldType,
         ThisExpr => _classIdentity,
-        NewExpr n => ResolveQualifiedTypeIdentity(n.Type, _namespaceName),
+        NewExpr n => ResolveQualifiedTypeIdentity(_unit.CreationType(n), _namespaceName),
         NumExpr n => IsFloatingLiteral(n.Text) ? "float" : "int",
         StrExpr => "string",
         InterpolatedExpr => "string",
@@ -1315,18 +1315,7 @@ public sealed partial class Codegen
 
         IndexExpr ix => EmitIndex(ix),
 
-        NewExpr n when n.Type.EndsWith("[]", StringComparison.Ordinal) => "{}",
-
-        NewExpr n when IsGenericType(n.Type, "ObservableCollection") => EmitObservable(),
-        NewExpr n when IsGenericType(n.Type, "List") => "{}",
-        NewExpr n when IsGenericType(n.Type, "Queue") => $"{Runtime.Require("__queue_new")}()",
-        NewExpr n when IsGenericType(n.Type, "Stack") => $"{Runtime.Require("__stack_new")}()",
-        NewExpr n when IsGenericType(n.Type, "Dictionary") => $"{Runtime.Require("__dictionary_new")}()",
-
-        NewExpr n when NativeTable.Constructors.TryGetValue(n.Type, out var ctor) =>
-            $"{ctor}({string.Join(", ", n.Args.Select(EmitExpr))})",
-
-        NewExpr n => n.Initializers.Count == 0 ? EmitConstruction(n) : EmitInitializedExpression(n),
+        NewExpr n => NeedsWrites(n) ? EmitInitializedExpression(n) : EmitConstruction(n),
 
         MemberExpr m when _scalarReads.TryGetValue(m, out var scalar) => scalar,
         MemberExpr m => EmitMember(m),
@@ -1344,24 +1333,70 @@ public sealed partial class Codegen
         _ => throw new NotSupportedException("nameof target must be an identifier or member access")
     };
 
-    private string EmitConstruction(NewExpr creation) =>
-        $"{ResolveQualifiedClassLuaName(creation.Type)}.{_unit.Targets.GetValueOrDefault(creation)?.LuaName ?? "new"}({string.Join(", ", creation.Args.Select(EmitExpr))})";
+    private bool NeedsWrites(NewExpr creation)
+    {
+        if (!creation.HasInitializer) return false;
+        string type = _unit.CreationType(creation);
+        return !type.EndsWith("[]", StringComparison.Ordinal) && !IsGenericType(type, "List");
+    }
+
+    private string EmitConstruction(NewExpr creation)
+    {
+        string type = _unit.CreationType(creation);
+        if (type.Length == 0)
+            throw new InvalidOperationException("Unbound new(). Run Checker.Check before emitting Lua.");
+        bool list = IsGenericType(type, "List");
+        if (list || type.EndsWith("[]", StringComparison.Ordinal))
+        {
+            if (creation.Elements.Count == 0) return "{}";
+            // A Lua call in the last position can produce multiple values.
+            // Force a single result and preserve null slots in Lists.
+            string Item(ElementInitializer item)
+            {
+                string value = EmitExpr(item.Value);
+                if (item.Value is NumExpr or BoolExpr or StrExpr or RawExpr) return value;
+                return list ? $"{Runtime.Require("__collection_store")}({value})" : $"({value})";
+            }
+            return "({" + string.Join(", ", creation.Elements.Select(Item)) + "})";
+        }
+        if (IsGenericType(type, "ObservableCollection")) return EmitObservable();
+        if (IsGenericType(type, "Queue")) return $"{Runtime.Require("__queue_new")}()";
+        if (IsGenericType(type, "Stack")) return $"{Runtime.Require("__stack_new")}()";
+        if (IsGenericType(type, "Dictionary")) return $"{Runtime.Require("__dictionary_new")}()";
+        string args = string.Join(", ", creation.Args.Select(EmitExpr));
+        if (NativeTable.Constructors.TryGetValue(type, out var ctor)) return $"{ctor}({args})";
+        return $"{ResolveQualifiedClassLuaName(type)}.{_unit.Targets.GetValueOrDefault(creation)?.LuaName ?? "new"}({args})";
+    }
 
     // Keep the new object private until all writes complete. Choose a temporary
     // that cannot capture an outer reference, including one inside a lambda.
     private (string Target, string[] Writes) InitializerWrites(NewExpr creation, string? local)
     {
         var values = creation.Initializers.Select(m => EmitExpr(m.Value)).ToArray();
+        var elements = creation.Elements.Select(e => (
+            Key: e.Key is null ? null : EmitExpr(e.Key), Value: EmitExpr(e.Value), e.IsIndexer)).ToArray();
+        var expressions = values.Concat(elements.SelectMany(e => new[] { e.Key ?? "", e.Value }));
         bool Captures(string name) => _locals.ContainsKey(name) ||
-            values.Any(value => System.Text.RegularExpressions.Regex.IsMatch(value, $@"\b{System.Text.RegularExpressions.Regex.Escape(name)}\b"));
+            expressions.Any(value => System.Text.RegularExpressions.Regex.IsMatch(value, $@"\b{System.Text.RegularExpressions.Regex.Escape(name)}\b"));
         string target = local ?? "__jasssharp_init";
         if (Captures(target))
         {
             target = "__jasssharp_init";
             while (Captures(target)) target += "_";
         }
-        var writes = creation.Initializers.Select((m, i) => $"{target}.{m.Name} = {values[i]}").ToArray();
-        return (target, writes);
+        var writes = creation.Initializers.Select((m, i) => $"{target}.{m.Name} = {values[i]}").ToList();
+        foreach (var element in elements)
+        {
+            writes.Add(Definition(_unit.CreationType(creation)) switch
+            {
+                "ObservableCollection" => $"{target}:Add({element.Value})",
+                "Queue" => $"{Runtime.Require("__queue_enqueue")}({target}, {element.Value})",
+                "Stack" => $"{Runtime.Require("__stack_push")}({target}, {element.Value})",
+                "Dictionary" => $"{Runtime.Require(element.IsIndexer ? "__dictionary_set" : "__dictionary_add")}({target}, {element.Key}, {element.Value})",
+                _ => throw new InvalidOperationException("Unexpected collection initializer")
+            });
+        }
+        return (target, writes.ToArray());
     }
 
     private void EmitInitializedLocal(NewExpr creation, string? local)
@@ -1799,7 +1834,7 @@ public sealed partial class Codegen
         ThisExpr => _classIdentity,
         NameExpr n when _locals.TryGetValue(n.Name, out var t) => t,
         NameExpr n when CurrentFieldType(n.Name) is { } fieldType => fieldType,
-        NewExpr n => ResolveQualifiedTypeIdentity(n.Type, _namespaceName),
+        NewExpr n => ResolveQualifiedTypeIdentity(_unit.CreationType(n), _namespaceName),
         BinaryExpr b => InferBinaryType(b),
         UnaryExpr u => FindOperator(InferType(u.Inner), null, u.Op, [u.Inner]) is { } overload
             ? ResolveQualifiedTypeIdentity(overload.Method.ReturnType, _methodNamespaces.GetValueOrDefault(overload.Method))
@@ -1844,6 +1879,13 @@ public sealed partial class Codegen
         {
             var key = EmitExpr(ix.Index);
             return $"{Runtime.Require("__collection_load")}({obj}._items[{key}])";
+        }
+
+        // An inline initializer may have side effects. Never emit it twice for ^n.
+        if (ix.Object is NewExpr && ix.Index is FromEndExpr reverseIndex)
+        {
+            string access = "(function(t, n) return t[#t - n + 1] end)(" + obj + ", " + EmitExpr(reverseIndex.Inner) + ")";
+            return t is not null && IsGenericType(t, "List") ? $"{Runtime.Require("__collection_load")}({access})" : access;
         }
 
         // List uses a sentinel so null elements remain representable in Lua tables.

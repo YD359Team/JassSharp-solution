@@ -106,7 +106,11 @@ public static partial class Checker
                 for (int j = 0; j < types.Count; j++)
                 {
                     string expected = ResolveQualifiedUserType(method.Params[j].Type, ns);
-                    if (args?[j] is LambdaExpr lambda)
+                    if (args?[j] is NewExpr { Type.Length: 0 } creation)
+                    {
+                        if (!CanTargetNew(expected, creation)) { valid = false; break; }
+                    }
+                    else if (args?[j] is LambdaExpr lambda)
                     {
                         if (!TryGetCallableSignature(expected, out var parameters, out _) ||
                             parameters.Count != lambda.Params.Count ||
@@ -133,7 +137,7 @@ public static partial class Checker
         {
             // Bind nested calls first, so overload selection sees their actual return types.
             foreach (var arg in args)
-                if (arg is CallExpr or NewExpr or MemberExpr or BinaryExpr or IndexExpr or UnaryExpr)
+                if (arg is CallExpr or NewExpr { Type.Length: > 0 } or MemberExpr or BinaryExpr or IndexExpr or UnaryExpr)
                     CheckExpression(arg);
             return args.Select(InferType).ToArray();
         }

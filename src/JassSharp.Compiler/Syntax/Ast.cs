@@ -13,6 +13,9 @@ public sealed record NsUnit(
     List<DelegateDecl>? Delegates = null) : Node
 {
     // Keep contextual types separate from syntax so repeated checks see the original parameters.
+    internal Dictionary<NewExpr, string> InferredCreations { get; } = new(ReferenceEqualityComparer.Instance);
+    internal string CreationType(NewExpr creation) =>
+        creation.Type.Length != 0 ? creation.Type : InferredCreations.GetValueOrDefault(creation, "");
     internal Dictionary<Expr, Expr> Folded { get; } = new(ReferenceEqualityComparer.Instance);
     internal Dictionary<Expr, BoundMember> Targets { get; } = new(ReferenceEqualityComparer.Instance);
     internal Dictionary<FnDecl, string> MethodNames { get; } = new(ReferenceEqualityComparer.Instance);
@@ -107,8 +110,12 @@ public sealed record FromEndExpr(Expr Inner, int Line = 1, int Col = 1) : Expr(L
 public sealed record CallExpr(Expr Callee, List<Expr> Args, int Line = 1, int Col = 1) : Expr(Line, Col);
 public sealed record NameOfExpr(Expr Target, int Line = 1, int Col = 1) : Expr(Line, Col);
 public sealed record MemberInitializer(string Name, Expr Value, int Line, int Col);
+public sealed record ElementInitializer(Expr Value, Expr? Key = null, bool IsIndexer = false);
+// An empty Type denotes target-typed new(). The checker binds it per occurrence.
 public sealed record NewExpr(string Type, List<Expr> Args, int Line = 1, int Col = 1) : Expr(Line, Col)
 {
+    public IReadOnlyList<ElementInitializer> Elements { get; init; } = [];
+    public bool HasInitializer => Initializers.Count != 0 || Elements.Count != 0;
     public IReadOnlyList<MemberInitializer> Initializers { get; init; } = [];
 }
 public sealed record BinaryExpr(string Op, Expr Left, Expr Right, int Line = 1, int Col = 1) : Expr(Line, Col);

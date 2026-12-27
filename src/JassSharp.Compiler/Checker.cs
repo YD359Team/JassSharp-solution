@@ -191,6 +191,7 @@ public static partial class Checker
         public void Run()
         {
             _unit.Folded.Clear();
+            _unit.InferredCreations.Clear();
             _unit.Targets.Clear();
             _unit.MethodNames.Clear();
             _unit.Initializers.Clear();
@@ -1076,6 +1077,50 @@ public static partial class Checker
                 Add(target.Line, target.Col, "error", "event: требуется экземпляр класса");
         }
 
+        // Narrow overloads without checking argument bodies against speculative types.
+        private bool CanTargetNew(string type, NewExpr creation)
+        {
+            if (type.EndsWith("[]", StringComparison.Ordinal) || IsCollectionType(type))
+                return creation.Args.Count == 0;
+            if ((_generics.Lookup(type) ?? _classDeclarations.GetValueOrDefault(type)) is { } cls)
+                return cls.Ctor is null ? creation.Args.Count == 0 :
+                    cls.Constructors.Any(ctor => ctor.Params.Count == creation.Args.Count);
+            return _hasWarcraft3 && NativeTable.Constructors.ContainsKey(type);
+        }
+
+        private void CheckCollectionInitializer(NewExpr creation, string type)
+        {
+            bool array = type.EndsWith("[]", StringComparison.Ordinal);
+            if (!array && !IsCollectionType(type))
+            {
+                Add(creation.Line, creation.Col, "error", $"тип {type} не поддерживает инициализатор коллекции");
+                return;
+            }
+            TryGetGenericArguments(type, out var kind, out var arguments);
+            if (array) arguments = [type[..^2]];
+            bool dictionary = kind == "Dictionary";
+            foreach (var element in creation.Elements)
+            {
+                var value = element.Value;
+                if (dictionary != (element.Key is not null))
+                {
+                    Add(value.Line, value.Col, "error", dictionary
+                        ? "Dictionary ожидает { ключ, значение } или [ключ] = значение"
+                        : "пара ключ-значение допустима только для Dictionary");
+                    continue;
+                }
+                if (element.Key is { } key)
+                {
+                    CheckArguments(key, [key, value], arguments);
+                    if (InferType(key) == "null")
+                        Add(key.Line, key.Col, "error", "ключ Dictionary не может быть null");
+                    if (!element.IsIndexer && InferType(value) == "null")
+                        Add(value.Line, value.Col, "error", "Dictionary.Add не принимает null, используйте [ключ] = null");
+                }
+                else CheckArguments(value, [value], arguments);
+            }
+        }
+
         private void CheckObjectInitializer(NewExpr creation, string type)
         {
             var names = new HashSet<string>(StringComparer.Ordinal);
@@ -1098,7 +1143,7 @@ public static partial class Checker
                 }
 
                 if (field is null || field.IsStatic || field.IsEvent)
-                    Add(member.Line, member.Col, "error", $"инициализатор {creation.Type} требует поле или свойство экземпляра: {member.Name}");
+                    Add(member.Line, member.Col, "error", $"инициализатор {type} требует поле или свойство экземпляра: {member.Name}");
                 else if (field.IsPrivate && owner != _currentClass)
                     Add(member.Line, member.Col, "error", $"член {member.Name} объявлен как private");
                 else
@@ -1204,32 +1249,44 @@ public static partial class Checker
                     break;
 
                 case NewExpr creation:
-                    string resolvedCreationType = ResolveQualifiedUserType(creation.Type);
-                    if (_generics.IsParameter(_currentClass, creation.Type))
-                        Add(creation.Line, creation.Col, "error", $"new {creation.Type}(): передайте фабрику Func<{creation.Type}>");
+                    string creationType = creation.Type;
+                    if (creationType.Length == 0)
+                    {
+                        if (expectedType is null || !CanTargetNew(ResolveQualifiedUserType(expectedType), creation))
+                        {
+                            Add(creation.Line, creation.Col, "error", "new() требует конкретный целевой тип с подходящим конструктором");
+                            break;
+                        }
+                        _unit.InferredCreations[creation] = creationType = expectedType;
+                    }
+                    string resolvedCreationType = ResolveQualifiedUserType(creationType);
+                    if (_generics.IsParameter(_currentClass, creationType))
+                        Add(creation.Line, creation.Col, "error", $"new {creationType}(): передайте фабрику Func<{creationType}>");
                     if (_interfaces.Contains(resolvedCreationType))
-                        Add(creation.Line, creation.Col, "error", $"interface {creation.Type} cannot be instantiated");
-                    else if (TryGetGenericArguments(creation.Type, out var constructedCollection, out _) &&
+                        Add(creation.Line, creation.Col, "error", $"interface {creationType} cannot be instantiated");
+                    else if (TryGetGenericArguments(creationType, out var constructedCollection, out _) &&
                         constructedCollection is "KeyValuePair" or "CollectionChange")
                         Add(creation.Line, creation.Col, "error", constructedCollection == "KeyValuePair" ? "KeyValuePair can only be obtained by iterating a Dictionary"
                                 : "CollectionChange is supplied by CollectionChanged");
-                    else if (TryGetGenericArguments(creation.Type, out constructedCollection, out _) &&
+                    else if (TryGetGenericArguments(creationType, out constructedCollection, out _) &&
                         (constructedCollection is "List" or "ObservableCollection" or "Queue" or "Stack" or "Dictionary") &&
                         creation.Args.Count != 0)
                         Add(creation.Line, creation.Col, "error",
                             $"{constructedCollection} does not accept constructor arguments");
 
-                    CheckStructDictionaryKey(creation.Type, creation.Line, creation.Col);
-                    if (!IsKnownType(creation.Type, allowVoid: false))
+                    if (creationType.EndsWith("[]", StringComparison.Ordinal) && creation.Args.Count != 0)
+                        Add(creation.Line, creation.Col, "error", "массив не принимает аргументы конструктора");
+                    CheckStructDictionaryKey(creationType, creation.Line, creation.Col);
+                    if (!IsKnownType(creationType, allowVoid: false))
                     {
-                        string baseType = StripArrayRanks(creation.Type);
+                        string baseType = StripArrayRanks(creationType);
                         if (baseType.Contains('<') || _generics.Arity(resolvedCreationType) != 0)
-                            ValidateDeclaredType(creation.Type, creation.Line, creation.Col, allowVoid: false);
+                            ValidateDeclaredType(creationType, creation.Line, creation.Col, allowVoid: false);
                         else if (NativeCatalog.Types.Contains(baseType) || NativeTable.Constructors.ContainsKey(baseType))
                             Add(creation.Line, creation.Col, "error",
                                 $"тип {baseType} доступен только после using Warcraft3");
                         else
-                            Add(creation.Line, creation.Col, "warning", $"неизвестный тип {creation.Type}");
+                            Add(creation.Line, creation.Col, "warning", $"неизвестный тип {creationType}");
                     }
 
                     if ((_generics.Lookup(resolvedCreationType) ?? _classDeclarations.GetValueOrDefault(resolvedCreationType)) is { } createdClass)
@@ -1239,6 +1296,8 @@ public static partial class Checker
                             CheckExpression(argument);
                     if (creation.Initializers.Count != 0)
                         CheckObjectInitializer(creation, resolvedCreationType);
+                    if (creation.Elements.Count != 0)
+                        CheckCollectionInitializer(creation, resolvedCreationType);
                     break;
 
                 case MemberExpr member:
@@ -1752,7 +1811,7 @@ public static partial class Checker
                 case NullExpr:
                     return "null";
                 case NewExpr creation:
-                    return ResolveQualifiedUserType(creation.Type);
+                    return _unit.CreationType(creation) is { Length: > 0 } created ? ResolveQualifiedUserType(created) : null;
 
                 case CallExpr { Callee: NameExpr { Name: "original" } } when _hookOriginalSignature is { } originalSignature:
                     return originalSignature.ReturnType;

@@ -1,0 +1,58 @@
+namespace Loadout
+{
+    public class Gear
+    {
+        public string Name { get; }
+        public int Power { get; set; }
+        public Gear(string name) { Name = name; }
+    }
+
+    public class Kit
+    {
+        public List<Gear> Items { get; set; }
+        public Dictionary<string, int> Bonuses { get; set; }
+    }
+
+    public Kit Starter()
+    {
+        return new()
+        {
+            Items = new() { new("Bow") { Power = 8 }, new("Knife") { Power = 3 } },
+            Bonuses = new() { ["speed"] = 2, ["speed"] = 5, ["range"] = 1 }
+        };
+    }
+
+    public int TotalPower()
+    {
+        Kit kit = Starter();
+        kit.Items.Add(new("Torch") { Power = 1 });
+        int total = 0;
+        foreach (Gear gear in kit.Items) { total += gear.Power; }
+        return total + kit.Bonuses["speed"] + kit.Bonuses.Count;
+    }
+
+    public int TurnOrder()
+    {
+        Queue<int> turns = new() { 2, 4, 6 };
+        Stack<int> undo = { 1, 3, 5 };
+        ObservableCollection<int> history = new() { turns.Dequeue(), undo.Pop() };
+        return history[0] * 10 + history[^1];
+    }
+
+    public int Sequence(Func<int> next)
+    {
+        int[] rolls = { next(), next() };
+        Dictionary<int, int> damage = { { next(), next() } };
+        return rolls[0] * 100 + rolls[1] * 10 + damage[3];
+    }
+
+    public int Last(Func<int> next) => new List<int> { next(), next() }[^1];
+
+    public bool EmptySlot()
+    {
+        List<Gear> items = new() { new("Bow"), null, new("Torch") };
+        return items.Count == 3 && items[1] == null;
+    }
+
+    public Dictionary<int, int> Duplicate() => new() { { 1, 2 }, { 1, 3 } };
+}

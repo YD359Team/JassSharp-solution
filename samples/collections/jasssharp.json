@@ -1,0 +1,6 @@
+{
+  "mode": "headless",
+  "entry": "src/Loadout.w3js",
+  "output": "bin/Loadout.lua",
+  "strictUnknownCalls": true
+}
