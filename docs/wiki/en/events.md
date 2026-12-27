@@ -1,6 +1,6 @@
 # Events and observable collections
 
-0.3.0 preview. Declare an instance event with `Action` or a named delegate returning `void`. Both build modes support the same syntax.
+0.3.0. Declare an instance event with `Action` or a named delegate returning `void`. Both build modes support the same syntax.
 
 ~~~csharp
 public delegate void HitHandler(int damage);

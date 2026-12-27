@@ -1,6 +1,6 @@
 # JASS# Wiki
 
-## 0.3.0 preview
+## 0.3.0
 
 - [Обобщённые классы и переносимые модули](ru/generics.md)
 - [Generic classes and portable modules](en/generics.md)

@@ -7,7 +7,7 @@ The comparison targets Lua 5.3 specifically: this is the version used by JASS# r
 ## What JASS# already provides
 
 - Functions, methods, static methods, classes, and interfaces.
-- Block and expression lambdas with contextual typing (0.3.0 preview).
+- Block and expression lambdas with contextual typing (0.3.0).
 - Built-in callable types Action and Func: lambda arity and parameter-type checks, Func return-type checks, callback-variable invocation, and callback passing.
 - Closures at the generated Lua level: Lua functions can capture local values.
 - Operator overloading, arrays, and built-in generic collections.

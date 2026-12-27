@@ -14,7 +14,77 @@ The repository contains a .NET 11 compiler/CLI and a Visual Studio Code extensio
 
 [Map objects and portable gameplay](docs/object-data.en.md)
 
-## 0.3.0 preview
+## Examples for 0.3.0
+
+### Turn order and action history
+
+Inside a function, write a collection as `[1, 2]` or `{ 1, 2 }`. The compiler takes the type from context. Empty brackets create an empty collection, for example `List<int> ids = [];`. With `var`, supply the type on the right, as in `var ids = new List<int> { 1, 2 };`.
+
+~~~csharp
+int[] rolls = [1, 2];
+List<int[]> waves = [rolls, [7, 8]];
+rolls = [9, 10];
+Queue<int> turns = [waves[0][0], waves[0][1]];
+Stack<int> undo = [7, rolls[0]];
+ObservableCollection<int> history = [turns.Dequeue(), undo.Pop()];
+Dictionary<string, int> stats = [ ["speed"] = 2, ["speed"] = 5 ];
+~~~
+
+Reassigning `rolls` leaves the original array in `waves[0]`. The queue yields `1`, the stack yields `9` and `stats["speed"]` ends up as `5`. For duplicate detection use a pair such as `{ "speed", 2 }` inside the dictionary.
+
+Run the [collection checks](samples/collections/run.lua) from the repository root with .NET 11 SDK and Lua 5.3. They also check evaluation order and duplicate keys.
+
+~~~sh
+dotnet run --project src/JassSharp.Compiler -- map --project samples/collections
+lua5.3 samples/collections/run.lua
+~~~
+
+### Cooldowns in a standalone simulation
+
+Place `//`, `///` or `/** … */` directly above a declaration without a blank line. VS Code displays the description on hover and in completion details. Signature help highlights the active parameter and shows its `<param>` text.
+
+~~~csharp
+namespace Rules
+{
+    public constexpr int TicksPerSecond = 32;
+
+    /// <summary>Convert seconds to simulation ticks.</summary>
+    /// <param name="seconds">Duration in whole seconds.</param>
+    /// <returns>Number of ticks.</returns>
+    public constexpr int Ticks(int seconds) => seconds * TicksPerSecond;
+
+    public constexpr int Cooldown = Ticks(3);
+    public int ReadyAt(int now) => now + Cooldown;
+    public int BuffTicks(int seconds) => Ticks(seconds);
+}
+~~~
+
+In the [Rules sample](samples/constexpr/src/Rules.w3js) the compiler computes `Cooldown` at build time. Calling `ReadyAt(10)` returns `106`. A dynamic duration in `BuffTicks(seconds)` still calls the Lua function.
+
+### A Warcraft III button
+
+Pass an existing button frame to `Menu.Bind`. A click changes its caption to the player’s name. See [FrameEventsDemo](samples/FrameEventsDemo.w3js) for more event handlers.
+
+~~~csharp
+namespace Hud
+{
+    using Warcraft3;
+    using Frames;
+
+    public class Menu
+    {
+        public static ButtonFrame Bind(framehandle handle)
+        {
+            var button = new ButtonFrame(handle, false);
+            button.Clicked += (sender, who) => { sender.SetText(GetPlayerName(who)); };
+            button.ListenForClicks();
+            return button;
+        }
+    }
+}
+~~~
+
+## Language and library features
 
 [Collection initializers and target-typed `new()`](samples/collections/src/Loadout.w3js) work in `wc3` and `headless`. The compiler infers the type of each item from `List<Gear>`.
 
@@ -81,7 +151,7 @@ lua5.3 samples/telemetry/run.lua
 
 At a threshold of 75, the readings 70, 75, 80, 90, 75, 78 trigger alerts at 80 and 78. The second sensor uses Lua functions for both callbacks.
 
-## Quick start for 0.2.0
+## Quick start for 0.3.0
 
 Run these commands from the repository root with the .NET 11 SDK. No game installation is required.
 
@@ -112,6 +182,8 @@ Building the compiler requires the .NET 11 SDK. The repository pins the current 
 The root [Version.props](Version.props) file is the single source of version information. MSBuild reads the compiler version from it; the extension synchronization script updates <code>package.json</code> and <code>package-lock.json</code> before compilation and VSIX packaging. A GitHub Release must use the <code>v&lt;Version&gt;</code> tag matching this file.
 
 All changes are tracked in [CHANGELOG.md](CHANGELOG.md).
+
+To release from `master`, push a commit whose entire message is `Release JASS# v<Version>` using the version from `Version.props`. After validation, CI tags the tested commit and publishes its assets. A tag pointing to a different commit blocks publication.
 
 Pushing a <code>v&lt;Version&gt;</code> Git tag starts CI. CI verifies the tag against <code>Version.props</code>, runs compiler and Lua runtime tests, extracts the matching section from <code>CHANGELOG.md</code>, and creates a GitHub Release. A missing or empty changelog section blocks publication. The release includes a Windows x64 compiler archive (framework-dependent; requires the .NET 11 Runtime) and a VS Code <code>.vsix</code> package. Stable tags also publish the extension to the Visual Studio Code Marketplace through GitHub Actions OIDC Trusted Publishing.
 

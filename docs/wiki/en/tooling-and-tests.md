@@ -69,6 +69,28 @@ In an [object initializer](language-reference.md#object-initializers), press **C
 
 When you type `new(`, the extension looks for constructor signatures in the current file. For `Gear gear = new() { }`, local assignments and `return new() { }`, it uses the declared type for member completion.
 
+### Documentation in IntelliSense
+
+Place `//`, `///` or `/** … */` directly above a declaration without a blank line. VS Code displays the description on hover and in completion details. Signature help highlights the active parameter and shows its `<param>` text.
+
+~~~csharp
+namespace Rules
+{
+    public constexpr int TicksPerSecond = 32;
+
+    /// <summary>Convert seconds to simulation ticks.</summary>
+    /// <param name="seconds">Duration in whole seconds.</param>
+    /// <returns>Number of ticks.</returns>
+    public constexpr int Ticks(int seconds) => seconds * TicksPerSecond;
+
+    public constexpr int Cooldown = Ticks(3);
+    public int ReadyAt(int now) => now + Cooldown;
+    public int BuffTicks(int seconds) => Ticks(seconds);
+}
+~~~
+
+The editor recognizes `summary`, `remarks`, `param`, `typeparam`, `returns`, `value`, `see cref`, `paramref`, `c` and `code`. Content is displayed as plain text. A trailing comment never describes the next declaration.
+
 ### Symbol explorer
 
 1. Open a .w3js file and expand **JASS# Symbols** in Explorer or run **JASS#: Show Symbols** in the Command Palette.
@@ -122,6 +144,8 @@ This suite executes generated Lua and verifies hook-chain and string-function be
 The .github/workflows/release.yml workflow runs on pushes, pull requests, and Git tags. It runs compiler unit/smoke tests, Lua runtime integration tests, VS Code extension tests, VSIX packaging, and compiler publishing.
 
 A release is created by pushing a v<Version> Git tag. The version must match Version.props; release notes are extracted from the corresponding CHANGELOG.md section. After CI passes, the compiler archive and VSIX are attached to the GitHub Release.
+
+To release from `master`, push a commit whose entire message is `Release JASS# v<Version>` using the version from `Version.props`. After validation, CI tags the tested commit and publishes its assets. A tag pointing to a different commit blocks publication.
 
 ## Troubleshooting
 

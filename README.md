@@ -14,7 +14,77 @@ JASS# — язык с C#-подобным синтаксисом для разр
 
 [Объекты карты и игровая логика без привязки к движку](docs/object-data.md)
 
-## 0.3.0 в разработке
+## Примеры для 0.3.0
+
+### Очередь ходов и история действий
+
+Внутри функции можно записать коллекцию как `[1, 2]` или `{ 1, 2 }`. Компилятор берёт тип из контекста. Пустые квадратные скобки создают пустую коллекцию, например `List<int> ids = [];`. Для `var` укажите тип справа, например `var ids = new List<int> { 1, 2 };`.
+
+~~~csharp
+int[] rolls = [1, 2];
+List<int[]> waves = [rolls, [7, 8]];
+rolls = [9, 10];
+Queue<int> turns = [waves[0][0], waves[0][1]];
+Stack<int> undo = [7, rolls[0]];
+ObservableCollection<int> history = [turns.Dequeue(), undo.Pop()];
+Dictionary<string, int> stats = [ ["speed"] = 2, ["speed"] = 5 ];
+~~~
+
+После повторного присваивания `rolls` в `waves[0]` остаётся первый массив. Очередь отдаёт `1`, стек отдаёт `9`, а в `stats["speed"]` остаётся `5`. Для проверки дубликатов используйте запись `{ "speed", 2 }` внутри словаря.
+
+Из корня репозитория запустите [проверку коллекций](samples/collections/run.lua) с .NET 11 SDK и Lua 5.3. Она также проверяет порядок вычислений и повторяющиеся ключи.
+
+~~~sh
+dotnet run --project src/JassSharp.Compiler -- map --project samples/collections
+lua5.3 samples/collections/run.lua
+~~~
+
+### Перезарядка в автономной симуляции
+
+Разместите `//`, `///` или `/** … */` непосредственно перед объявлением без пустой строки. VS Code показывает описание при наведении и в списке дополнения. При вызове функции подсказка отмечает текущий параметр и выводит его описание из `<param>`.
+
+~~~csharp
+namespace Rules
+{
+    public constexpr int TicksPerSecond = 32;
+
+    /// <summary>Convert seconds to simulation ticks.</summary>
+    /// <param name="seconds">Duration in whole seconds.</param>
+    /// <returns>Number of ticks.</returns>
+    public constexpr int Ticks(int seconds) => seconds * TicksPerSecond;
+
+    public constexpr int Cooldown = Ticks(3);
+    public int ReadyAt(int now) => now + Cooldown;
+    public int BuffTicks(int seconds) => Ticks(seconds);
+}
+~~~
+
+В [примере Rules](samples/constexpr/src/Rules.w3js) компилятор вычисляет `Cooldown` при сборке. Вызов `ReadyAt(10)` вернёт `106`. Для `BuffTicks(seconds)` с неизвестным заранее временем остаётся вызов в Lua.
+
+### Кнопка Warcraft III
+
+Передайте в `Menu.Bind` существующий фрейм кнопки. При щелчке надпись сменится на имя игрока. Другие события показаны в [FrameEventsDemo](samples/FrameEventsDemo.w3js).
+
+~~~csharp
+namespace Hud
+{
+    using Warcraft3;
+    using Frames;
+
+    public class Menu
+    {
+        public static ButtonFrame Bind(framehandle handle)
+        {
+            var button = new ButtonFrame(handle, false);
+            button.Clicked += (sender, who) => { sender.SetText(GetPlayerName(who)); };
+            button.ListenForClicks();
+            return button;
+        }
+    }
+}
+~~~
+
+## Возможности языка и библиотек
 
 [Инициализаторы коллекций и короткий `new()`](samples/collections/src/Loadout.w3js) работают в `wc3` и `headless`. Тип каждого предмета следует из `List<Gear>`.
 
@@ -81,7 +151,7 @@ lua5.3 samples/telemetry/run.lua
 
 При пороге 75 последовательность 70, 75, 80, 90, 75, 78 даёт два уведомления — 80 и 78. Для второго датчика скрипт передаёт обе функции из Lua.
 
-## Быстрый старт для 0.2.0
+## Быстрый старт для 0.3.0
 
 Выполните из корня репозитория с .NET 11 SDK. Для этих примеров достаточно компилятора.
 
@@ -111,6 +181,8 @@ dotnet run --project src/JassSharp.Compiler -- catalog samples/objects/bin/objec
 GitHub Release должен использовать тег `v<Version>`, совпадающий с этим файлом.
 
 История изменений ведётся в [CHANGELOG.md](CHANGELOG.md).
+
+Для публикации из `master` отправьте коммит с точным сообщением `Release JASS# v<Version>` без дополнительного текста. Подставьте версию из `Version.props`. После проверок CI создаст тег на протестированном коммите и опубликует его сборки. Если тег уже указывает на другой коммит, публикация прервётся.
 
 При отправке Git-тега `v<Version>` CI проверяет соответствие тега
 `Version.props`, запускает компиляторные и Lua runtime-тесты, затем извлекает

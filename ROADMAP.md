@@ -1,4 +1,21 @@
-# JASS# 0.3.0 development roadmap
+# JASS# 0.4.0 development roadmap
+
+## Priorities for 0.4.0
+
+These are planned features. The examples below describe proposed behavior for the next release.
+
+- [ ] Reduce the runtime cost of abstractions. Specialize iteration where possible and test emitted Lua for unnecessary temporary tables, closures and helper calls.
+- [ ] Remove unreachable library code. Retain entry points, hooks, exported headless functions, callbacks and observable initialization. Compare generated size and behavior before and after elimination.
+- [ ] Extend `constexpr` with local computations and bounded loops. Diagnose excessive evaluation and retain dynamic calls for runtime arguments.
+- [ ] Introduce typed membership expressions. Evaluate both operands once and preserve existing `foreach` syntax.
+
+| Proposed expression | Intended behavior |
+| --- | --- |
+| `item in array` or `item in list` | Use the element equality rules, stop at the first match and handle empty collections. |
+| `substring in text` | Find a literal substring, including Lua pattern characters. |
+| `unit in group` | Use Warcraft III group membership in modules importing `Warcraft3`. |
+
+Exercise the portable cases in standalone Lua and test the group adapter with a Warcraft host stub.
 
 ## Portability
 
@@ -20,7 +37,6 @@ The [sensor example](samples/telemetry/src/Telemetry.w3js) accepts ordinary Lua 
 - [x] Support compile-time values, pure functions and static math methods with `constexpr`. Test folded and dynamic calls in standalone Lua.
 - [x] Add extension methods that compile to direct calls. Exercise Math and BitFlags in the portable sample.
 - [x] Support readonly structs and replace eligible local values with scalar components. Test [TileGrid](samples/structs/src/Tiles.w3js) in standalone Lua.
-- [ ] Evaluate standard library tree shaking and specialized iteration with generated Lua tests.
 - [x] Infer parameters from callback signatures and support expression lambdas.
 - [ ] Share semantic analysis between the compiler and editor. Preserve source locations during lowering.
 - [x] Introduce user-defined generic classes with typed signals, reusable pools, results and observable values.
@@ -34,6 +50,8 @@ The [sensor example](samples/telemetry/src/Telemetry.w3js) accepts ordinary Lua 
 - [x] Infer constructor targets for `new()` and `new(args)` in typed contexts, including collection elements.
 - [ ] Design typed Lua imports and exports with explicit naming. Test integration with an existing host module.
 - [ ] Evaluate multiple return values, destructuring and null-safe access. Cover false, nil and single evaluation of side effects.
+
+- [x] Accept square-bracket collection expressions and surface plain and XML-style documentation in VS Code.
 
 ## Libraries and adapters
 

@@ -2,7 +2,9 @@
 
 JASS# — статически проверяемый язык с C#-подобным синтаксисом для самостоятельных Lua-проектов и модов Warcraft III. В режиме `headless` хост управляет запуском, вводом и выводом.
 
-## 0.3.0 в разработке
+## 0.3.0
+
+[Коллекции](language-reference.md#инициализаторы-коллекций) · [Комментарии в IntelliSense](tooling-and-tests.md#комментарии-в-intellisense)
 
 [Методы расширения](language-reference.md#методы-расширения) · [constexpr](language-reference.md#constexpr)
 

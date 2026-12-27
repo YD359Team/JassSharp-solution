@@ -172,7 +172,7 @@ For numeric locals and literals, the body of `DistanceSquared` becomes `return (
 
 ## Delegates and callbacks
 
-**0.3.0 preview.** In either project mode, an `Action`, `Func` or named delegate supplies the lambda parameter types. Use a call or a block for an action. For a function, use an expression or a block that returns a value.
+**0.3.0.** In either project mode, an `Action`, `Func` or named delegate supplies the lambda parameter types. Use a call or a block for an action. For a function, use an expression or a block that returns a value.
 
 ~~~csharp
 Func<int, int> twice = x => x * 2;
@@ -256,7 +256,7 @@ See [Classes and interfaces](../../classes-and-interfaces.md).
 
 ## Properties
 
-The 0.3.0 preview supports instance properties in both modes. An auto-property stores its value on each instance. Use an expression or a `get` block to compute a result. In a `set` block, `value` holds the incoming value.
+JASS# 0.3.0 supports instance properties in both modes. An auto-property stores its value on each instance. Use an expression or a `get` block to compute a result. In a `set` block, `value` holds the incoming value.
 
 ~~~csharp
 public interface IStats
@@ -353,6 +353,20 @@ Omit the type after `new` when the surrounding expression supplies it. For examp
 In `var bow = new();` neither side supplies a type. Specify it on the left or after `new`. If several overloads accept different possible construction targets, write the type explicitly after `new`.
 
 ## Collection initializers
+
+Inside a function, write a collection as `[1, 2]` or `{ 1, 2 }`. The compiler takes the type from context. Empty brackets create an empty collection, for example `List<int> ids = [];`. With `var`, supply the type on the right, as in `var ids = new List<int> { 1, 2 };`.
+
+~~~csharp
+int[] rolls = [1, 2];
+List<int[]> waves = [rolls, [7, 8]];
+rolls = [9, 10];
+Queue<int> turns = [waves[0][0], waves[0][1]];
+Stack<int> undo = [7, rolls[0]];
+ObservableCollection<int> history = [turns.Dequeue(), undo.Pop()];
+Dictionary<string, int> stats = [ ["speed"] = 2, ["speed"] = 5 ];
+~~~
+
+Reassigning `rolls` leaves the original array in `waves[0]`. The queue yields `1`, the stack yields `9` and `stats["speed"]` ends up as `5`. For duplicate detection use a pair such as `{ "speed", 2 }` inside the dictionary.
 
 The [loadout example](../../../samples/collections/src/Loadout.w3js) defines a `Gear` class that accepts an item name. The following declarations belong inside a function.
 

@@ -1,6 +1,6 @@
 # Generic classes
 
-In the 0.3.0 preview a class can take one or more type parameters. The compiler checks constructor arguments, fields, properties, events and instance methods. All constructions of the same class share one Lua implementation.
+In 0.3.0 a class can take one or more type parameters. The compiler checks constructor arguments, fields, properties, events and instance methods. All constructions of the same class share one Lua implementation.
 
 ~~~csharp
 public class Pair<TKey, TValue>

@@ -3,7 +3,7 @@
 JASS# provides generic collection types on the Lua backend:
 
 - `List<T>`
-- [ObservableCollection<T> and change notifications](wiki/en/events.md) (0.3.0 preview)
+- [ObservableCollection<T> and change notifications](wiki/en/events.md) (0.3.0)
 - `Queue<T>`
 - `Stack<T>`
 - `Dictionary<TKey, TValue>`
@@ -11,6 +11,20 @@ JASS# provides generic collection types on the Lua backend:
 Type arguments are preserved by the parser and checked by the semantic analyzer. A value of the wrong element/key/value type is rejected at compile time when its type is known.
 
 ## Initializers in 0.3.0
+
+Inside a function, write a collection as `[1, 2]` or `{ 1, 2 }`. The compiler takes the type from context. Empty brackets create an empty collection, for example `List<int> ids = [];`. With `var`, supply the type on the right, as in `var ids = new List<int> { 1, 2 };`.
+
+~~~csharp
+int[] rolls = [1, 2];
+List<int[]> waves = [rolls, [7, 8]];
+rolls = [9, 10];
+Queue<int> turns = [waves[0][0], waves[0][1]];
+Stack<int> undo = [7, rolls[0]];
+ObservableCollection<int> history = [turns.Dequeue(), undo.Pop()];
+Dictionary<string, int> stats = [ ["speed"] = 2, ["speed"] = 5 ];
+~~~
+
+Reassigning `rolls` leaves the original array in `waves[0]`. The queue yields `1`, the stack yields `9` and `stats["speed"]` ends up as `5`. For duplicate detection use a pair such as `{ "speed", 2 }` inside the dictionary.
 
 ~~~csharp
 int[] levels = { 1, 2, 3 };

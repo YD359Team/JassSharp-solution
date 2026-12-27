@@ -7,7 +7,11 @@ Versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-27
+
 ### Added
+- Square-bracket collection expressions for arrays, lists, queues, stacks, observable collections and dictionaries. Existing brace initializers remain supported.
+- VS Code hover, completion details and parameter help from adjacent plain and XML-style documentation comments.
 - Target-typed `new()` and `new(args)` in typed declarations, assignments, returns, arguments and initializers. VS Code infers local constructor signatures and writable members from simple typed contexts.
 - Collection initializers for arrays, List, Queue, Stack, ObservableCollection and Dictionary. Plain sequences use Lua table literals. Dictionary pair entries reject duplicate keys and indexer entries allow replacement.
 - Object initializers for writable instance fields and properties. Constructor arguments and member expressions execute once in source order. The standalone Heroes sample exercises nested objects, custom setters and callbacks.

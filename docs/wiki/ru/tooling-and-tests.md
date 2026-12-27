@@ -69,6 +69,28 @@ npm.cmd run package
 
 При вводе `new(` расширение ищет сигнатуры конструкторов в текущем файле. Для `Gear gear = new() { }`, присваивания локальной переменной и `return new() { }` оно использует объявленный тип для подсказок свойств.
 
+### Комментарии в IntelliSense
+
+Разместите `//`, `///` или `/** … */` непосредственно перед объявлением без пустой строки. VS Code показывает описание при наведении и в списке дополнения. При вызове функции подсказка отмечает текущий параметр и выводит его описание из `<param>`.
+
+~~~csharp
+namespace Rules
+{
+    public constexpr int TicksPerSecond = 32;
+
+    /// <summary>Convert seconds to simulation ticks.</summary>
+    /// <param name="seconds">Duration in whole seconds.</param>
+    /// <returns>Number of ticks.</returns>
+    public constexpr int Ticks(int seconds) => seconds * TicksPerSecond;
+
+    public constexpr int Cooldown = Ticks(3);
+    public int ReadyAt(int now) => now + Cooldown;
+    public int BuffTicks(int seconds) => Ticks(seconds);
+}
+~~~
+
+Редактор распознаёт `summary`, `remarks`, `param`, `typeparam`, `returns`, `value`, `see cref`, `paramref`, `c` и `code`. Текст показывается без выполнения разметки. Комментарий в конце строки относится только к этой строке.
+
 ### Обозреватель символов
 
 1. Откройте .w3js и раскройте **JASS# Symbols** в проводнике VS Code. Можно вызвать **JASS#: Show Symbols** из палитры команд.
@@ -122,6 +144,8 @@ bash ./tests/run-lua-runtime-smoke.sh
 Workflow .github/workflows/release.yml выполняется для push, pull request и Git tags. Он запускает unit/smoke tests компилятора, Lua runtime integration tests, тесты VS Code extension, упаковку VSIX и публикацию компилятора.
 
 Релиз создаётся Git-тегом v<Version>. Версия должна совпадать с Version.props; текст релиза извлекается из одноимённого раздела CHANGELOG.md. После проверки CI прикладывает архив компилятора и VSIX к GitHub Release.
+
+Для публикации из `master` отправьте коммит с точным сообщением `Release JASS# v<Version>` без дополнительного текста. Подставьте версию из `Version.props`. После проверок CI создаст тег на протестированном коммите и опубликует его сборки. Если тег уже указывает на другой коммит, публикация прервётся.
 
 ## Отладка проблем
 
