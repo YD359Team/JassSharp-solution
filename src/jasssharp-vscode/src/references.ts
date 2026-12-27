@@ -82,6 +82,22 @@ export class References {
         return undefined;
     }
 
+    // Resolve completion candidates with the same scope and ambiguity rules as navigation.
+    completion(source: Source, offset: number, name: string, receiver?: string): Declaration | undefined {
+        if (receiver) {
+            const type = this.global(source, receiver.split("<")[0]);
+            return type && this.member(type, name)?.node;
+        }
+        const top = source.root.children.find(n => n.start <= offset && offset <= n.end);
+        const owner = top && ["class", "struct", "interface"].includes(top.kind) ? top : undefined;
+        const scope = owner ? owner.children.find(n => n.start <= offset && offset <= n.end) : top;
+        const local = scope?.children.filter(n => n.name === name && n.scopeStart! <= offset && offset < n.scopeEnd!).pop();
+        if (local) return local;
+        const binding = owner && this.byNode.get(owner);
+        const member = binding && this.member(binding, name);
+        return (member ?? this.global(source, name))?.node;
+    }
+
     private receiver(value: Binding): Binding | undefined {
         if (["class", "struct", "interface", "enum"].includes(value.node.kind)) return value;
         if (!["local", "parameter", "field", "property"].includes(value.node.kind)) return undefined;

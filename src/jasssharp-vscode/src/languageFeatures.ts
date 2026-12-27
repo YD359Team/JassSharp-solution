@@ -1,5 +1,5 @@
 import { constructedType, createdType, specializeType } from "./genericTypes";
-import { targetNewType, initializerContext, initializerMembers, usingContext, moduleCompletions, moduleCatalog, ModuleInfo, tokenize, indexSource, localSignatures, extensionChain, visibleExtensions, ExtensionSignature } from "./symbolIndex";
+import { declarationLabel, targetNewType, initializerContext, initializerMembers, usingContext, moduleCompletions, moduleCatalog, ModuleInfo, tokenize, indexSource, localSignatures, extensionChain, visibleExtensions, ExtensionSignature } from "./symbolIndex";
 import type { ProjectIndex } from "./symbolExplorer";
 import * as vscode from "vscode";
 import { execFile } from "child_process";
@@ -1296,7 +1296,31 @@ export function registerLanguageFeatures(context: vscode.ExtensionContext, symbo
     );
     for (const document of vscode.workspace.textDocuments) refreshLiveDiagnostics(document);
 
+    // Resolve only the selected suggestion, even for large native catalogs.
+    const contexts = new WeakMap<vscode.CompletionItem, {
+        document: vscode.TextDocument; version: number; offset: number; receiver?: string;
+    }>();
+    function documented(items: vscode.CompletionItem[], document: vscode.TextDocument, offset: number, receiver?: string) {
+        const context = { document, version: document.version, offset, receiver };
+        for (const item of items) {
+            if (!item.documentation && item.kind !== vscode.CompletionItemKind.Keyword) contexts.set(item, context);
+        }
+        return items;
+    }
+
     const completionProvider: vscode.CompletionItemProvider = {
+        async resolveCompletionItem(item, token) {
+            const entry = contexts.get(item);
+            if (!entry || typeof item.label !== "string") return item;
+            const { document, version, offset, receiver } = entry;
+            if (version !== document.version) return item;
+            const source = await symbols.read(document.uri);
+            if (!source || token.isCancellationRequested) return item;
+            const refs = await symbols.references(document.uri);
+            if (version === document.version && !token.isCancellationRequested)
+                item.documentation = refs.completion(source, offset, item.label, receiver)?.documentation?.text;
+            return item;
+        },
         async provideCompletionItems(document, position, _token, _context) {
             const beforeCursor = document.lineAt(position.line).text.slice(0, position.character);
             const space = _context.triggerCharacter === " ";
@@ -1334,6 +1358,7 @@ export function registerLanguageFeatures(context: vscode.ExtensionContext, symbo
                         const kind = field.kind === "property" ? vscode.CompletionItemKind.Property : vscode.CompletionItemKind.Field;
                         const item = new vscode.CompletionItem(field.name, kind);
                         item.detail = field.detail;
+                        item.documentation = field.documentation?.text;
                         item.range = range;
                         item.insertText = field.name + suffix;
                         return item;
@@ -1391,11 +1416,13 @@ export function registerLanguageFeatures(context: vscode.ExtensionContext, symbo
                 }
                 for (const method of await extensions(document, receiverType)) {
                     if (_token.isCancellationRequested) return [];
+                    if (seen.has(method.name)) continue;
                     addCompletion(items, seen, method.name, vscode.CompletionItemKind.Method,
                         method.owner + "." + method.name + "(" + method.parameters.join(", ") + ") : " + method.ret + " (extension)",
                         range, "02", new vscode.SnippetString(method.name + "($0)"));
+                    items[items.length - 1].documentation = method.documentation?.text;
                 }
-                return items;
+                return documented(items, document, offset, receiverType);
             }
 
             if (hasObjectData) {
@@ -1479,7 +1506,7 @@ export function registerLanguageFeatures(context: vscode.ExtensionContext, symbo
             for (const keyword of KEYWORDS)
                 addCompletion(items, seen, keyword, vscode.CompletionItemKind.Keyword, "JASS# keyword", range, "09");
 
-            return items;
+            return documented(items, document, offset);
         }
     };
 
@@ -1516,8 +1543,8 @@ export function registerLanguageFeatures(context: vscode.ExtensionContext, symbo
                         const ctor = member.kind === "constructor" || member.kind === "struct";
                         const method = ctor ? owner.name : owner.name + "." + member.name;
                         const result = ctor ? "" : " : " + bind(member.detail.split(" · ")[1]?.split(" ").pop() ?? "");
-                        const sig = new vscode.SignatureInformation(method + "(" + params.join(", ") + ")" + result);
-                        sig.parameters = params.map(p => new vscode.ParameterInformation(p));
+                        const sig = new vscode.SignatureInformation(method + "(" + params.join(", ") + ")" + result, member.documentation?.text);
+                        sig.parameters = params.map((p, i) => new vscode.ParameterInformation(p, parameters[i].documentation?.text));
                         return sig;
                     });
                     const active = help.signatures.findIndex(s => s.parameters.length > call.argumentIndex);
@@ -1549,8 +1576,10 @@ export function registerLanguageFeatures(context: vscode.ExtensionContext, symbo
                     help.signatures = matches.map(method => {
                         const sig = new vscode.SignatureInformation(inferred + "." + method.name +
                             "(" + method.parameters.join(", ") + ") : " + method.ret,
-                            "Extension · " + method.namespace + "." + method.owner);
-                        sig.parameters = method.parameters.map(p => new vscode.ParameterInformation(p));
+                            method.documentation?.text ?? "Extension · " + method.namespace + "." + method.owner);
+                        const names = parameterNames(method.parameters);
+                        sig.parameters = method.parameters.map((p, i) =>
+                            new vscode.ParameterInformation(p, method.documentation?.parameters[names[i]]));
                         return sig;
                     });
                     help.activeSignature = Math.max(0, matches.findIndex(m => m.parameters.length > call.argumentIndex));
@@ -1559,7 +1588,14 @@ export function registerLanguageFeatures(context: vscode.ExtensionContext, symbo
                 }
             }
 
-            if (customMember) {
+            const target = (await symbols.references(document.uri)).at(document.uri.toString(),
+                text.slice(0, call.start).trimEnd().length - 1)?.node;
+            const docs = target && ["function", "method"].includes(target.kind) ? target.documentation : undefined;
+            if (target && docs) {
+                label = declarationLabel(target);
+                parameters = target.children.filter(p => p.kind === "parameter").map(p => p.detail + " " + p.name);
+                documentation = docs.text;
+            } else if (customMember) {
                 parameters = customMember.parameters;
                 label = `${ownerType}.${customMember.name}(${parameters.join(", ")}) : ${customMember.type}`;
             } else if (functionInfo) {
@@ -1582,7 +1618,8 @@ export function registerLanguageFeatures(context: vscode.ExtensionContext, symbo
 
             const help = new vscode.SignatureHelp();
             const signature = new vscode.SignatureInformation(label, documentation);
-            signature.parameters = parameters.map(p => new vscode.ParameterInformation(p));
+            const names = parameterNames(parameters);
+            signature.parameters = parameters.map((p, i) => new vscode.ParameterInformation(p, docs?.parameters[names[i]]));
             help.signatures = [signature];
             help.activeSignature = 0;
             help.activeParameter = parameters.length ? Math.min(call.argumentIndex, parameters.length - 1) : 0;
@@ -1592,11 +1629,20 @@ export function registerLanguageFeatures(context: vscode.ExtensionContext, symbo
     context.subscriptions.push(vscode.languages.registerSignatureHelpProvider({ language: "jasssharp" }, signatureProvider, "(", ","));
 
     const hoverProvider: vscode.HoverProvider = {
-        provideHover(document, position) {
+        async provideHover(document, position) {
             const range = document.getWordRangeAtPosition(position);
             if (!range) return undefined;
             const word = document.getText(range);
             const documentText = document.getText();
+            const offset = document.offsetAt(range.start);
+            if (isInsideCommentOrString(documentText, offset)) return undefined;
+            const symbol = (await symbols.references(document.uri)).at(document.uri.toString(), offset)?.node;
+            if (symbol?.documentation) {
+                const content = new vscode.MarkdownString();
+                content.appendCodeblock(declarationLabel(symbol), "jasssharp");
+                content.appendText("\n\n" + symbol.documentation.text);
+                return new vscode.Hover(content, range);
+            }
             const hasWarcraft3 = hasWarcraft3Using(documentText);
             const native = hasWarcraft3 ? nativeByName.get(word) : undefined;
             const functionInfo = buildFunctionSignatures(document).get(word);

@@ -1,5 +1,6 @@
 namespace Loadout
 {
+    /// <summary>Equipment with a name and a power rating.</summary>
     public class Gear
     {
         public string Name { get; }
@@ -31,6 +32,9 @@ namespace Loadout
         return total + kit.Bonuses["speed"] + kit.Bonuses.Count;
     }
 
+    /// <summary>Build a loadout from two rolls in source order.</summary>
+    /// <param name="next">Supplies the next roll, starting at one.</param>
+    /// <returns>The second roll times ten plus nine.</returns>
     public int Brackets(Func<int> next)
     {
         int[] rolls = [next(), next()];

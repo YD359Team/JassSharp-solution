@@ -140,3 +140,34 @@ test("readonly structs expose positional members, interfaces and constructor sig
     assert.equal(at(0, "p.X", 2), x);
     assert.equal(at(0, "new Point", 4), at(0, "Point(int"));
 });
+
+test("XML docs follow imported functions and parameter references", () => {
+    const { at } = project(
+        'namespace Rules {\r\n/// <summary>Heal <paramref name="amount"/> &amp; clamp.</summary>\r\n' +
+        '/// <param name="amount">Hit points.</param>\r\n/// <returns>New HP.</returns>\r\n' +
+        'public int Heal(int amount) { return amount; } }',
+        'namespace Game { using Rules; int F() => Heal(5); }');
+    const node = at(1, "Heal(5)").node;
+    assert.equal(node.documentation.text, "Heal amount & clamp.\n\namount — Hit points.\n\n↳ New HP.");
+    assert.equal(require("../out/symbolIndex").declarationLabel(node), "public int Heal(int amount)");
+    assert.equal(at(0, "amount;").node.documentation.text, "Hit points.");
+});
+
+test("documentation respects member selection and local shadowing", () => {
+    const text = "namespace Test {\n/** Base player. */\nclass Base {\n// Stored.\npublic int score; }\n" +
+        "class Player : Base { void Run() {\n/// Temporary.\nint score = 0; this.score = score; } } }";
+    const source = indexSource("app", text);
+    const refs = new References([source], hierarchy([source]));
+    const start = text.indexOf("this.score");
+    assert.equal(refs.completion(source, start, "Base").documentation.text, "Base player.");
+    assert.equal(refs.completion(source, start, "score").documentation.text, "Temporary.");
+    assert.equal(refs.completion(source, start, "score", "Player").documentation.text, "Stored.");
+    assert.equal(refs.at("app", start + 5).node.documentation.text, "Stored.");
+});
+
+test("blank lines, trailing comments and strings do not document the next declaration", () => {
+    const { at } = project('namespace Game {\n// Ignore.\n\nclass A {} // Ignore.\nclass B {}\n' +
+        'string Name() => "/// Ignore";\nclass C {}\n/// <summary>unfinished\nclass D {} }');
+    for (const name of ["A", "B", "C"]) assert.equal(at(0, "class " + name, 6).node.documentation, undefined);
+    assert.match(at(0, "class D", 6).node.documentation.text, /unfinished/);
+});

@@ -66,6 +66,7 @@ export type Kind = "namespace" | "class" | "struct" | "interface" | "enum" | "en
     "function" | "method" | "constructor" | "event" | "property" | "field" | "constant" | "parameter" | "local";
 
 export interface Declaration {
+    documentation?: DocComment;
     kind: Kind;
     name: string;
     detail: string;
@@ -94,10 +95,78 @@ const modifiers = new Set(["readonly", "public", "private", "static", "hook", "c
 const statements = new Set(["return", "break", "continue", "else", "do", "while", "for", "foreach",
     "if", "new", "this", "in", "using", "namespace", "class", "readonly", "struct", "interface", "enum"]);
 
+export interface DocComment {
+    text: string;
+    parameters: Record<string, string>;
+}
+
+// XML-style fragments are text only. Never load external entities, HTML or links.
+function parseDocumentation(lines: string[]): DocComment | undefined {
+    const raw = lines.join("\n").trim();
+    if (!raw) return undefined;
+    const clean = (value: string) => value
+        .replace(/<(?:paramref|see)\s+(?:name|cref)\s*=\s*["']([^"']+)["']\s*\/>/gi, "$1")
+        .replace(/<\/?(?:summary|remarks|returns|value|c|code|para)>/gi, " ")
+        .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"')
+        .replace(/&apos;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+    const parameters: Record<string, string> = Object.create(null);
+    const parts: string[] = [];
+    const tags = /<(summary|remarks|returns|value|param|typeparam)\b([^>]*)>([\s\S]*?)<\/\1\s*>/gi;
+    let last = 0;
+    for (const match of raw.matchAll(tags)) {
+        parts.push(clean(raw.slice(last, match.index)));
+        last = match.index! + match[0].length;
+        const kind = match[1].toLowerCase();
+        const body = clean(match[3]);
+        const name = /\bname\s*=\s*["']([^"']+)["']/i.exec(match[2])?.[1];
+        if ((kind === "param" || kind === "typeparam") && name) {
+            if (kind === "param") parameters[name] = body;
+            parts.push(name + " — " + body);
+        } else parts.push(kind === "returns" ? "↳ " + body : body);
+    }
+    parts.push(clean(raw.slice(last)));
+    const text = parts.filter(Boolean).join("\n\n");
+    return text ? { text, parameters } : undefined;
+}
+
+// Only adjacent standalone comments describe a declaration. A blank line or
+// trailing comment on the previous statement breaks the association.
+function declarationComments(text: string, tokens: LexToken[]) {
+    const docs = new Map<number, DocComment>();
+    let pending: string[] = [], previous = 0;
+    for (const token of tokens) {
+        const gap = text.slice(previous, token.start);
+        if (/\n[^\n]*\n/.test(gap)) pending = [];
+        if (token.kind === "comment") {
+            if (previous !== 0 && !gap.includes("\n")) pending = [];
+            else if (token.text.startsWith("//")) pending.push(token.text.replace(/^\/\/\/?\s*/, ""));
+            else pending.push(token.text.slice(2, -2).replace(/^\s*\* ?/gm, "").trim());
+        } else if (pending.length) {
+            const doc = parseDocumentation(pending);
+            if (doc) docs.set(token.start, doc);
+            pending = [];
+        }
+        previous = token.end;
+    }
+    return docs;
+}
+
+export function declarationLabel(node: Declaration) {
+    if (["function", "method", "delegate", "constructor"].includes(node.kind)) {
+        const [params, prefix] = node.detail.split(" · ");
+        return (prefix ? prefix + " " : "") + node.name + params;
+    }
+    if (["class", "interface", "struct", "enum", "namespace"].includes(node.kind))
+        return (node.kind === "struct" ? "readonly struct" : node.kind) + " " + node.name + node.detail;
+    return (node.detail ? node.detail + " " : "") + node.name;
+}
+
 // Keep UTF-16 offsets in the same coordinate system as TextDocument. No compiler process
 // or well-formed closing brace is required while a declaration is being edited.
 export function indexSource(uri: string, text: string): Source | undefined {
-    const tokens = tokenize(text).filter(t => t.kind !== "comment");
+    const all = tokenize(text);
+    const documentation = declarationComments(text, all);
+    const tokens = all.filter(t => t.kind !== "comment");
     const at = (i: number) => tokens[i]?.text ?? "";
     const id = (i: number) => tokens[i]?.kind === "identifier";
     const start = (i: number) => tokens[i]?.start ?? text.length;
@@ -130,7 +199,7 @@ export function indexSource(uri: string, text: string): Source | undefined {
         return j;
     }
     function decl(kind: Kind, first: number, name: number, last: number, detail = "", nameLast = name): Declaration {
-        return { kind, name: join(name, nameLast + 1), detail, start: start(first), end: end(last),
+        return { kind, name: join(name, nameLast + 1), detail, documentation: documentation.get(start(first)), start: start(first), end: end(last),
             nameStart: start(name), nameEnd: end(nameLast), children: [], bases: [] };
     }
     function variables(owner: Declaration, from: number, limit: number, params: boolean) {
@@ -153,6 +222,8 @@ export function indexSource(uri: string, text: string): Source | undefined {
                 type = join(n + 3, typeEnd(n + 3)) || type;
             if (receiver) owner.extensionReceiver = type;
             const variable = decl(params ? "parameter" : "local", first, n, n, type);
+            const description = params && owner.documentation?.parameters[variable.name];
+            if (description) variable.documentation = { text: description, parameters: {} };
             const loop = !params && at(first - 1) === "(" ? pairs.get(first - 1) : undefined;
             const block = loop === undefined ? undefined : pairs.get(loop + 1);
             variable.scopeStart = params ? end(limit) :
@@ -371,6 +442,7 @@ export function localSignatures(source: Source, offset: number, name: string, re
 }
 
 export interface ExtensionSignature {
+    documentation?: DocComment;
     namespace: string;
     owner: string;
     receiver: string;
@@ -387,7 +459,7 @@ export function extensionSignatures(sources: Source[]): ExtensionSignature[] {
             for (const member of owner.children) {
                 if (!member.extensionReceiver) continue;
                 result.push({
-                    namespace: root.name, owner: owner.name, receiver: member.extensionReceiver, name: member.name,
+                    documentation: member.documentation, namespace: root.name, owner: owner.name, receiver: member.extensionReceiver, name: member.name,
                     ret: member.detail.split(" ").pop()!,
                     parameters: member.children.filter(p => p.kind === "parameter").slice(1).map(p => p.detail + " " + p.name)
                 });
