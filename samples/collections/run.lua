@@ -12,6 +12,8 @@ local function nextRoll()
     calls = calls + 1
     return calls, 999
 end
+assert(host.Brackets(nextRoll) == 29 and calls == 2)
+calls = 0
 assert(host.Sequence(nextRoll) == 124 and calls == 4)
 calls = 0
 assert(host.Last(nextRoll) == 2 and calls == 2)

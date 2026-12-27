@@ -1082,6 +1082,7 @@ public static partial class Checker
         {
             if (type.EndsWith("[]", StringComparison.Ordinal) || IsCollectionType(type))
                 return creation.Args.Count == 0;
+            if (creation.RequiresCollection) return false;
             if ((_generics.Lookup(type) ?? _classDeclarations.GetValueOrDefault(type)) is { } cls)
                 return cls.Ctor is null ? creation.Args.Count == 0 :
                     cls.Constructors.Any(ctor => ctor.Params.Count == creation.Args.Count);
@@ -1254,7 +1255,9 @@ public static partial class Checker
                     {
                         if (expectedType is null || !CanTargetNew(ResolveQualifiedUserType(expectedType), creation))
                         {
-                            Add(creation.Line, creation.Col, "error", "new() требует конкретный целевой тип с подходящим конструктором");
+                            Add(creation.Line, creation.Col, "error", creation.RequiresCollection
+                                ? "для литерала коллекции укажите целевой тип массива или коллекции"
+                                : "new() требует конкретный целевой тип с подходящим конструктором");
                             break;
                         }
                         _unit.InferredCreations[creation] = creationType = expectedType;

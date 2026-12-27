@@ -115,6 +115,7 @@ public sealed record ElementInitializer(Expr Value, Expr? Key = null, bool IsInd
 public sealed record NewExpr(string Type, List<Expr> Args, int Line = 1, int Col = 1) : Expr(Line, Col)
 {
     public IReadOnlyList<ElementInitializer> Elements { get; init; } = [];
+    public bool RequiresCollection { get; init; }
     public bool HasInitializer => Initializers.Count != 0 || Elements.Count != 0;
     public IReadOnlyList<MemberInitializer> Initializers { get; init; } = [];
 }

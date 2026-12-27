@@ -31,6 +31,18 @@ namespace Loadout
         return total + kit.Bonuses["speed"] + kit.Bonuses.Count;
     }
 
+    public int Brackets(Func<int> next)
+    {
+        int[] rolls = [next(), next()];
+        List<int[]> waves = [rolls, [7, 8]];
+        rolls = [9, 10];
+        Queue<int> queue = [waves[0][0], waves[0][1]];
+        Stack<int> stack = [waves[1][0], rolls[0]];
+        ObservableCollection<int> log = [queue.Dequeue(), queue.Dequeue(), stack.Pop()];
+        Dictionary<int, int> slots = [ [log[0]] = log[1], { 3, log[^1] } ];
+        return slots[1] * 10 + slots[3];
+    }
+
     public int TurnOrder()
     {
         Queue<int> turns = new() { 2, 4, 6 };

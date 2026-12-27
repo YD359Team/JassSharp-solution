@@ -131,6 +131,45 @@ public sealed class CollectionInitializerTests
             d => d.Severity == "error" && d.Message.Contains(message));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void BracketsUseTheExistingCollectionBackend(bool headless)
+    {
+        string program = """
+            class Set { public List<int> Values { get; set; } }
+            int First(int[] data) => data[0];
+            List<int> Make() => [1, 2, 3,];
+            void Run() {
+                int[] a = [];
+                a = { 3, 4 };
+                a = [5, 6];
+                Set s = new() { Values = [First([7, 8]), 9] };
+                List<List<int>> grid = [[10], [], [11, 12]];
+                Dictionary<int, List<int>> d = [ [a[0]] = [13], { 2, [14] } ];
+                List<Func<int, int>> fs = [x => x + 1];
+            }
+            """;
+        var lua = Compile(program, headless);
+        Assert.Contains("a = ({5, 6})", lua);
+        Assert.Contains("return ({1, 2, 3})", lua);
+        Assert.Contains("__dictionary_set(d, a[0 + 1], ({13}))", lua);
+        Assert.Contains("__dictionary_add(d, 2, ({14}))", lua);
+        Assert.Contains("function(x)", lua);
+    }
+
+    [Theory]
+    [InlineData("void F() { var values = [1, 2]; }", "целевой тип")]
+    [InlineData("class A {} A F() => [];", "целевой тип")]
+    [InlineData("int F() => [1];", "целевой тип")]
+    [InlineData("List<int> F() => [true];", "ожидался тип int")]
+    [InlineData("Dictionary<int, int> F() => [1, 2];", "Dictionary ожидает")]
+    public void BracketsRequireACompatibleTarget(string code, string expected)
+    {
+        Assert.Contains(Checker.Check(Parse(code), implicitWarcraft3: false),
+            d => d.Severity == "error" && d.Message.Contains(expected));
+    }
+
     [Fact]
     public void RejectsMixedInitializerSyntax()
     {

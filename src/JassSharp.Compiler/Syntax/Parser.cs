@@ -739,7 +739,7 @@ public sealed class Parser(List<Token> tokens)
         }
         if (Accept("="))
         {
-            var v = ParseExpr();
+            var v = Check("{") ? ParseInitializer(new NewExpr("", [], Peek.Line, Peek.Col) { RequiresCollection = true }) : ParseExpr();
             Accept(";");
             return new AssignStmt(expr, v);
         }
@@ -1096,6 +1096,8 @@ public sealed class Parser(List<Token> tokens)
 
     private Expr ParsePrimary()
     {
+        if (Check("["))
+            return ParseInitializer(new NewExpr("", [], Peek.Line, Peek.Col) { RequiresCollection = true });
         if (Accept("("))
         {
             var grouped = ParseExpr();
@@ -1132,15 +1134,33 @@ public sealed class Parser(List<Token> tokens)
         if (CheckId("null")) { var t = Eat(TokKind.Id); return new NullExpr(t.Line, t.Col); }
         var tok = tokens[_i++]; return tok.Kind switch { TokKind.Id => new NameExpr(tok.Text, tok.Line, tok.Col), TokKind.Num => new NumExpr(tok.Text, tok.Line, tok.Col), TokKind.Str => new StrExpr(tok.Text, tok.Line, tok.Col), TokKind.Raw => new RawExpr(tok.Text, tok.Line, tok.Col), _ => throw new ParseException($"неожиданный токен {tok.Text}", tok.Line, tok.Col), };
     }
+
+    // A leading '[' denotes a nested collection unless its matching ']' is
+    // followed by '='. Quoted brackets are single literal tokens.
+    private bool IsKeyedEntry()
+    {
+        if (!Check("[")) return false;
+        int depth = 0;
+        for (int i = _i; i + 1 < tokens.Count; i++)
+        {
+            if (tokens[i].Kind != TokKind.Sym) continue;
+            if (tokens[i].Text == "[") depth++;
+            if (tokens[i].Text == "]" && --depth == 0)
+                return tokens[i + 1] is { Kind: TokKind.Sym, Text: "=" };
+        }
+        return false;
+    }
+
     private NewExpr ParseInitializer(NewExpr creation)
     {
-        Expect("{");
+        string close = Accept("[") ? "]" : "}";
+        if (close == "}") Expect("{");
         var members = new List<MemberInitializer>();
         var elements = new List<ElementInitializer>();
-        while (!Check("}"))
+        while (!Check(close))
         {
             bool member = Peek.Kind == TokKind.Id && tokens[_i + 1] is { Kind: TokKind.Sym, Text: "=" };
-            if (member ? elements.Count != 0 : members.Count != 0)
+            if (member ? creation.RequiresCollection || elements.Count != 0 : members.Count != 0)
                 throw new ParseException("нельзя смешивать свойства и элементы коллекции", Peek.Line, Peek.Col);
             if (member)
             {
@@ -1148,8 +1168,9 @@ public sealed class Parser(List<Token> tokens)
                 Expect("=");
                 members.Add(new MemberInitializer(name.Text, ParseExpr(), name.Line, name.Col));
             }
-            else if (Accept("["))
+            else if (IsKeyedEntry())
             {
+                Expect("[");
                 var key = ParseExpr();
                 Expect("]");
                 Expect("=");
@@ -1165,7 +1186,7 @@ public sealed class Parser(List<Token> tokens)
             else elements.Add(new ElementInitializer(ParseExpr()));
             if (!Accept(",")) break;
         }
-        Expect("}");
+        Expect(close);
         return creation with { Initializers = members, Elements = elements };
     }
 
